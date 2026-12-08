@@ -1,0 +1,30 @@
+# Local planning documents and notes.
+.notes/
+
+# Dune and opam build outputs, local switches, and install artifacts.
+_build/
+_coverage/
+_opam/
+.opam-switch/
+dune.lock/
+*.install
+bisect*.coverage
+
+# Editor files.
+.merlin
+*.utop-history
+.vscode/
+.idea/
+.envrc
+.direnv/
+compile_commands.json
+*.swp
+*.swo
+*~
+
+# Operating system files.
+.DS_Store
+Thumbs.db
+
+# Local workspace orchestration config.
+orca.yaml

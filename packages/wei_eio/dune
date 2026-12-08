@@ -1,0 +1,4 @@
+(library
+ (name wei_eio)
+ (public_name wei_eio)
+ (libraries wei))

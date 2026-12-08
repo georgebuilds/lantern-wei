@@ -1,0 +1,33 @@
+(lang dune 3.17)
+
+(name wei_camavel)
+
+(generate_opam_files true)
+
+(implicit_transitive_deps false)
+
+(license MIT)
+
+(authors "George Fernandez and contributors")
+
+(maintainers "opensource@georgebuilds.com")
+
+(source
+ (github georgebuilds/lantern-wei))
+
+; The Camavel dependency arrives with the first overlay implementation.
+
+(package
+ (name wei_camavel)
+ (synopsis "Camavel integration for wei")
+ (description
+  "Optional Sign-In with Ethereum, event indexing, and contract integration for Camavel applications. This package is a planning-stage placeholder and does not contain an implementation yet.")
+ (tags
+  ("ethereum" "evm" "camavel" "siwe"))
+ (depends
+  (ocaml
+   (>= 5.5.0))
+  (wei
+   (= :version))
+  (wei_eio
+   (= :version))))

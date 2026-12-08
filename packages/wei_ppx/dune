@@ -1,0 +1,4 @@
+(library
+ (name wei_ppx)
+ (public_name wei_ppx)
+ (libraries wei))

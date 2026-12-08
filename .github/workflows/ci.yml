@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: OCaml ${{ matrix.ocaml }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        ocaml: ["5.2", "5.3", "5.4", "5.5"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: ${{ matrix.ocaml }}
+          opam-pin: false
+
+      - name: Install dependencies
+        run: opam install . --deps-only --with-test --yes
+
+      - name: Build and test
+        run: opam exec -- dune build @all @install @runtest
+
+      - name: Check generated opam files
+        run: git diff --exit-code -- '*.opam'
+
+      - name: Check package boundaries
+        run: ./scripts/check-package-boundaries.sh
+
+      - name: Build the Camavel overlay
+        if: matrix.ocaml == '5.5'
+        run: |
+          OCAMLPATH="$PWD/_build/install/default/lib" \
+            opam exec -- dune build --root overlays/wei_camavel @all @install
+
+      - name: Lint opam files
+        run: opam lint ./*.opam overlays/wei_camavel/*.opam
+
+  knowledge:
+    name: Knowledge bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install knp
+        run: go install github.com/georgebuilds/knopher/cmd/knp@v0.2.0
+
+      - name: Validate
+        run: |
+          "$(go env GOPATH)/bin/knp" --root docs/knowledge validate \
+            --strict --check-links-from AGENTS.md

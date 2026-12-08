@@ -1,0 +1,21 @@
+---
+okf_version: "0.3"
+title: "lantern-wei Knowledge Bundle"
+description: "Architecture decisions for the wei Ethereum packages."
+x-knopher:
+  require_version: "0.3"
+  require_root_fields: [title, description]
+  require_fields: [title, tags]
+  require_extension_prefix: true
+  check_orphans: true
+  check_index_coverage: true
+  fail_on_unresolved: true
+---
+
+# lantern-wei Knowledge Bundle
+
+- [Activity Log](log.md)
+
+## Concepts
+
+- [Package Boundaries](package-boundaries.md)

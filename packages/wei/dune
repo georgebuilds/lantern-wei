@@ -1,0 +1,3 @@
+(library
+ (name wei)
+ (public_name wei))

@@ -1,0 +1,4 @@
+; The Camavel overlay is a separate dune project because Camavel needs a newer
+; compiler than the standalone packages do.
+
+(dirs packages)
