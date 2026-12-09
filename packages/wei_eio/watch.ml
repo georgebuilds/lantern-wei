@@ -54,6 +54,10 @@ let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
     ?(reorg_depth = default_reorg_depth) ?from provider on_block =
   check_positive_float "poll_interval_s" poll_interval_s;
   check_positive_int "reorg_depth" reorg_depth;
+  (match from with
+  | Some number when Z.sign number < 0 ->
+      invalid_arg "Watch.blocks: from must not be negative"
+  | _ -> ());
   let history = Hashtbl.create (reorg_depth * 2) in
   let remember (header : Block.header) =
     Hashtbl.replace history header.number header;
@@ -320,4 +324,16 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
             | Ok head -> head
             | Error _ -> Z.zero))
   in
+  if Z.sign start < 0 then
+    invalid_arg "Watch.logs: from_block must not be negative";
+  (match limit with
+  | Some number when Z.sign number < 0 ->
+      invalid_arg "Watch.logs: to_block must not be negative"
+  | _ -> ());
+  if Z.sign start < 0 then
+    invalid_arg "Watch.logs: from_block must not be negative";
+  (match limit with
+  | Some number when Z.sign number < 0 ->
+      invalid_arg "Watch.logs: to_block must not be negative"
+  | _ -> ());
   Eio.Fiber.fork ~sw (fun () -> loop start None)
