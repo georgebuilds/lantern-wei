@@ -15,7 +15,7 @@ and random JSON generation for the JSON codecs.
 
 ## Coverage
 
-The harness names 68 decoder entries. It covers:
+The harness names 63 decoder entries. It covers:
 
 - hex data and quantity, hashes, addresses, U256 and I256 bit strings;
 - units and decimal parsing;

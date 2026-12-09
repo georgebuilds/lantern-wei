@@ -2,9 +2,13 @@
 
 ## 2026-12-09
 
+- Added the documentation and release-preparation work: every public value in
+the four packages now has an `odoc` comment, the read-only
+[token balance example](example-app.md) builds with the overlay, and the
+`SECURITY.md` threat model and unaudited notice were reviewed for the release.
 - Added the M7 conformance and fuzzing work: [conformance fixtures](conformance.md)
   with an explicit skip list, Anvil differential cases for transaction types 0,
-  1, 2, and 4, a 68-entry [decoder fuzz harness](fuzzing.md) with a bounded
+  1, 2, and 4, a 63-entry [decoder fuzz harness](fuzzing.md) with a bounded
   normal-suite smoke run, a nightly one-hour accumulation workflow, the
   [ocaml-evm crosscheck](crosscheck.md) in an isolated switch, and the first
   [release gate](release-gates.md) status table. Gate 3 remains unmet until 24

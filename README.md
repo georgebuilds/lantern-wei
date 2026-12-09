@@ -5,7 +5,8 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M6 complete, M3b complete.** The `wei` package implements
+> **Status: M7 in progress.** M1 through M6 and M3b are complete. The `wei`
+> package implements
 > Keccak-256, hex, hashes, EIP-55 addresses, U256 and I256, units, RLP,
 > secp256k1 signatures, a typed ABI codec, contract ABI JSON, transaction
 > envelopes through EIP-7702, EIP-191 and EIP-712 message hashing, EIP-4361
@@ -20,7 +21,9 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 > `wei_ppx` provides the `wei-bindgen` generator for typed OCaml bindings and
 > viem-ready TypeScript, with an optional `%wei.contract` ppx. The optional
 > Camavel overlay has contract codecs, configuration, Sign-In with Ethereum,
-> and a reorg-aware event indexer. Nothing is published on opam yet.
+> and a reorg-aware event indexer. M7 adds the conformance and fuzzing suites,
+> the documentation and example application, and release preparation. Nothing
+> is published on opam yet, and the library is unaudited.
 
 ## Packages
 
@@ -133,9 +136,32 @@ The `wei` package currently exports:
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of
-`ethereum/tests` with their licenses. The binding corpus uses pinned
-OpenZeppelin and Uniswap artifacts with their licenses, listed in
-`packages/wei_ppx/test/abi/README.md`.
+`ethereum/tests` with their licenses, and the skip policy is documented in
+[`packages/wei/test/fixtures/CONFORMANCE.md`](packages/wei/test/fixtures/CONFORMANCE.md).
+The binding corpus uses pinned OpenZeppelin and Uniswap artifacts with their
+licenses, listed in `packages/wei_ppx/test/abi/README.md`.
+
+## Examples
+
+[`overlays/wei_camavel/example`](overlays/wei_camavel/example/README.md) is a
+small read-only Camavel page that shows an ERC-20 balance. Camavel serves the
+HTML, and `wei_eio.Provider.read` performs the typed `balanceOf(address)` call.
+It is the application required by the release path. The overlay CI job builds
+it with `@all`.
+
+## Conformance and cross-library checks
+
+The pinned `ethereum/tests` fixtures are checked on every push. The explicit
+skip list records each skipped fixture and its reason. The Anvil job runs a
+local node and now covers transaction types 0, 1, 2, and 4. A nightly workflow
+runs `reuna-labs/ocaml-evm` in a dedicated opam switch and compares the hex,
+address, U256, hash, Keccak, and ABI layers.
+
+The public decoders share one mutational fuzz harness with 63 entries. A
+one-second slice runs in the ordinary test suite, and a nightly workflow runs a
+one-hour budget. Release gate 3 requires 24 accumulated hours without a
+failure; the accumulated total is recorded in the workflow summary and is not
+claimed before it reaches 24 hours.
 
 ## Security and fuzzing
 
@@ -151,12 +177,16 @@ libsecp256k1 can copy key bytes during a call, so erasure is best effort. Use a
 KMS or hardware wallet for valuable keys.
 
 QCheck properties print their seed and accept `WEI_QCHECK_SEED` to replay a
-failure. A nightly workflow fuzzes the public decoders with a fixed CPU-time
+failure. The nightly workflow fuzzes every public decoder with a fixed CPU-time
 budget; `WEI_FUZZ_SEED` and `WEI_FUZZ_SECONDS` reproduce a local run:
 
 ```sh
 WEI_FUZZ_SEED=42 WEI_FUZZ_SECONDS=60 dune exec packages/wei/test/fuzz/fuzz_decoders.exe
 ```
+
+The normal test suite runs a one-second smoke slice of the same harness. The
+nightly budget is one hour, and the workflow accumulates successful time across
+runs for release gate 3.
 
 ## Dependencies
 
@@ -191,7 +221,7 @@ dependency.
 You need opam, OCaml 5.2 or later, and Dune 3.17 or later.
 
 ```sh
-dune build --profile ci @all @install @fmt @check
+dune build --profile ci @all @install @melange @check @fmt
 dune runtest
 dune build @doc
 ./scripts/check-package-boundaries.sh

@@ -17,6 +17,7 @@ type signer = {
 }
 
 type t
+(** A wallet. *)
 
 val create : ?nonces:Nonce.t -> Provider_core.t -> signer -> t
 (** [create ?nonces provider signer] uses a fresh nonce manager unless one is

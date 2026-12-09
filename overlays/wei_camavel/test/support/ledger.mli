@@ -1,8 +1,10 @@
 (** An in-memory application table for the indexer tests. *)
 
 type t
+(** An in-memory application table. *)
 
 val create : unit -> t
+(** [create ()] is an empty table. *)
 
 val on_event : t -> Camavel_db.Tx.t -> Wei.Log.t -> Transfer.t -> unit
 (** Records one row per transaction hash and log index, and increments the

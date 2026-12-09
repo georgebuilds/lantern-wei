@@ -4,7 +4,8 @@ Generate typed OCaml contract bindings, generated event modules and custom
 error decoders, and viem-ready TypeScript from contract ABIs.
 
 This package is build-time only. It must not perform network IO or depend on
-Eio, Lwt, or Camavel.
+Eio, Lwt, or Camavel. Its public API is documented with `odoc`; build it with
+`dune build @doc`.
 
 ## OCaml bindings
 

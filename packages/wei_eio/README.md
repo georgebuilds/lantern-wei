@@ -1,7 +1,7 @@
 # wei_eio
 
-The Eio layer for `wei`: HTTP JSON-RPC transports, retries, fallback, and (in
-the rest of M3) the provider, nonce manager, and watchers.
+The Eio layer for `wei`: HTTP JSON-RPC transports, retries, fallback, the
+provider, nonce manager, wallet, and polling and WebSocket watchers.
 
 `Wei_eio.Transport` moves request bytes to response bytes. It does not know the
 JSON-RPC method, so a mock built with `Transport.of_fun` behaves exactly like
@@ -101,5 +101,10 @@ API.
 `ANVIL_BIN` is set. It also accepts `WEI_ANVIL_URL` for an already running
 node. The suite covers chain reads, a contract call, Multicall3 through
 `aggregate3` and `aggregate3Value`, block reads by number and hash, a
-transaction receipt, and a log read. Without Anvil it prints a skip notice and
-exits successfully.
+transaction receipt, a log read, generated bindings, and signed transaction
+types 0, 1, 2, and 4. For the typed transactions it compares the node's
+transaction object, recovered sender, hash, access list, authorization list,
+and receipt. Without Anvil it prints a skip notice and exits successfully.
+
+The read-only example page in `overlays/wei_camavel/example` uses
+`Provider.read` for its balance query and is built by the overlay CI job.

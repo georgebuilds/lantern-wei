@@ -13,6 +13,7 @@
 open Wei
 
 type t
+(** A nonce manager. *)
 
 val create : unit -> t
 (** [create ()] is an empty nonce manager. *)

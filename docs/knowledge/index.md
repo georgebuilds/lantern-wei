@@ -38,6 +38,7 @@ x-knopher:
 - [ocaml-evm Crosscheck](crosscheck.md)
 - [Typed Bindings, Events, and TypeScript](bindings.md)
 - [Camavel Overlay](camavel-overlay.md)
+- [Example Token Balance Application](example-app.md)
 
 ## Process
 

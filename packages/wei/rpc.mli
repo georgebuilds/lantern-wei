@@ -125,6 +125,7 @@ module Call : sig
   (** [pp formatter call] prints a one-line diagnostic summary. *)
 end
 
+(** A typed JSON-RPC request. *)
 type _ request =
   | Chain_id : Z.t request  (** [eth_chainId]. *)
   | Block_number : Z.t request  (** [eth_blockNumber]. *)
