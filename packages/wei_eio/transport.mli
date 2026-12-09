@@ -43,7 +43,8 @@ val http :
       query.
 
     Raises [Invalid_argument] for a URI that is not an absolute [http] or
-    [https] URI. *)
+    [https] URI, and for an [https] URI whose host is an IP literal. Use a DNS
+    hostname so the TLS certificate can be verified. *)
 
 val of_fun :
   name:string -> (string -> (string, Error.transport_reason) result) -> t

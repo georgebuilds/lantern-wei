@@ -27,6 +27,8 @@ let retried =
   which defaults to the URI host.
 - `timeout_s` bounds each attempt and `max_response_bytes` bounds the response
   body. The default limit is 16 MiB.
+- An HTTPS endpoint must use a DNS hostname. IP literals are rejected because
+  the current `tls-eio` interface cannot verify an IP address.
 - `fallback` moves to the next endpoint on a transport error only. A JSON-RPC
   error is an answer. With `rank` (the default), a failing endpoint moves to
   the end of the list for the next request.

@@ -47,6 +47,10 @@ TLS needs a CSPRNG. `Transport.http` checks `Mirage_crypto_rng.default_generator
 and calls `Mirage_crypto_rng_unix.use_default ()` only when none is installed.
 An application that already installed its own generator keeps it.
 
+An `https` URI must use a DNS hostname. IP-literal hosts are rejected with
+`Invalid_argument` because the current `tls-eio` interface cannot verify an IP
+address, so accepting one would skip certificate name validation.
+
 `max_response_bytes` is enforced with `Eio.Buf_read`, which returns
 `Buffer_limit_exceeded` before the library allocates an unbounded body. The
 default is 16 MiB, matching the ABI decoder's default input bound.

@@ -49,6 +49,18 @@ let retry_after headers =
 let name_of_uri uri =
   match Uri.host uri with Some host -> host | None -> "http"
 
+let is_ip_literal host =
+  let is_digit = function '0' .. '9' -> true | _ -> false in
+  let is_ipv4 =
+    match String.split_on_char '.' host with
+    | [ a; b; c; d ] ->
+        List.for_all
+          (fun part -> String.length part > 0 && String.for_all is_digit part)
+          [ a; b; c; d ]
+    | _ -> false
+  in
+  is_ipv4 || String.contains host ':'
+
 let http ~net ~clock ?https ?(headers = []) ?timeout_s
     ?(max_response_bytes = 16 * 1024 * 1024) ?name uri =
   if max_response_bytes <= 0 then
@@ -69,6 +81,15 @@ let http ~net ~clock ?https ?(headers = []) ?timeout_s
   | None -> invalid_arg "Transport.http: the URI must have a host"
   | Some _ -> ());
   let name = Option.value name ~default:(name_of_uri uri) in
+  (if scheme = "https" then
+     match Uri.host uri with
+     | Some host when is_ip_literal host ->
+         invalid_arg
+           (Format.asprintf
+              "Transport.http: HTTPS endpoint %s has IP literal host %s; use a \
+               DNS hostname so the TLS certificate can be verified"
+              name host)
+     | _ -> ());
   let https, https_error =
     if scheme = "https" then
       match https with

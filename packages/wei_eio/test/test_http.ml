@@ -1,5 +1,14 @@
 let body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}"
 
+let contains text needle =
+  let needle_length = String.length needle in
+  let rec loop index =
+    if index + needle_length > String.length text then false
+    else if String.equal (String.sub text index needle_length) needle then true
+    else loop (index + 1)
+  in
+  needle_length = 0 || loop 0
+
 let with_server ~net ~callback action =
   Eio.Switch.run @@ fun sw ->
   let listener =
@@ -122,6 +131,25 @@ let () =
             Alcotest.failf "unexpected error: %a" Wei.Error.pp_transport error
         | Ok _ -> Alcotest.fail "a slow response should time out")
   in
+  let test_http_ip_literal () =
+    let check uri host =
+      match Wei_eio.Transport.http ~net ~clock (Uri.of_string uri) with
+      | exception Invalid_argument message ->
+          Alcotest.(check bool)
+            (uri ^ " names the endpoint")
+            true (contains message host)
+      | _ -> Alcotest.failf "%s was accepted" uri
+    in
+    check "https://192.0.2.1/rpc" "192.0.2.1";
+    check "https://[2001:db8::1]:8545/rpc" "2001:db8::1";
+    let hostname =
+      Wei_eio.Transport.http ~net ~clock
+        (Uri.of_string "https://example.com/rpc")
+    in
+    Alcotest.(check string)
+      "hostname endpoint" "example.com"
+      (Wei_eio.Transport.name hostname)
+  in
   Alcotest.run "wei_eio_http"
     [
       ( "http",
@@ -131,5 +159,6 @@ let () =
           Alcotest.test_case "oversized" `Quick test_http_oversized;
           Alcotest.test_case "limit boundary" `Quick test_http_limit_boundary;
           Alcotest.test_case "timeout" `Quick test_http_timeout;
+          Alcotest.test_case "ip literal" `Quick test_http_ip_literal;
         ] );
     ]
