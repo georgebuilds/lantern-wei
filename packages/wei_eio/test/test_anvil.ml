@@ -14,6 +14,11 @@ let read_fixture relative =
 let multicall_runtime () =
   read_fixture (Filename.concat "fixtures" "multicall3_runtime.hex")
 
+(* Returns the 32-byte EIP-1271 magic value when the selector is 0x1626ba7e,
+   and reverts otherwise. *)
+let eip1271_wallet_runtime =
+  "0x60003560e01c631626ba7e14601357600080fd5b631626ba7e60e01b60005260206000f3"
+
 let test_token_creation () =
   read_fixture (Filename.concat "contracts" "test_token.creation.hex")
 
@@ -535,6 +540,20 @@ let run_suite ~clock ~transport =
             | Error error -> Alcotest.failf "call decode: %a" Abi.pp_error error
             )
       in
+      let test_eip1271 () =
+        let target = address "0x00000000000000000000000000000000000000cc" in
+        ignore
+          (raw transport "anvil_setCode"
+             [ `String (Address.to_hex target); `String eip1271_wallet_runtime ]);
+        let digest = hash ("0x" ^ String.make 64 'a') in
+        let signature = String.make 65 '\001' in
+        match
+          Wei_eio.Eip1271.verify provider ~address:target ~digest ~signature
+        with
+        | Ok true -> ()
+        | Ok false -> Alcotest.fail "the correct EIP-1271 wallet was rejected"
+        | Error error -> Alcotest.failf "EIP-1271 call: %a" Wei.Error.pp error
+      in
       let test_multicall () =
         ignore
           (raw transport "anvil_setCode"
@@ -776,6 +795,7 @@ let run_suite ~clock ~transport =
               Alcotest.test_case "token revert" `Quick test_token_revert;
               Alcotest.test_case "fee history" `Quick test_fee_history;
               Alcotest.test_case "contract call" `Quick test_contract_call;
+              Alcotest.test_case "EIP-1271 wallet" `Quick test_eip1271;
               Alcotest.test_case "multicall" `Quick test_multicall;
               Alcotest.test_case "aggregate3Value" `Quick test_aggregate3_value;
               Alcotest.test_case "block reads" `Quick test_block_reads;

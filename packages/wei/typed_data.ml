@@ -221,8 +221,10 @@ let type_hash ty =
   let+ encoded = encode_type ty in
   Keccak.hash encoded
 
-let rec encode_value : type a. int -> a Abi.ty -> a -> (string, error) result =
- fun depth ty value ->
+let rec encode_value : type a.
+    (string, Hash.t) Hashtbl.t -> int -> a Abi.ty -> a -> (string, error) result
+    =
+ fun type_hashes depth ty value ->
   match ty with
   | Abi.Address -> Ok (zeros 12 ^ Address.to_bytes value)
   | Abi.Bool -> Ok (word_of_bool value)
@@ -261,7 +263,9 @@ let rec encode_value : type a. int -> a Abi.ty -> a -> (string, error) result =
   | Abi.Array element ->
       if depth > 32 then Error Too_deep
       else
-        let+ values = map_result (encode_value (depth + 1) element) value in
+        let+ values =
+          map_result (encode_value type_hashes (depth + 1) element) value
+        in
         keccak_bytes (String.concat "" values)
   | Abi.Fixed_array (count, element) ->
       if List.length value <> count then
@@ -270,30 +274,47 @@ let rec encode_value : type a. int -> a Abi.ty -> a -> (string, error) result =
              { path = "value"; reason = "fixed array length mismatch" })
       else if depth > 32 then Error Too_deep
       else
-        let+ values = map_result (encode_value (depth + 1) element) value in
+        let+ values =
+          map_result (encode_value type_hashes (depth + 1) element) value
+        in
         keccak_bytes (String.concat "" values)
   | Abi.Record _ ->
-      if depth > 32 then Error Too_deep else encode_struct (depth + 1) ty value
+      if depth > 32 then Error Too_deep
+      else encode_struct type_hashes (depth + 1) ty value
 
-and encode_struct : type a. int -> a Abi.ty -> a -> (string, error) result =
- fun depth ty value ->
+and encode_struct : type a.
+    (string, Hash.t) Hashtbl.t -> int -> a Abi.ty -> a -> (string, error) result
+    =
+ fun type_hashes depth ty value ->
   match ty with
-  | Abi.Record { record_fields; _ } ->
-      let* type_hash = type_hash ty in
-      let+ data = encode_fields (depth + 1) record_fields value in
+  | Abi.Record { record_name; record_fields; _ } ->
+      let* type_hash =
+        match Hashtbl.find_opt type_hashes record_name with
+        | Some type_hash -> Ok type_hash
+        | None ->
+            let+ type_hash = type_hash ty in
+            Hashtbl.replace type_hashes record_name type_hash;
+            type_hash
+      in
+      let+ data = encode_fields type_hashes (depth + 1) record_fields value in
       keccak_bytes (Hash.to_bytes type_hash ^ data)
   | _ -> Error Not_a_struct
 
 and encode_fields : type r k.
-    int -> (r, k) Abi.fields -> r -> (string, error) result =
- fun depth fields value ->
+    (string, Hash.t) Hashtbl.t ->
+    int ->
+    (r, k) Abi.fields ->
+    r ->
+    (string, error) result =
+ fun type_hashes depth fields value ->
   match fields with
   | Abi.Nil -> Ok ""
   | Abi.Cons (field, rest) ->
       let* head =
-        encode_value depth field.Abi.field_ty (field.Abi.field_get value)
+        encode_value type_hashes depth field.Abi.field_ty
+          (field.Abi.field_get value)
       in
-      let+ tail = encode_fields depth rest value in
+      let+ tail = encode_fields type_hashes depth rest value in
       head ^ tail
 
 let domain_separator domain =
@@ -330,7 +351,8 @@ let domain_separator domain =
   keccak_bytes_hash (Hash.to_bytes (keccak_bytes_hash type_string) ^ data)
 
 let hash_struct descriptor value =
-  let+ encoded = encode_struct 0 descriptor.descriptor value in
+  let type_hashes = Hashtbl.create 8 in
+  let+ encoded = encode_struct type_hashes 0 descriptor.descriptor value in
   Internal.ok (Hash.of_bytes encoded)
 
 let hash domain descriptor value =
@@ -386,7 +408,7 @@ let json_object ~path = function
   | `Assoc fields -> Ok fields
   | _ -> Error (Invalid_value { path; reason = "expected an object" })
 
-type base_type = Builtin of string | Custom of string
+type base_type = Builtin of string | Custom of int
 type parsed_type = { base : base_type; dimensions : int option list }
 
 type dynamic_field = {
@@ -403,16 +425,20 @@ type dynamic_def = {
 let canonical_base base dimensions =
   base
   ^ String.concat ""
-      (List.map
+      (List.rev_map
          (function
            | None -> "[]" | Some count -> "[" ^ string_of_int count ^ "]")
          dimensions)
 
-let parse_dimensions ~path ~max_array_length text =
+(* Dimensions are stored outermost first, which is the order the encoder
+   consumes them; the reversed list is computed once here rather than once per
+   array element. *)
+let parse_dimensions ~path ~max_array_length ~max_depth text =
   let length = String.length text in
-  let rec loop position dimensions =
+  let rec loop position count dimensions =
     if position < 0 || text.[position] <> ']' then
-      Ok (String.sub text 0 (position + 1), dimensions)
+      Ok (String.sub text 0 (position + 1), List.rev dimensions)
+    else if count >= max_depth then Error Too_deep
     else
       match String.rindex_from_opt text (position - 1) '[' with
       | None ->
@@ -440,10 +466,10 @@ let parse_dimensions ~path ~max_array_length text =
                     (Invalid_value
                        { path; reason = "fixed array length is out of range" })
           in
-          loop (start - 1) (dimension :: dimensions)
+          loop (start - 1) (count + 1) (dimension :: dimensions)
   in
   if length = 0 then Error (Invalid_value { path; reason = "empty type" })
-  else loop (length - 1) []
+  else loop (length - 1) 0 []
 
 let starts_with prefix text =
   String.length text >= String.length prefix
@@ -484,33 +510,50 @@ let builtin base =
     else None
   else None
 
-let parse_type ~env ~path ~max_array_length text =
-  let* base_text, dimensions = parse_dimensions ~path ~max_array_length text in
+let find_def_index env name =
+  let rec loop index = function
+    | [] -> None
+    | def :: rest ->
+        if String.equal def.dynamic_def_name name then Some index
+        else loop (index + 1) rest
+  in
+  loop 0 env
+
+let def_at env index =
+  match List.nth_opt env index with
+  | Some def -> Ok def
+  | None -> Error (Unknown_type (string_of_int index))
+
+let parse_type ~env ~path ~max_array_length ~max_depth text =
+  let* base_text, dimensions =
+    parse_dimensions ~path ~max_array_length ~max_depth text
+  in
   let* base =
     match builtin base_text with
     | Some canonical -> Ok (Builtin canonical)
-    | None ->
-        if List.exists (fun def -> def.dynamic_def_name = base_text) env then
-          Ok (Custom base_text)
-        else if
-          starts_with "uint" base_text
-          || starts_with "int" base_text
-          || starts_with "bytes" base_text
-        then Error (Invalid_type base_text)
-        else if not (is_identifier base_text) then
-          Error (Invalid_type base_text)
-        else Error (Unknown_type base_text)
+    | None -> (
+        match find_def_index env base_text with
+        | Some index -> Ok (Custom index)
+        | None ->
+            if
+              starts_with "uint" base_text
+              || starts_with "int" base_text
+              || starts_with "bytes" base_text
+            then Error (Invalid_type base_text)
+            else if not (is_identifier base_text) then
+              Error (Invalid_type base_text)
+            else Error (Unknown_type base_text))
   in
   let canonical =
     match base with
     | Builtin name -> canonical_base name dimensions
-    | Custom name -> canonical_base name dimensions
+    | Custom _ -> canonical_base base_text dimensions
   in
   Ok ({ base; dimensions }, canonical)
 
 let find_def env name =
-  match List.find_opt (fun def -> def.dynamic_def_name = name) env with
-  | Some def -> Ok def
+  match find_def_index env name with
+  | Some index -> def_at env index
   | None -> Error (Unknown_type name)
 
 let definition def =
@@ -533,7 +576,9 @@ let encode_type_dynamic env name =
           let* () = result in
           match field.dynamic_field_parsed.base with
           | Builtin _ -> Ok ()
-          | Custom nested ->
+          | Custom nested_index ->
+              let* nested_def = def_at env nested_index in
+              let nested = nested_def.dynamic_def_name in
               if nested = name then Error (Cyclic_type nested)
               else if Hashtbl.mem dependencies nested then Ok ()
               else (
@@ -561,10 +606,11 @@ let integer_text ~path = function
   | `String value -> Ok value
   | _ -> Error (Invalid_value { path; reason = "expected an integer" })
 
-let rec encode_dynamic_value env ~limits ~path ~depth parsed json =
-  match List.rev parsed.dimensions with
-  | [] -> encode_dynamic_base env ~limits ~path ~depth parsed.base json
-  | dimension :: reversed_rest ->
+let rec encode_dynamic_value env ~type_hashes ~limits ~path ~depth parsed json =
+  match parsed.dimensions with
+  | [] ->
+      encode_dynamic_base env ~type_hashes ~limits ~path ~depth parsed.base json
+  | dimension :: rest ->
       if depth >= limits.max_depth then Error Too_deep
       else
         let* values = json_list ~path json in
@@ -583,25 +629,30 @@ let rec encode_dynamic_value env ~limits ~path ~depth parsed json =
                 Error Too_many_values
               else Ok ()
         in
-        let element = { parsed with dimensions = List.rev reversed_rest } in
+        let element = { parsed with dimensions = rest } in
         let* encoded =
           mapi_result
             (fun ~index value ->
-              encode_dynamic_value env ~limits
+              encode_dynamic_value env ~type_hashes ~limits
                 ~path:(Printf.sprintf "%s[%d]" path index)
                 ~depth:(depth + 1) element value)
             values
         in
         Ok (keccak_bytes (String.concat "" encoded))
 
-and encode_dynamic_base env ~limits ~path ~depth base json =
+and encode_dynamic_base env ~type_hashes ~limits ~path ~depth base json =
   match base with
-  | Custom name ->
+  | Custom index ->
       if depth >= limits.max_depth then Error Too_deep
       else
-        let* def = find_def env name in
+        let* def = def_at env index in
+        let name = def.dynamic_def_name in
         let* fields = json_object ~path json in
-        let* type_hash = type_hash_dynamic env name in
+        let* type_hash =
+          if index >= 0 && index < Array.length type_hashes then
+            Ok type_hashes.(index)
+          else Error (Unknown_type name)
+        in
         let* parts =
           map_result
             (fun field ->
@@ -613,7 +664,7 @@ and encode_dynamic_base env ~limits ~path ~depth base json =
                       (Missing_field
                          { type_ = name; field = field.dynamic_field_name })
               in
-              encode_dynamic_value env ~limits
+              encode_dynamic_value env ~type_hashes ~limits
                 ~path:(path ^ "." ^ field.dynamic_field_name)
                 ~depth:(depth + 1) field.dynamic_field_parsed value)
             def.dynamic_def_fields
@@ -694,10 +745,28 @@ and encode_dynamic_base env ~limits ~path ~depth base json =
               else Ok (I256.to_be_bytes value))
       | _ -> Error (Invalid_type name))
 
-let hash_struct_dynamic env ~limits name json =
-  let* def = find_def env name in
+let build_type_hashes env =
+  let rec loop hashes = function
+    | [] -> Ok (Array.of_list (List.rev hashes))
+    | def :: rest ->
+        let* hash = type_hash_dynamic env def.dynamic_def_name in
+        loop (hash :: hashes) rest
+  in
+  loop [] env
+
+let hash_struct_dynamic env ~type_hashes ~limits name json =
+  let* index =
+    match find_def_index env name with
+    | Some index -> Ok index
+    | None -> Error (Unknown_type name)
+  in
+  let* def = def_at env index in
   let* fields = json_object ~path:name json in
-  let* type_hash = type_hash_dynamic env name in
+  let* type_hash =
+    if index >= 0 && index < Array.length type_hashes then
+      Ok type_hashes.(index)
+    else Error (Unknown_type name)
+  in
   let* parts =
     map_result
       (fun field ->
@@ -709,7 +778,7 @@ let hash_struct_dynamic env ~limits name json =
                 (Missing_field
                    { type_ = name; field = field.dynamic_field_name })
         in
-        encode_dynamic_value env ~limits
+        encode_dynamic_value env ~type_hashes ~limits
           ~path:(name ^ "." ^ field.dynamic_field_name)
           ~depth:0 field.dynamic_field_parsed value)
       def.dynamic_def_fields
@@ -805,7 +874,8 @@ let parse_defs ~limits json =
                   let+ parsed, canonical =
                     parse_type ~env:placeholders
                       ~path:("types." ^ name ^ "." ^ field_name)
-                      ~max_array_length:limits.max_array_length field_type
+                      ~max_array_length:limits.max_array_length
+                      ~max_depth:limits.max_depth field_type
                   in
                   {
                     dynamic_field_name = field_name;
@@ -852,10 +922,13 @@ let of_json ?(limits = default_limits) (json : Yojson.Safe.t) =
   let env = types in
   let* _ = find_def env primary_type in
   let* _ = find_def env "EIP712Domain" in
+  let* type_hashes = build_type_hashes env in
   let* domain_separator =
-    hash_struct_dynamic env ~limits "EIP712Domain" domain
+    hash_struct_dynamic env ~type_hashes ~limits "EIP712Domain" domain
   in
-  let* message_hash = hash_struct_dynamic env ~limits primary_type message in
+  let* message_hash =
+    hash_struct_dynamic env ~type_hashes ~limits primary_type message
+  in
   let digest =
     keccak_bytes_hash
       ("\x19\x01" ^ Hash.to_bytes domain_separator ^ Hash.to_bytes message_hash)

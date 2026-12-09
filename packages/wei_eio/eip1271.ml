@@ -1,7 +1,8 @@
 open Wei
 
-let selector = "0x1626ba7e"
+let selector = "\x16\x26\xba\x7e"
 let magic = "\x16\x26\xba\x7e"
+let magic_return = magic ^ String.make 28 '\000'
 
 let error message =
   Error (Error.Encode { method_ = "isValidSignature"; reason = message })
@@ -18,9 +19,6 @@ let verify provider ~address ~digest ~signature =
       match
         Provider.request provider (Rpc.Call { call; block = Block.Latest })
       with
-      | Ok result ->
-          Ok
-            (String.length result >= 4
-            && String.equal (String.sub result 0 4) magic)
+      | Ok result -> Ok (String.equal result magic_return)
       | Error (Error.Reverted _) -> Ok false
       | Error error -> Error error)

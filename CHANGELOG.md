@@ -19,6 +19,27 @@ gates in `docs/knowledge/release-gates.md`.
   the release blocked. The security fixes are owned separately; no tag, GitHub
   release, or opam submission was created.
 
+### Gate 6 security fixes
+
+- Fixed `Wei_eio.Eip1271` to send the raw four-byte `0x1626ba7e` selector
+  instead of the ten-byte ASCII string, and to accept only a 32-byte return
+  value that is the magic value followed by 28 zero bytes. Added literal
+  calldata, echoed-input, non-zero-padding, short-return, reversion, correct
+  wallet, and Anvil contract-wallet tests.
+- Bounded the EIP-712 encoder. Type hashes are computed once per document for
+  the dynamic API and once per record for the typed API, custom types resolve
+  to definition indices at parse time, and array dimensions are capped at
+  `max_depth` and reversed once at parse time. A 1 MiB document with many
+  struct instances drops from minutes to under a second, and the former
+  many-dimension input is rejected immediately.
+- Added a `max_scrypt_rp_memory` limit (1 MiB by default) for scrypt
+  `128 * r * p` working memory in `wei.keystore`, in addition to the existing
+  `n * 128 * r` bound. Common `n=262144, r=8, p=1` keystores still parse.
+- Corrected `SECURITY.md`, the README, and the knowledge bundle where their
+  claims were stronger than the code: high-s 65-byte message signatures, RPC
+  response decoder limits and JSON nesting, scrypt memory, and stale milestone
+  and provider wording. The unaudited status is unchanged.
+
 ### M7 documentation and examples
 
 - Documented every public value in `wei`, `wei_eio`, `wei_ppx`, and
