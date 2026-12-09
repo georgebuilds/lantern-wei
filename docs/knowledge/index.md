@@ -28,3 +28,4 @@ x-knopher:
 - [SIWE Messages](siwe.md)
 - [RPC Types and Multicall](rpc.md)
 - [Eio Transports](transport.md)
+- [Provider, Nonce Manager, and Wallet](provider.md)

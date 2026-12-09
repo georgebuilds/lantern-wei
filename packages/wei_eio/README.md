@@ -39,3 +39,26 @@ let retried =
 
 `wei_eio` may depend on Eio, HTTP, and TLS. It must not depend on Lwt, Async, or
 Camavel, and it does not use Camavel in this milestone.
+
+## Provider, nonce manager, and wallet
+
+```ocaml
+let provider =
+  Wei_eio.Provider.create ~chain_id:(Z.of_int 1) transport
+  |> Result.get_ok
+
+let balance =
+  Wei_eio.Provider.read provider
+    (Wei.Rpc.Balance { address; block = Wei.Block.Latest })
+```
+
+`Provider.create` checks `eth_chainId` before the provider is returned.
+`Provider.multicall` runs a `Wei.Multicall.t` through `eth_call`, and
+`Provider.wait_for_receipt` polls for a receipt with an optional confirmation
+count.
+
+`Wei_eio.Nonce` keeps one mutex and one next nonce per address. `Wei_eio.Wallet`
+uses it to reserve a nonce, build, sign, and submit a transaction. The signer is
+a caller-provided record, so the wallet does not own key material in M3.
+Several processes sharing one key need external coordination; the local mutex
+cannot see another process's sends.

@@ -59,6 +59,8 @@
    (>= 5.2.0))
   (wei
    (= :version))
+  (zarith
+   (>= 1.13))
   (eio
    (>= 1.6))
   (cohttp-eio

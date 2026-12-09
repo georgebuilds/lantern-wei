@@ -29,6 +29,21 @@
 - Added `wei_eio` dependencies on Eio 1.6, cohttp-eio, tls-eio, ca-certs,
   domain-name, mirage-crypto-rng, uri, and yojson.
 
+### M3 provider and wallet
+
+- Added `Wei_eio.Provider` with a chain id check at startup, typed requests,
+  block-tag reads, Multicall3 over `eth_call`, receipt polling with
+  confirmations, and already-known raw transaction handling.
+- Added `Wei_eio.Nonce`, a per-address nonce manager with one mutex per
+  address, pending-nonce reads, local advancement, and one resync and retry
+  after a nonce error. The documentation states that several processes sharing
+  one key need external coordination.
+- Added `Wei_eio.Wallet`, a write pipeline with a caller-provided signer. It
+  reserves a nonce, builds, signs, and submits a transaction, and treats an
+  already-known submission as success.
+- Added provider and wallet tests with a mock transport, a fake signer, and
+  concurrent nonce allocation.
+
 ### M1 core primitives
 
 - Implemented the M1 core primitives in `wei`:

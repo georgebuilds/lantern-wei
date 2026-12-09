@@ -13,3 +13,19 @@
  (libraries wei wei_eio eio eio_main uri cohttp-eio http alcotest)
  (flags
   (:standard -open Wei)))
+
+(test
+ (name test_provider)
+ (modules test_provider)
+ (package wei_eio)
+ (libraries wei wei_eio zarith yojson eio eio.mock alcotest)
+ (flags
+  (:standard -open Wei)))
+
+(test
+ (name test_wallet)
+ (modules test_wallet)
+ (package wei_eio)
+ (libraries wei wei_eio zarith yojson eio eio.mock alcotest)
+ (flags
+  (:standard -open Wei)))
