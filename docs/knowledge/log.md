@@ -2,15 +2,25 @@
 
 ## 2026-12-09
 
+- Fixed the gate 6 release blocker in [EIP-1271](camavel-overlay.md): the call
+  now sends the raw four-byte selector and accepts only the 32-byte magic value
+  with zero padding, with literal calldata, echoed-input, non-zero-padding,
+  short-return, and Anvil wallet tests.
+- Bounded [EIP-712](messages.md) encoding: type hashes are cached once per
+  document, custom types resolve to definition indices at parse time, and
+  array dimensions are capped and reversed once at parse time.
+- Hardened the [keystore](signers.md) scrypt check with a separate `128 * r * p`
+  working-memory limit, and corrected the security claims in `SECURITY.md`, the
+  README, and the knowledge bundle.
 - Prepared the `0.1.0` release: the shared version is `0.1.0` in `dune-project`,
-`wei`, `wei_eio`, and `wei_ppx` release together, `CHANGELOG.md` has the 0.1.0
-section, `RELEASE_NOTES.md` has the user-facing notes, and `RELEASE.md` records
-the annotated-tag, dune-release, GitHub, and opam commands. No tag, release, or
-submission was created; the seven gates are still pending.
+  `wei`, `wei_eio`, and `wei_ppx` release together, `CHANGELOG.md` has the 0.1.0
+  section, `RELEASE_NOTES.md` has the user-facing notes, and `RELEASE.md`
+  records the annotated-tag, dune-release, GitHub, and opam commands. No tag,
+  release, or submission was created; the seven gates are still pending.
 - Added the documentation and release-preparation work: every public value in
-the four packages now has an `odoc` comment, the read-only
-[token balance example](example-app.md) builds with the overlay, and the
-`SECURITY.md` threat model and unaudited notice were reviewed for the release.
+  the four packages now has an `odoc` comment, the read-only
+  [token balance example](example-app.md) builds with the overlay, and the
+  `SECURITY.md` threat model and unaudited notice were reviewed for the release.
 - Added the M7 conformance and fuzzing work: [conformance fixtures](conformance.md)
   with an explicit skip list, Anvil differential cases for transaction types 0,
   1, 2, and 4, a 63-entry [decoder fuzz harness](fuzzing.md) with a bounded

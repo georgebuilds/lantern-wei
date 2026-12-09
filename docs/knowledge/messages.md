@@ -85,11 +85,16 @@ hash, so `uint16[2][]` is a hash of two element hashes.
 
 The dynamic parser bounds the input before Yojson allocates: 1 MiB of text, 256
 types, 4,096 total fields, 100,000 array elements, and 32 levels of nesting.
-`max_depth` also bounds array and struct nesting after parsing, so `of_json`
-and `of_string` both reject a deep struct chain. Every limit is configurable.
-Negative limits raise `Invalid_argument`. The typed API trusts descriptors
-constructed by application code and therefore has no configurable limits; the
-values are already typed and finite.
+`max_depth` also bounds array and struct nesting after parsing, and a type with
+more than `max_depth` array dimensions is rejected. Type hashes are computed
+once per document, and a custom type resolves to its definition index at parse
+time, so a document with many instances of one struct does not rescan the type
+name or recompute the type hash for every instance. `of_json` and `of_string`
+both reject a deep struct chain. Every limit is configurable. Negative limits
+raise `Invalid_argument`. The typed API trusts descriptors constructed by
+application code and therefore has no configurable limits; the values are
+already typed and finite, and it caches each record's type hash for the
+duration of one `hash` or `hash_struct` call.
 
 ## Vectors
 

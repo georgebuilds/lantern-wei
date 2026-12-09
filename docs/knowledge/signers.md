@@ -75,9 +75,12 @@ address derived from the decrypted key.
 
 `kdf` supplies scrypt and PBKDF2. `scrypt-kdf` is not used: its mirage-crypto
 range predates 1.0. Parsing is bounded by default limits for JSON size and
-depth, ciphertext and salt length, scrypt memory and parallelism, and PBKDF2
-iterations. Unsupported versions, ciphers, KDFs, PRFs, and parameter values
-return distinct errors before any KDF work starts.
+depth, ciphertext and salt length, scrypt memory (`n * 128 * r`), scrypt
+working block (`128 * r * p`), scrypt parallelism, and PBKDF2 iterations. The
+second scrypt bound covers the working block, which the KDF allocates
+separately from the `n * 128 * r` ROMix memory; both are checked before any KDF
+work starts. Unsupported versions, ciphers, KDFs, PRFs, and parameter values
+return distinct errors.
 
 Encryption is pure. The caller supplies the IV, the KDF salt, and the optional
 id, so the library never draws entropy. Decryption returns a

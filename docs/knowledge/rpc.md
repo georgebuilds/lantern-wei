@@ -117,6 +117,15 @@ continuation keeps the types aligned and lets zero-argument calls use `Fun.id`.
   Multicall3 contract continues after a failure.
 - `total_value` sums the values and returns `Value_overflow` instead of raising.
 
+## Limits
+
+The response codecs are strict about shapes and field types, but they do not
+take `?limits`, and the JSON parser does not bound nesting depth. The
+transports cap a response body at 16 MiB, so a hostile endpoint can still make
+a response expensive to parse. Use a trusted endpoint or a proxy limit, or
+parse the response with application-level bounds before handing it to these
+codecs.
+
 ## Testing
 
 `packages/wei/test/fixtures/rpc` holds recorded JSON for a block, receipt, log

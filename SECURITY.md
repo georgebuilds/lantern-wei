@@ -23,23 +23,35 @@ as a candidate, not as a guarantee, and run against a testnet first.
 
 ## Supported versions
 
-There are no published releases yet. Security fixes are applied to `main` and
-to the latest milestone branch. Once versions are published, this section will
-list the supported lines.
+There are no published releases yet. Security fixes are applied to `main`.
+Once versions are published, this section will list the supported lines.
 
 ## Threat model
 
 ### What `wei` protects against
 
-- **Malformed network data.** Decoders are bounded. RLP, ABI JSON, EIP-712
-  JSON, transactions, signatures, and SIWE messages are checked before
-  allocation or hashing, reject non-canonical encodings, and return closed
-  error variants instead of raising. A decoder that raises or loops is a bug.
+- **Malformed network data.** RLP, ABI, ABI JSON, EIP-712 JSON, transactions,
+  signatures, and SIWE messages are checked before allocation or hashing,
+  reject non-canonical encodings, and return closed error variants instead of
+  raising. A decoder that raises or loops is a bug.
+- **Bounded structured decoding.** The RLP, ABI, ABI JSON, EIP-712, SIWE,
+  transaction, and keystore decoders accept `?limits` with documented defaults.
+  The EIP-712 parser also caps the number of array dimensions at `max_depth`
+  and computes each type hash once per document. The RPC, block, log, receipt,
+  and subscription response codecs do not accept limits: the transports cap a
+  response body at 16 MiB, but the JSON parser does not bound nesting depth, so
+  a hostile endpoint can still make a response expensive to parse. Connect
+  `wei_eio` only to endpoints you trust to that degree, or put a proxy limit in
+  front of them.
 - **Signature malleability.** Signing returns low-s signatures as EIP-2
-  requires, and transaction and 65-byte signature decoding reject high `s`.
-  The recovery parity is carried separately from `r` and `s`. Local signing
-  uses RFC 6979 deterministic nonces through libsecp256k1, so a repeated
-  message cannot reuse an ECDSA nonce.
+  requires, and transaction decoding rejects high `s`. `Signature.of_bytes`
+  accepts a high `s`, because older wallets produced such message signatures
+  and EIP-2 applies to transactions; it is documented on the function. A
+  caller that uses raw 65-byte signature values as a replay key must normalize
+  them or compare the recovered address instead. The recovery parity is
+  carried separately from `r` and `s`. Local signing uses RFC 6979
+  deterministic nonces through libsecp256k1, so a repeated message cannot
+  reuse an ECDSA nonce.
 - **Wrong-chain replay.** Legacy transactions sign the chain ID through
   EIP-155, and typed transactions carry the chain ID in the signed payload.
   Callers must still compare it with the node's chain ID.
@@ -50,9 +62,9 @@ list the supported lines.
   constant time. Each domain owns its signing context, and callers can mix a
   CSPRNG seed into the calling domain's context at startup to enable the
   library's blinding.
-- **Oversized inputs.** The structured decoders (RLP, ABI, ABI JSON, EIP-712,
-  SIWE, and the RPC response codecs) have documented default limits and accept
-  stricter limits. Byte and hex primitives are linear in their input, so bound
+- **Oversized inputs.** The structured decoders above have documented default
+  limits and accept stricter limits; the RPC response codecs are the exception
+  described above. Byte and hex primitives are linear in their input, so bound
   them at the application boundary. The nightly fuzz job exercises the
   decoders.
 - **Keystore integrity and wrong passwords.** `wei.keystore` verifies the
@@ -61,8 +73,8 @@ list the supported lines.
   modified ciphertext, an unsupported version, cipher, PRF, or KDF parameter
   set, and a decrypted key whose address does not match the stored address.
   The parser bounds the JSON size, nesting, salt length, ciphertext length,
-  scrypt memory, scrypt parallelization, and PBKDF2 iteration count before any
-  KDF work starts.
+  scrypt memory (`n * 128 * r` and `128 * r * p`), scrypt parallelization, and
+  PBKDF2 iteration count before any KDF work starts.
 
 ### What `wei` does not protect against
 
@@ -72,9 +84,11 @@ list the supported lines.
   bad RNG is not directly involved, but key generation is the caller's job.
   Generate keys with a CSPRNG and keep them outside the library when possible.
 - **A malicious node or RPC endpoint.** `wei` is pure and does not talk to a
-  node. The future `wei_eio` provider must still validate chain IDs, response
-  sizes, and reorgs. A node can withhold or reorder data; it cannot forge a
-  signature that your key did not produce.
+  node. `wei_eio` checks the chain ID when a provider is created and the
+  transports cap a response body at 16 MiB, but the response JSON parser does
+  not bound nesting depth, endpoint fallback and reorg handling remain the
+  caller's responsibility, and a node can withhold or reorder data. A node
+  cannot forge a signature that your key did not produce.
 - **A compromised or misconfigured external signer.** `Wei.Kms` checks that a
   DER signature recovers the configured address and normalizes low-s, but it
   does not manage credentials, retries, or the network. The expected address
@@ -82,8 +96,8 @@ list the supported lines.
   leak the digest it receives. A KMS policy is part of the trusted computing
   base.
 - **Contract wallets.** `Signature.recover` works for ordinary keys only.
-  Safe-style smart accounts require an EIP-1271 call, which is IO and belongs
-  to `wei_eio`.
+  Safe-style smart accounts require an EIP-1271 call, which is IO and lives in
+  `Wei_eio.Eip1271`.
 - **User intent.** A valid signature can still authorize a transaction the user
   did not mean to sign. Display and confirmation belong to the application.
 - **Side channels outside libsecp256k1.** The OCaml runtime, allocator, and

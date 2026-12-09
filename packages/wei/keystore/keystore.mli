@@ -52,7 +52,11 @@ type limits = {
       (** Maximum ciphertext length. The default is 1,024 bytes. *)
   max_salt : int;  (** Maximum salt length. The default is 1,024 bytes. *)
   max_kdf_memory : int;
-      (** Maximum scrypt memory, in bytes. The default is 256 MiB. *)
+      (** Maximum scrypt [n * 128 * r] memory, in bytes. The default is 256 MiB.
+      *)
+  max_scrypt_rp_memory : int;
+      (** Maximum scrypt [128 * r * p] working memory, in bytes. The default is
+          1 MiB. *)
   max_pbkdf2_iterations : int;
       (** Maximum PBKDF2 iteration count. The default is 10,000,000. *)
   max_scrypt_p : int;  (** Maximum scrypt parallelization. The default is 16. *)

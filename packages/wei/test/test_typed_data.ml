@@ -358,6 +358,75 @@ let test_depth_limits () =
       Alcotest.failf "deep struct chain failed at default limits: %a"
         Typed_data.pp_error error
 
+let test_array_dimension_limit () =
+  let json dims value =
+    let type_ = "uint8" ^ String.concat "" (List.init dims (fun _ -> "[]")) in
+    `Assoc
+      [
+        ( "types",
+          `Assoc
+            [
+              ("EIP712Domain", `List []);
+              ( "A",
+                `List
+                  [
+                    `Assoc
+                      [ ("name", `String "value"); ("type", `String type_) ];
+                  ] );
+            ] );
+        ("primaryType", `String "A");
+        ("domain", `Assoc []);
+        ("message", `Assoc [ ("value", value) ]);
+      ]
+  in
+  (match
+     Typed_data.of_json
+       ~limits:{ Typed_data.default_limits with max_depth = 2 }
+       (json 3 (`List []))
+   with
+  | Error Typed_data.Too_deep -> ()
+  | Error error ->
+      Alcotest.failf "three dimensions at max_depth=2: %a" Typed_data.pp_error
+        error
+  | Ok _ -> Alcotest.fail "three dimensions passed max_depth=2");
+  (match Typed_data.of_json (json 33 (`List [])) with
+  | Error Typed_data.Too_deep -> ()
+  | Error error ->
+      Alcotest.failf "33 dimensions at the default limit: %a"
+        Typed_data.pp_error error
+  | Ok _ -> Alcotest.fail "33 dimensions passed the default max_depth");
+  let rec nest count =
+    if count = 0 then `String "1" else `List [ nest (count - 1) ]
+  in
+  match Typed_data.of_json (json 32 (nest 32)) with
+  | Ok _ -> ()
+  | Error error ->
+      Alcotest.failf "32 dimensions at the default limit: %a"
+        Typed_data.pp_error error
+
+let test_large_document_bounded () =
+  let name = "B" ^ String.make 359_999 'b' in
+  let instances = 100_000 in
+  let document =
+    Printf.sprintf
+      {|{"types":{"EIP712Domain":[],"A":[{"name":"x","type":"%s[]"}],"%s":[]},"primaryType":"A","domain":{},"message":{"x":[%s]}}|}
+      name name
+      (String.concat "," (List.init instances (fun _ -> "{}")))
+  in
+  Alcotest.(check bool)
+    "the document is at least 1 MB and within the 1 MiB limit" true
+    (String.length document >= 1_000_000
+    && String.length document <= 1024 * 1024);
+  let started = Sys.time () in
+  (match Typed_data.of_string document with
+  | Ok _ -> ()
+  | Error error ->
+      Alcotest.failf "the 1 MiB document failed: %a" Typed_data.pp_error error);
+  let elapsed = Sys.time () -. started in
+  Alcotest.(check bool)
+    (Printf.sprintf "1 MiB document parsed in %.2f s (limit 10 s)" elapsed)
+    true (elapsed < 10.0)
+
 let test_array_dimensions () =
   let check label type_ value message_hash digest =
     let json =
@@ -447,6 +516,9 @@ let tests =
     Alcotest.test_case "errors" `Quick test_errors;
     Alcotest.test_case "custom builtin prefix" `Quick test_custom_builtin_prefix;
     Alcotest.test_case "depth limits" `Quick test_depth_limits;
+    Alcotest.test_case "array dimension limit" `Quick test_array_dimension_limit;
+    Alcotest.test_case "large document is bounded" `Slow
+      test_large_document_bounded;
     Alcotest.test_case "array dimensions" `Quick test_array_dimensions;
     Alcotest.test_case "noncanonical type names" `Quick
       test_noncanonical_type_names;

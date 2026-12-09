@@ -71,9 +71,10 @@ a mismatch fails once at startup.
    expiration, and not-before fields, then the signature.
 
 Ordinary signatures go through `Wei.Siwe.verify`. A recovery mismatch or an
-unparseable signature falls back to `Wei_eio.Eip1271.verify`, which calls
-`isValidSignature(bytes32,bytes)` and accepts only the `0x1626ba7e` magic
-value. Both routes use `Camavel_http.Csrf.Enforce`; the handler checks the
+unparseable signature falls back to `Wei_eio.Eip1271.verify`, which sends the
+raw four-byte `0x1626ba7e` selector to `isValidSignature(bytes32,bytes)` and
+accepts only a 32-byte return value that is the magic value followed by 28 zero
+bytes. Both routes use `Camavel_http.Csrf.Enforce`; the handler checks the
 session token against `Config.allowed_origins`, and Camavel rate limits run as
 route middleware (30 nonces and 20 verifications per minute per client IP by
 default).
