@@ -12,7 +12,7 @@
   execution-layer, EC-recovery, and other-network chain-id reasons.
 - Added the `WEI_CONFORMANCE_REPORT` report mode to the transaction conformance
   runner so the checked-in skip list can be regenerated.
-- Expanded the decoder fuzz harness to 68 entries covering every public string,
+- Expanded the decoder fuzz harness to 63 entries covering every public string,
   byte, and JSON decoder, with a corpus of valid encodings, generated JSON, and
   a one-second smoke run in the normal test suite.
 - Changed the nightly fuzzing workflow to a one-hour budget and to accumulate

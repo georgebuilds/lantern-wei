@@ -215,6 +215,16 @@ let sample_multicall : Wei.U256.t Wei.Multicall.t =
 
 let sample_rpc_call = Wei.Rpc.Call.make ~to_:Wei.Address.zero ~data:"" ()
 
+let topics_of_input input =
+  let rec chunks offset acc =
+    if offset + 32 > String.length input then List.rev acc
+    else
+      match Wei.Hash.of_bytes (String.sub input offset 32) with
+      | Ok hash -> chunks (offset + 32) (hash :: acc)
+      | Error _ -> List.rev acc
+  in
+  chunks 0 []
+
 let sample_record : (string * Wei.U256.t) Wei.Abi.ty =
   Wei.Abi.record "Pair"
     (Wei.Abi.Cons
@@ -388,6 +398,14 @@ let decoders =
       fun input -> ignore (Wei.Event.decode_data_tuple sample_record input) );
     ( "event.check_empty_data",
       fun input -> ignore (Wei.Event.check_empty_data input) );
+    ( "event.indexed_value",
+      fun input ->
+        ignore
+          (Wei.Event.indexed_value Wei.Abi.uint256 ~index:0
+             (topics_of_input input)) );
+    ( "event.indexed_hash",
+      fun input ->
+        ignore (Wei.Event.indexed_hash ~index:0 (topics_of_input input)) );
     ("call.decode", fun input -> ignore (Wei.Call.decode sample_call input));
     ( "multicall.decode",
       fun input -> ignore (Wei.Multicall.decode sample_multicall input) );
