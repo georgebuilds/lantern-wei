@@ -25,3 +25,4 @@ x-knopher:
 - [ABI JSON and Contract Descriptions](abi-json.md)
 - [Transactions and Signatures](transactions.md)
 - [EIP-191 and EIP-712 Messages](messages.md)
+- [SIWE Messages](siwe.md)

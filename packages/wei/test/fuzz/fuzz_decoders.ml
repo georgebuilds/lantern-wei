@@ -64,6 +64,15 @@ let corpus =
     {|[{"type":"function","name":"f","inputs":[{"name":"v","type":"tuple","components":[{"name":"a","type":"uint8"}]}],"outputs":[]}]|};
     "0xf86507843b9aca0082520894000000000000000000000000000000000000dead823039801ca08422f279378cea514ca974a55fdf9332c18b11c1e991a181b77f8815dd675670a07e9461ea42553cd6f211818b1d7a006a05b755f65774f44ec6992a4f5e32be8e";
     {|{"types":{"EIP712Domain":[{"name":"name","type":"string"},{"name":"chainId","type":"uint256"}],"Mail":[{"name":"contents","type":"string"}]},"primaryType":"Mail","domain":{"name":"x","chainId":1},"message":{"contents":"hello"}}|};
+    {|example.com wants you to sign in with your Ethereum account:
+0x2c7536E3605D9C16a7a3D7b1898e529396a65c23
+
+
+URI: https://example.com/login
+Version: 1
+Chain ID: 1
+Nonce: abcdefgh
+Issued At: 2026-01-02T03:04:05Z|};
   ]
 
 let mutation input =
@@ -150,6 +159,7 @@ let decoders =
     ("transaction.decode", fun input -> ignore (Wei.Transaction.decode input));
     ( "typed_data.of_string",
       fun input -> ignore (Wei.Typed_data.of_string input) );
+    ("siwe.parse", fun input -> ignore (Wei.Siwe.parse input));
     ("signature.of_der", fun input -> ignore (Wei.Signature.of_der input));
     ( "signature.of_compact",
       fun input -> ignore (Wei.Signature.of_compact input) );
