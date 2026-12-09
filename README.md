@@ -1,8 +1,12 @@
 # lantern-wei
 
-`wei` is a standalone Ethereum client library for OCaml backends. It is the first package family under the `lantern` umbrella.
+`wei` is a standalone Ethereum client library for OCaml backends. It is the
+first package family under the `lantern` umbrella.
 
-> **Status: planning.** This repository contains the project structure only. The packages build, but they do not export anything yet, and they are not published on opam.
+> **Status: M1 core primitives.** The `wei` package now implements Keccak-256,
+> hex, hashes, EIP-55 addresses, U256 and I256, units, RLP, and secp256k1
+> signatures. The ABI, transaction, provider, and binding layers are still
+> planned. Nothing is published on opam yet.
 
 ## Packages
 
@@ -13,26 +17,72 @@
 | `wei_ppx` | [`packages/wei_ppx`](packages/wei_ppx) | Typed contract bindings from ABI JSON or solc artifacts | Build time: it does not perform network IO |
 | `wei_camavel` | [`overlays/wei_camavel`](overlays/wei_camavel) | Optional [Camavel](https://github.com/georgebuilds/camavel) integration | The only package that may depend on Camavel |
 
-Dependencies point in one direction: `wei_camavel` uses `wei_eio`, and both `wei_eio` and `wei_ppx` use `wei`. CI enforces these boundaries.
+Dependencies point in one direction: `wei_camavel` uses `wei_eio`, and both
+`wei_eio` and `wei_ppx` use `wei`. CI enforces these boundaries.
 
-The standalone packages target OCaml 5.2 and later. The overlay targets OCaml 5.5 and later, because Camavel does.
+The standalone packages target OCaml 5.2 and later. The overlay targets OCaml
+5.5 and later, because Camavel does.
+
+## Core primitives
+
+The `wei` package currently exports:
+
+- `Wei.Hex`: canonical data and quantity encodings.
+- `Wei.Keccak`: Keccak-256 with the original padding.
+- `Wei.Hash`: 32-byte values.
+- `Wei.Address`: EIP-55 checksums, CREATE, and CREATE2 derivation.
+- `Wei.U256`, `Wei.I256`: checked 256-bit arithmetic with wrapping variants.
+- `Wei.Units`: exact decimal parsing and formatting for ether, gwei, and tokens.
+- `Wei.Rlp`: canonical RLP, with bounded decoding.
+- `Wei.Signature`: deterministic low-s signing, verification, recovery,
+  EIP-2098 compaction, and DER import and export.
+
+Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP
+conformance fixtures are a pinned subset of `ethereum/tests` with its license.
+
+## Dependencies
+
+`wei` uses `digestif` for Keccak, `zarith` for arithmetic, and the
+[`secp256k1`](https://github.com/dakk/secp256k1-ml) opam binding for signatures.
+The binding needs a system `libsecp256k1` built with the recovery, extrakeys,
+and schnorr-sig modules. `conf-secp256k1` only checks that a library exists, so
+the version matters:
+
+- Ubuntu 24.04 packages libsecp256k1 0.2.0, which is too old.
+- macOS Homebrew and recent distributions may work if those modules are
+  enabled.
+
+CI builds a pinned libsecp256k1 0.5.1 with
+[`scripts/build-libsecp256k1.sh`](scripts/build-libsecp256k1.sh). To use the
+same build locally:
+
+```sh
+./scripts/build-libsecp256k1.sh "$HOME/.local/opt/secp256k1"
+export PKG_CONFIG_PATH="$HOME/.local/opt/secp256k1/lib/pkgconfig:$PKG_CONFIG_PATH"
+```
+
+`ocaml-evm` is a differential-test oracle and a collaboration target, not a
+dependency.
 
 ## Development
 
 You need opam, OCaml 5.2 or later, and Dune 3.17 or later.
 
 ```sh
-dune build @all @install
+dune build --profile ci @all @install @fmt @check
+dune runtest
+dune build @doc
 ./scripts/check-package-boundaries.sh
+opam lint ./*.opam overlays/wei_camavel/*.opam
+knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
 ```
 
-The overlay is a separate Dune project. Build the standalone packages first, and then run:
+The overlay is a separate Dune project. Build the standalone packages first,
+and then run:
 
 ```sh
 OCAMLPATH="$PWD/_build/install/default/lib" dune build --root overlays/wei_camavel
 ```
-
-Design notes are in [`docs/knowledge`](docs/knowledge/index.md).
 
 ## License
 
