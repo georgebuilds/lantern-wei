@@ -16,4 +16,5 @@ let () =
       ("typed_data", Test_typed_data.tests);
       ("siwe", Test_siwe.tests);
       ("signature", Test_signature.tests);
+      ("signer", Test_signer.tests);
     ]
