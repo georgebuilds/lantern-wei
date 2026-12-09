@@ -34,11 +34,29 @@ returns revert data that `Abi.decode_revert` recognizes.
 Covered methods: `eth_chainId`, `eth_blockNumber`, `eth_getBalance`,
 `eth_getTransactionCount`, `eth_gasPrice`, `eth_feeHistory`, `eth_call`,
 `eth_estimateGas`, `eth_sendRawTransaction`, `eth_getTransactionByHash`,
-`eth_getTransactionReceipt`, `eth_getLogs`, `eth_getBlockByNumber`, and
-`eth_getBlockByHash`.
+`eth_getTransactionReceipt`, `eth_getLogs`, `eth_subscribe`,
+`eth_unsubscribe`, `eth_getBlockByNumber`, and `eth_getBlockByHash`.
 
 `Rpc.at_block` replaces the block tag of a state read. It affects only the
 requests that have a block parameter; other requests are returned unchanged.
+
+## Subscriptions
+
+`Wei.Subscription` holds the pure subscription codecs. `kind` is `New_heads` or
+`Logs of Log.filter`; a log subscription sends only the address and topic
+filters, because it follows the chain rather than a fixed block range.
+
+```ocaml
+Rpc.encode ~id:1 (Rpc.Subscribe Subscription.New_heads)
+Rpc.encode ~id:2 (Rpc.Unsubscribe subscription_id)
+```
+
+`Rpc.Subscribe` decodes the subscription id, which must be a `0x`-prefixed
+hexadecimal string. `Rpc.Unsubscribe` decodes the node's boolean
+acknowledgement. `Subscription.notification_of_json kind` parses an
+`eth_subscription` message and decodes the result as a block header or a log.
+The notification keeps the subscription id so a caller can match it to the
+connection.
 
 ## Errors
 

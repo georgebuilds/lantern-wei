@@ -5,21 +5,22 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M6 complete.** The `wei` package implements Keccak-256, hex,
-> hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
-> typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
-> EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
-> requests with pure codecs, Multicall3, the payload-based signer interface
-> with a local key signer, Ethereum keystore v3 in the `wei.keystore`
-> sublibrary, and the DER and parity helpers for KMS adapters. `wei_eio`
+> **Status: M6 complete, M3b complete.** The `wei` package implements
+> Keccak-256, hex, hashes, EIP-55 addresses, U256 and I256, units, RLP,
+> secp256k1 signatures, a typed ABI codec, contract ABI JSON, transaction
+> envelopes through EIP-7702, EIP-191 and EIP-712 message hashing, EIP-4361
+> SIWE messages, typed JSON-RPC requests with pure codecs, Multicall3, the
+> payload-based signer interface with a local key signer, Ethereum keystore v3
+> in the `wei.keystore` sublibrary, the DER and parity helpers for KMS
+> adapters, and the subscription request and notification codecs. `wei_eio`
 > provides the Eio HTTP transport with retry, fallback, and system TLS, the
 > provider, the nonce manager, the write pipeline behind a caller-provided
-> signer, and polling block and log watchers with reorg detection. `wei_ppx`
-> provides the `wei-bindgen` generator for typed OCaml bindings and viem-ready
-> TypeScript, with an optional `%wei.contract` ppx. The optional Camavel
-> overlay has started with its contract codecs and configuration; SIWE sessions
-> and the event indexer are next. WebSocket (M3b) is a later milestone.
-> Nothing is published on opam yet.
+> signer, polling block and log watchers with reorg detection, and optional
+> reconnecting WebSocket subscriptions that backfill through the polling path.
+> `wei_ppx` provides the `wei-bindgen` generator for typed OCaml bindings and
+> viem-ready TypeScript, with an optional `%wei.contract` ppx. The optional
+> Camavel overlay has contract codecs, configuration, Sign-In with Ethereum,
+> and a reorg-aware event indexer. Nothing is published on opam yet.
 
 ## Packages
 
@@ -75,9 +76,12 @@ The `wei` package currently exports:
 - `Wei.Block`, `Wei.Log`, and `Wei.Receipt`: pure block, log, and receipt
   values with bounded JSON decoding.
 - `Wei.Rpc`: a typed JSON-RPC request GADT and pure encoders and decoders for
-  chain, state, fee, call, transaction, receipt, log, and block methods.
-  `Wei.Rpc.Call`, `Wei.Rpc.Transaction`, and `Wei.Rpc.Fee_history` model the
-  method-specific payloads.
+  chain, state, fee, call, transaction, receipt, log, block, and subscription
+  methods. `Wei.Rpc.Call`, `Wei.Rpc.Transaction`, and `Wei.Rpc.Fee_history`
+  model the method-specific payloads.
+- `Wei.Subscription`: `newHeads` and `logs` subscription parameters and the
+  `eth_subscription` notification decoder, including the node's `removed` flag
+  for a log.
 - `Wei.Error`: transport, JSON-RPC, revert, decode, encode, and signer errors,
   with endpoint labels that never carry a URL.
 - `Wei.Call` and `Wei.Contract`: typed contract calls with a mutability index,
@@ -98,7 +102,10 @@ The `wei` package currently exports:
   nonpayable or payable call; `Wallet.write_payable` requires a value;
   `Wallet.write_builder` is the low-level escape hatch.
 - `Wei_eio.Watch`: polling block and log watchers with parent-hash reorg
-  detection and `Log.Added` and `Log.Removed` events.
+  detection and `Log.Added` and `Log.Removed` events, plus optional WebSocket
+  subscriptions. A subscription notification wakes the poller; a reconnect
+  backfills from the last seen block and deduplicates the overlap. Polling
+  remains the source of truth.
 - `Wei_eio.Siwe`: EIP-4361 challenge verification with domain, URI, chain,
   nonce, and time-window checks, key recovery, and an injected EIP-1271
   fallback.
@@ -158,6 +165,8 @@ JSON, EIP-712 JSON, and keystore JSON, and the
 [`secp256k1`](https://github.com/dakk/secp256k1-ml) opam binding for signatures.
 The `wei.keystore` sublibrary also uses `mirage-crypto` for AES-128-CTR,
 `kdf` for scrypt and PBKDF2, and `eqaf` for the constant-time MAC comparison.
+`wei_eio` uses `base64` and `digestif` for the WebSocket handshake and
+`mirage-crypto-rng` for the WebSocket masks and TLS.
 The binding needs a system `libsecp256k1` built with the recovery, extrakeys,
 and schnorr-sig modules. Ubuntu 24.04's `libsecp256k1-dev` 0.2.0 includes those
 headers and works, as does Homebrew's current release. `conf-secp256k1` does

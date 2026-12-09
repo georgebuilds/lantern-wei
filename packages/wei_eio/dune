@@ -3,6 +3,7 @@
  (public_name wei_eio)
  (modules
   (:standard \ ws ws_tls))
+ (private_modules ws_subscription)
  (libraries
   wei
   wei_eio_ws

@@ -14,7 +14,7 @@ type t
 (** A transport. It is safe to share between fibers; each call opens its own
     connection. *)
 
-type https
+type https = Tls.Config.client
 (** A TLS client configuration. Build one with {!default_https}. *)
 
 val default_https : unit -> (https, string) result

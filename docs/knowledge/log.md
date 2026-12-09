@@ -8,6 +8,12 @@
   `Mirage_crypto_rng`; `wss://` shares the transport's TLS setup and IP-literal
   rejection. The client stays in `wei_eio`; extraction to a second `lantern`
   package is deferred until a second real consumer exists.
+- Added [WebSocket subscriptions](watchers.md): `Wei.Subscription` and
+  `Rpc.Subscribe`/`Rpc.Unsubscribe` codecs for `newHeads` and `logs`, optional
+  `~websocket` endpoints on `Watch.blocks` and `Watch.logs`, reconnects with
+  exponential backoff and jitter, backfill from the last seen block, overlap
+  deduplication, and `eth_unsubscribe` on stop. Polling remains the source of
+  truth and the subscription transport cannot weaken the reorg guarantees.
 
 - Started the [Camavel overlay](camavel-overlay.md): added
   `Wei_camavel.Contracts` custom codecs for addresses, hashes, and uint256
