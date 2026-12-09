@@ -155,7 +155,8 @@ let test_create2 () =
 
 let checksum_roundtrip =
   QCheck.Test.make ~name:"checksum roundtrip" ~count:100
-    (QCheck.make (QCheck.Gen.string_size (QCheck.Gen.return 20)))
+    (QCheck.make ~print:Hex.encode
+       (QCheck.Gen.string_size (QCheck.Gen.return 20)))
     (fun raw ->
       match Address.of_bytes raw with
       | Error _ -> false
@@ -164,9 +165,7 @@ let checksum_roundtrip =
           Address.of_string checksum
           |> Result.fold ~ok:(Address.equal address) ~error:(fun _ -> false))
 
-let qcheck name test =
-  Alcotest.test_case name `Quick (fun () ->
-      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
+let qcheck name test = Qcheck_support.run name test
 
 let tests =
   [
