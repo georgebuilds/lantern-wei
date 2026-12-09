@@ -1,0 +1,5 @@
+(test
+ (name test_multi_domain)
+ (package wei)
+ (modules test_multi_domain)
+ (libraries wei))

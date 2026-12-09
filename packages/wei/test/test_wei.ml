@@ -1,0 +1,11 @@
+let () =
+  Alcotest.run "wei"
+    [
+      ("hex", Test_hex.tests);
+      ("keccak", Test_keccak.tests);
+      ("address", Test_address.tests);
+      ("u256/i256", Test_u256.tests);
+      ("units", Test_units.tests);
+      ("rlp", Test_rlp.tests);
+      ("signature", Test_signature.tests);
+    ]

@@ -2,4 +2,9 @@
 
 The pure Ethereum core for OCaml: primitives, ABI, transactions, and signing.
 
-This package is a placeholder. It must not perform IO or depend on Eio, Lwt, or Camavel.
+M1 provides the primitives: Keccak-256, hex, hashes, EIP-55 addresses, U256 and
+I256, units, RLP, and secp256k1 signatures. The package must not perform IO or
+depend on Eio, Lwt, or Camavel.
+
+See the [repository README](../../README.md) for the system libsecp256k1
+requirement and the development checks.

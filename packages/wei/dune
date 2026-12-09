@@ -1,3 +1,5 @@
 (library
  (name wei)
- (public_name wei))
+ (public_name wei)
+ (libraries digestif zarith secp256k1)
+ (private_modules secp256k1_internal))
