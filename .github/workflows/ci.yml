@@ -79,6 +79,9 @@ jobs:
       - name: Install wei dependencies
         run: opam install . --deps-only --with-test --yes
 
+      - name: Build the standalone packages
+        run: opam exec -- dune build --profile ci @install
+
       - name: Build and test the overlay
         run: |
           OCAMLPATH="$PWD/_build/install/default/lib" \
