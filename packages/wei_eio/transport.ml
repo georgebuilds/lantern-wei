@@ -114,7 +114,11 @@ let http ~net ~clock ?https ?(headers = []) ?timeout_s
         let reader =
           Eio.Buf_read.of_flow ~max_size:(max_response_bytes + 1) body
         in
-        try Ok (Eio.Buf_read.take_all reader)
+        try
+          let response_body = Eio.Buf_read.take_all reader in
+          if String.length response_body > max_response_bytes then
+            endpoint_error (Oversized_response { limit = max_response_bytes })
+          else Ok response_body
         with Eio.Buf_read.Buffer_limit_exceeded ->
           endpoint_error (Oversized_response { limit = max_response_bytes })
     with
