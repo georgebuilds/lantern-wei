@@ -7,10 +7,10 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 
 > **Status: M2 ABI and transactions.** The `wei` package implements Keccak-256,
 > hex, hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1
-> signatures, a typed ABI codec, contract ABI JSON, and transaction envelopes
-> through EIP-7702. Messages, typed data, and SIWE are in progress. The
-> provider and binding layers are still planned. Nothing is published on opam
-> yet.
+> signatures, a typed ABI codec, contract ABI JSON, transaction envelopes
+> through EIP-7702, and EIP-191 and EIP-712 message hashing. SIWE is in
+> progress. The provider and binding layers are still planned. Nothing is
+> published on opam yet.
 
 ## Packages
 
@@ -47,6 +47,9 @@ The `wei` package currently exports:
 - `Wei.Transaction`: legacy, EIP-155, EIP-2930, EIP-1559, EIP-4844 envelope,
   and EIP-7702 transactions, with strict decoding and signing via
   `Wei.Signature`.
+- `Wei.Message`: EIP-191 personal message hashing, signing, and recovery.
+- `Wei.Typed_data`: EIP-712 typed-data hashing over ABI record descriptors and
+  a bounded dynamic `eth_signTypedData_v4` parser.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP
 conformance fixtures are a pinned subset of `ethereum/tests` with its license.

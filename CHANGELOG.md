@@ -60,3 +60,6 @@
   helpers; and a pinned `ethereum/tests` `TransactionTests` subset.
 - Add the 65-byte `r || s || v` signature format with an explicit policy for
   `v` values 0/1 and 27/28.
+- Add `Wei.Message` for EIP-191 personal signing and recovery.
+- Add `Wei.Typed_data` for EIP-712 hashing, with a typed API over ABI record
+  descriptors and a bounded dynamic `eth_signTypedData_v4` parser.

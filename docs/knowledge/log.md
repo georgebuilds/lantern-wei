@@ -19,3 +19,6 @@
   EIP-2930, EIP-1559, EIP-4844 envelopes, EIP-7702 authorizations, strict
   decoding, the 65-byte signature format, and `ethereum/tests`
   `TransactionTests` conformance.
+- Added [EIP-191 and EIP-712 messages](messages.md): personal signing, a typed
+  EIP-712 API over ABI records, and a bounded dynamic `eth_signTypedData_v4`
+  parser, with EIP-712 reference and ethers vectors.
