@@ -39,6 +39,12 @@
   (:standard -open Wei)))
 
 (test
+ (name test_ws)
+ (modules test_ws)
+ (package wei_eio)
+ (libraries wei_eio_ws base64 digestif eio eio_main uri alcotest))
+
+(test
  (name test_signature)
  (modules test_signature)
  (package wei_eio)

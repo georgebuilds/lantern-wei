@@ -1,0 +1,84 @@
+---
+type: "architecture"
+title: "WebSocket Client"
+description: "The private RFC 6455 client that the subscription watchers use."
+tags: ["architecture", "websocket", "eio", "m3b"]
+status: "stable"
+---
+
+# WebSocket Client
+
+`wei_eio` contains a small RFC 6455 client, `wei_eio_ws`, for the subscription
+watchers. It is a private library in the `wei_eio` package, not a public module
+and not a separate package. The subscription layer in `Wei_eio.Watch` is its
+only caller.
+
+## Why not `httpun-ws-eio`
+
+`httpun-ws-eio` brings a second HTTP stack, and its connection code calls
+`Random.int32` for client masks. RFC 6455 requires masks to be unpredictable,
+so a deterministic PRNG is the wrong source. The client here uses
+`Mirage_crypto_rng.generate` for the 16-byte handshake key and for every
+frame mask. `wei_eio` already depended on `mirage-crypto-rng` for TLS, so this
+adds no dependency for entropy.
+
+## Handshake
+
+`Ws.connect` sends an HTTP/1.1 `GET` with `Upgrade: websocket`,
+`Connection: Upgrade`, `Sec-WebSocket-Key`, and `Sec-WebSocket-Version: 13`.
+It accepts only a `101 Switching Protocols` response with a matching
+`Sec-WebSocket-Accept`, and reports a rejection with its HTTP status. Extra
+request headers are allowed for authentication but a newline is rejected.
+
+## Frames
+
+- Client frames are masked. Server frames must not be masked, and a masked
+  server frame is a protocol error.
+- Text and binary frames, continuation frames, and interleaved control frames
+  are supported. A fragmented message is reassembled before it is returned.
+- A ping is answered with a pong before `Ws.recv` returns it.
+- A close frame carries a validated code and a UTF-8 reason. A received close
+  is returned as `Close`, and `Ws.close` sends the reply.
+- Reserved bits, unknown opcodes, a 16-bit length below 126, a 64-bit length at
+  or below 65535, a 64-bit length with its high bit set, fragmented control
+  frames, and oversized control payloads are rejected.
+- Text messages are validated as UTF-8.
+- `max_frame_bytes` is checked before the payload is allocated.
+  `max_message_bytes` bounds a reassembled message. Both default to 16 MiB.
+
+## TLS
+
+`wss://` uses the same TLS setup as `Transport.http`: the system trust anchors
+from `ca-certs`, the process CSPRNG installed only when no generator exists,
+and `tls-eio`. The shared helpers live in `ws_tls`, which `Transport` also uses.
+A `wss` URI whose host is an IP literal is rejected for the same reason as
+HTTPS: the current `tls-eio` interface cannot verify a certificate against an
+IP address, so accepting one would skip name validation.
+
+## Tests
+
+`test_ws.ml` runs against an in-process Eio server that speaks raw RFC 6455.
+It covers:
+
+- the opening handshake, a rejected handshake, and a bad accept value;
+- masked client frames and unmasked server frames;
+- fragmented text and binary messages with an interleaved ping, plus the pong
+  reply;
+- the close handshake in both directions, with a reason;
+- an oversized frame and an oversized reassembled message;
+- 32 masks from identical frames, which must not repeat and must not be zero;
+- `wss` IP-literal rejection.
+
+## Extraction decision
+
+The client stays inside `wei_eio` for M3b. The plan's section 12.6 looked for a
+second real consumer before extracting a `lantern` package. Camavel's
+`Realtime_ws` is a server codec, and sharing it would couple `wei_eio` to a
+Camavel package, which the boundaries forbid. The client currently has one
+consumer (the watchers) and its tests, so it does not yet meet the cadence,
+dependency, audience, and stability criteria in section 12.4.
+
+Revisit extraction when a second independent consumer needs a WebSocket client,
+or when the client needs a release while `wei_eio` does not. The public API is
+then the `Ws` module, and the package name should remain `wei_eio`'s private
+implementation until that point.

@@ -87,6 +87,10 @@
    (>= 0.9))
   (mirage-crypto-rng
    (>= 1.2.0))
+  (base64
+   (>= 3.5.0))
+  (digestif
+   (>= 1.3.0))
   (ptime
    (>= 1.2.0))
   (uri

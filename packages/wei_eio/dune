@@ -1,8 +1,11 @@
 (library
  (name wei_eio)
  (public_name wei_eio)
+ (modules
+  (:standard \ ws ws_tls))
  (libraries
   wei
+  wei_eio_ws
   zarith
   eio
   cohttp-eio
@@ -17,3 +20,23 @@
   mirage-crypto-rng.unix
   uri
   yojson))
+
+; The WebSocket client is an implementation detail of the watchers, so it lives
+; in a private library in the wei_eio package. The tests can still exercise the
+; frame codec directly.
+
+(library
+ (name wei_eio_ws)
+ (package wei_eio)
+ (modules ws ws_tls)
+ (libraries
+  base64
+  ca-certs
+  digestif
+  domain-name
+  eio
+  mirage-crypto-rng
+  mirage-crypto-rng.unix
+  tls
+  tls-eio
+  uri))
