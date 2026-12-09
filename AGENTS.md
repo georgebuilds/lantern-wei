@@ -9,7 +9,7 @@ dune build @all @install @fmt @check
 dune build @doc
 dune runtest
 ./scripts/check-package-boundaries.sh
-OCAMLPATH="$PWD/_build/install/default/lib" dune build --root overlays/wei_camavel @all @install
+CAMAVEL_ROOT=/path/to/camavel ./scripts/check-overlay.sh
 opam lint *.opam overlays/wei_camavel/*.opam
 knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
 PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### M6 Camavel overlay
+
+- Added `wei_camavel` as a separate Dune project that depends on `wei`,
+  `wei_eio`, and Camavel. It targets OCaml 5.5 and is not published to opam
+  until Camavel is.
+- Added `Wei_camavel.Contracts`: `Contract.custom` codecs for EIP-55
+  addresses, lowercase hashes, and canonical decimal-string uint256 values,
+  with a round-trip fixture for each codec.
+- Added `Wei_camavel.Config`: `WEI_RPC_URLS` as redacted ordered endpoints,
+  a required positive `WEI_CHAIN_ID` checked against `eth_chainId` at startup,
+  `WEI_SIWE_DOMAIN` required in production, and an optional
+  `WEI_SIGNER_KEYSTORE` and `WEI_SIGNER_PASSWORD_FILE` pair. Raw private-key
+  environment variables are rejected.
+- Added a CI overlay job that pins Camavel at commit
+  `65a58d7b90b96c7f2791a5d08667b85ac281cc79` and builds and tests the overlay
+  against the installed `wei` packages.
+
 ### M5 signers
 
 - Added `Wei.Signer`: a payload-based signing interface over unsigned

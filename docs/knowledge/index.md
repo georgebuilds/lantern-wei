@@ -33,3 +33,4 @@ x-knopher:
 - [Polling Watchers](watchers.md)
 - [Anvil Differential Suite](differential.md)
 - [Typed Bindings, Events, and TypeScript](bindings.md)
+- [Camavel Overlay](camavel-overlay.md)

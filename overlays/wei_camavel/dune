@@ -1,4 +1,13 @@
 (library
  (name wei_camavel)
  (public_name wei_camavel)
- (libraries wei wei_eio))
+ (libraries
+  wei
+  wei_eio
+  camavel
+  camavel_shared
+  camavel_http
+  eio
+  uri
+  yojson
+  zarith))

@@ -15,19 +15,55 @@
 (source
  (github georgebuilds/lantern-wei))
 
-; The Camavel dependency arrives with the first overlay implementation.
+; The overlay targets Camavel, which requires OCaml 5.5. Camavel is not in
+; opam yet, so CI pins the reviewed commit before building this project.
 
 (package
  (name wei_camavel)
  (synopsis "Camavel integration for wei")
  (description
-  "Optional Sign-In with Ethereum, event indexing, and contract integration for Camavel applications. This package is a planning-stage placeholder and does not contain an implementation yet.")
+  "Optional Sign-In with Ethereum, event indexing, contract integration, and configuration for Camavel applications.")
  (tags
   ("ethereum" "evm" "camavel" "siwe"))
  (depends
   (ocaml
    (>= 5.5.0))
+  dune
   (wei
    (= :version))
   (wei_eio
-   (= :version))))
+   (= :version))
+  (camavel
+   (>= 0.1.1))
+  (camavel_shared
+   (>= 0.1.1))
+  (camavel_http
+   (>= 0.1.1))
+  (camavel_db
+   (>= 0.1.1))
+  (eio
+   (>= 1.6))
+  (caqti
+   (>= 3.1.0))
+  (eqaf
+   (>= 0.9))
+  (mirage-crypto-rng
+   (>= 1.2.0))
+  (ptime
+   (>= 1.2.0))
+  (uri
+   (>= 4.4.0))
+  (yojson
+   (>= 2.2.0))
+  (zarith
+   (>= 1.14))
+  (alcotest
+   (and
+    :with-test
+    (>= 1.8.0)))
+  (camavel_test
+   (and
+    :with-test
+    (>= 0.1.1)))
+  (eio_main
+   :with-test)))
