@@ -6,8 +6,10 @@ and signing.
 M1 provides the primitives: Keccak-256, hex, hashes, EIP-55 addresses, U256 and
 I256, units, RLP, and secp256k1 signatures. M2 adds the typed ABI codec,
 contract ABI JSON, transaction envelopes through EIP-7702, EIP-191 and EIP-712
-message hashing, and EIP-4361 SIWE messages. The package must not perform IO or
-depend on Eio, Lwt, or Camavel.
+message hashing, and EIP-4361 SIWE messages. M3 adds the pure RPC request and
+response codecs and Multicall3; the Eio transport and provider follow in the
+same milestone. The package must not perform IO or depend on Eio, Lwt, or
+Camavel.
 
 See the [repository README](../../README.md) for the system libsecp256k1
 requirement and the development checks.

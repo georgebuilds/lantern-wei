@@ -5,12 +5,14 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M2 complete.** The `wei` package implements Keccak-256, hex,
+> **Status: M3 in progress.** The `wei` package implements Keccak-256, hex,
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
-> EIP-191 and EIP-712 message hashing, and EIP-4361 SIWE messages. The Eio
-> provider, typed bindings, signers, and the Camavel overlay are later
-> milestones. Nothing is published on opam yet.
+> EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
+> requests with pure codecs, and Multicall3. The Eio transport, provider,
+> nonce manager, and watchers are arriving in the rest of M3. Typed bindings,
+> signers, and the Camavel overlay are later milestones. Nothing is published
+> on opam yet.
 
 ## Packages
 
@@ -52,6 +54,17 @@ The `wei` package currently exports:
   a bounded dynamic `eth_signTypedData_v4` parser.
 - `Wei.Siwe`: strict EIP-4361 formatting, parsing, hashing, signing, and
   signature verification.
+- `Wei.Block`, `Wei.Log`, and `Wei.Receipt`: pure block, log, and receipt
+  values with bounded JSON decoding.
+- `Wei.Rpc`: a typed JSON-RPC request GADT and pure encoders and decoders for
+  chain, state, fee, call, transaction, receipt, log, and block methods.
+  `Wei.Rpc.Call`, `Wei.Rpc.Transaction`, and `Wei.Rpc.Fee_history` model the
+  method-specific payloads.
+- `Wei.Error`: transport, JSON-RPC, revert, decode, encode, and signer errors,
+  with endpoint labels that never carry a URL.
+- `Wei.Multicall`: an applicative Multicall3 encoder and decoder with
+  `aggregate3`, `aggregate3Value`, per-call outcomes, and revert
+  classification.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of

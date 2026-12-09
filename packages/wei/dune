@@ -2,4 +2,4 @@
  (name wei)
  (public_name wei)
  (libraries digestif zarith secp256k1 yojson)
- (private_modules secp256k1_internal internal))
+ (private_modules secp256k1_internal internal json))

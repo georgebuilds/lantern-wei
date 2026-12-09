@@ -2,7 +2,27 @@
 
 ## Unreleased
 
+### M3 RPC core
+
+- Added `Wei.Rpc`, a typed request GADT with pure encoders and decoders for
+  `eth_chainId`, `eth_blockNumber`, `eth_getBalance`,
+  `eth_getTransactionCount`, `eth_gasPrice`, `eth_feeHistory`, `eth_call`,
+  `eth_estimateGas`, `eth_sendRawTransaction`,
+  `eth_getTransactionByHash`, `eth_getTransactionReceipt`, `eth_getLogs`,
+  `eth_getBlockByNumber`, and `eth_getBlockByHash`.
+- Added `Wei.Block`, `Wei.Log`, `Wei.Receipt`, `Wei.Rpc.Fee_history`,
+  `Wei.Rpc.Transaction`, and `Wei.Rpc.Call` with recorded JSON fixtures.
+- Added `Wei.Error` with transport, JSON-RPC, revert, decode, encode, and
+  signer cases, endpoint labels that never carry a URL, and a retryability
+  predicate.
+- Added `Wei.Multicall`, an applicative Multicall3 encoder and decoder with
+  `aggregate3`, `aggregate3Value`, per-call outcomes, revert classification,
+  and a value-overflow error.
+
+### M1 core primitives
+
 - Implemented the M1 core primitives in `wei`:
+
   - Keccak-256, hexadecimal data and quantity encodings, and 32-byte hashes.
   - EIP-55 addresses, including CREATE and CREATE2 derivation.
   - Range-checked U256 and I256 arithmetic with wrapping variants.

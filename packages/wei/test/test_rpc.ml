@@ -1,0 +1,336 @@
+let read_file name =
+  let path = Filename.concat "fixtures/rpc" name in
+  let channel = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in channel)
+    (fun () ->
+      let length = in_channel_length channel in
+      really_input_string channel length)
+
+let json name = Yojson.Safe.from_string (read_file name)
+
+let hash text =
+  match Hash.of_hex text with
+  | Ok hash -> hash
+  | Error error -> Alcotest.failf "invalid hash: %a" Hash.pp_error error
+
+let address text =
+  match Address.of_string text with
+  | Ok address -> address
+  | Error error -> Alcotest.failf "invalid address: %a" Address.pp_error error
+
+let check_json message expected actual =
+  Alcotest.(check string)
+    message
+    (Yojson.Safe.to_string expected)
+    (Yojson.Safe.to_string actual)
+
+let test_tag_roundtrip () =
+  List.iter
+    (fun (tag, text) ->
+      Alcotest.(check string) "encode" text (Block.encode_tag tag);
+      match Block.decode_tag text with
+      | Ok decoded ->
+          Alcotest.(check bool) "roundtrip" true (Block.equal_tag tag decoded)
+      | Error reason -> Alcotest.failf "decode %s: %s" text reason)
+    [
+      (Block.Earliest, "earliest");
+      (Block.Latest, "latest");
+      (Block.Pending, "pending");
+      (Block.Safe, "safe");
+      (Block.Finalized, "finalized");
+      (Block.Number Z.zero, "0x0");
+      (Block.Number (Z.of_int 16), "0x10");
+    ];
+  (match Block.decode_tag "0x00" with
+  | Ok _ -> Alcotest.fail "leading zero quantity should be rejected"
+  | Error _ -> ());
+  match Block.decode_tag "tomorrow" with
+  | Ok _ -> Alcotest.fail "an unknown tag should be rejected"
+  | Error _ -> ()
+
+let test_block_fixture () =
+  match Block.of_json (json "block.json") with
+  | Error reason -> Alcotest.failf "block fixture: %s" reason
+  | Ok block -> (
+      Alcotest.(check string)
+        "number" "0x134fd86"
+        (Hex.encode_quantity block.header.number);
+      Alcotest.(check int)
+        "transaction hashes" 2
+        (List.length block.transaction_hashes);
+      Alcotest.(check string)
+        "parent hash"
+        ("0x" ^ String.concat "" (List.init 32 (fun _ -> "1b")))
+        (Hash.to_hex block.header.parent_hash);
+      Alcotest.(check int)
+        "bloom bytes" 256
+        (String.length block.header.logs_bloom);
+      (match Block.of_json (Block.to_json block) with
+      | Ok decoded ->
+          Alcotest.(check bool) "roundtrip" true (Block.equal block decoded)
+      | Error reason -> Alcotest.failf "block roundtrip: %s" reason);
+      match
+        Block.of_json (`Assoc [ ("transactions", `List [ `Assoc [] ]) ])
+      with
+      | Ok _ -> Alcotest.fail "full transaction objects should be rejected"
+      | Error _ -> ())
+
+let test_receipt_fixture () =
+  match Receipt.of_json (json "receipt.json") with
+  | Error reason -> Alcotest.failf "receipt fixture: %s" reason
+  | Ok receipt -> (
+      Alcotest.(check bool) "success" true (Receipt.succeeded receipt);
+      Alcotest.(check int) "logs" 1 (List.length receipt.logs);
+      Alcotest.(check string)
+        "gas used" "0x5208"
+        (Hex.encode_quantity receipt.gas_used);
+      match Receipt.of_json (Receipt.to_json receipt) with
+      | Ok decoded ->
+          Alcotest.(check bool) "roundtrip" true (Receipt.equal receipt decoded)
+      | Error reason -> Alcotest.failf "receipt roundtrip: %s" reason)
+
+let test_log_fixture () =
+  match json "logs.json" with
+  | `List values ->
+      let logs =
+        List.map
+          (fun value ->
+            match Log.of_json value with
+            | Ok log -> log
+            | Error reason -> Alcotest.failf "log fixture: %s" reason)
+          values
+      in
+      Alcotest.(check int) "logs" 2 (List.length logs);
+      let first = List.hd logs in
+      Alcotest.(check int) "topics" 1 (List.length first.topics);
+      Alcotest.(check int) "data bytes" 0 (String.length first.data);
+      let second = List.nth logs 1 in
+      Alcotest.(check bool) "removed" true second.removed;
+      Alcotest.(check string) "data" "0x1234" (Hex.encode second.data)
+  | _ -> Alcotest.fail "logs fixture must be an array"
+
+let test_fee_history_fixture () =
+  match Rpc.Fee_history.of_json (json "fee_history.json") with
+  | Error reason -> Alcotest.failf "fee history fixture: %s" reason
+  | Ok history -> (
+      Alcotest.(check int) "base fees" 3 (List.length history.base_fee_per_gas);
+      Alcotest.(check int) "ratios" 3 (List.length history.gas_used_ratio);
+      Alcotest.(check (option int))
+        "reward groups" (Some 2)
+        (Option.map List.length history.reward);
+      match Rpc.Fee_history.of_json (Rpc.Fee_history.to_json history) with
+      | Ok decoded ->
+          Alcotest.(check bool)
+            "roundtrip" true
+            (Rpc.Fee_history.equal history decoded)
+      | Error reason -> Alcotest.failf "fee history roundtrip: %s" reason)
+
+let test_transaction_fixture () =
+  match Rpc.Transaction.of_json (json "transaction.json") with
+  | Error reason -> Alcotest.failf "transaction fixture: %s" reason
+  | Ok transaction -> (
+      Alcotest.(check string)
+        "hash"
+        ("0x" ^ String.concat "" (List.init 32 (fun _ -> "3a")))
+        (Hash.to_hex transaction.hash);
+      Alcotest.(check string)
+        "nonce" "0x7"
+        (Hex.encode_quantity transaction.nonce);
+      Alcotest.(check int) "access list" 1 (List.length transaction.access_list);
+      Alcotest.(check bool)
+        "chain id" true
+        (Option.equal Z.equal transaction.chain_id (Some Z.one));
+      match Rpc.Transaction.of_json (Rpc.Transaction.to_json transaction) with
+      | Ok decoded ->
+          Alcotest.(check bool)
+            "roundtrip" true
+            (Rpc.Transaction.equal transaction decoded)
+      | Error reason -> Alcotest.failf "transaction roundtrip: %s" reason)
+
+let test_request_encoding () =
+  let owner = address "0x4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a" in
+  let call =
+    Rpc.Call.make
+      ~to_:(address "0x4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b")
+      ~data:(Hex.decode "0xa9059cbb" |> Result.get_ok)
+      ()
+  in
+  let module Packed = struct
+    type t = Pack : 'a Rpc.request * Yojson.Safe.t -> t
+  end in
+  let open Packed in
+  let request id method_ params =
+    `Assoc
+      [
+        ("jsonrpc", `String "2.0");
+        ("id", `Int id);
+        ("method", `String method_);
+        ("params", `List params);
+      ]
+  in
+  let cases : t list =
+    [
+      Pack (Rpc.Chain_id, request 1 "eth_chainId" []);
+      Pack (Rpc.Block_number, request 1 "eth_blockNumber" []);
+      Pack
+        ( Rpc.Balance { address = owner; block = Block.Latest },
+          request 1 "eth_getBalance"
+            [
+              `String "0x4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a";
+              `String "latest";
+            ] );
+      Pack
+        ( Rpc.Nonce { address = owner; block = Block.Number (Z.of_int 16) },
+          request 1 "eth_getTransactionCount"
+            [
+              `String "0x4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a";
+              `String "0x10";
+            ] );
+      Pack (Rpc.Gas_price, request 1 "eth_gasPrice" []);
+      Pack
+        ( Rpc.Fee_history
+            {
+              block_count = Z.of_int 2;
+              newest_block = Block.Latest;
+              reward_percentiles = [ 25.0; 75.0 ];
+            },
+          request 1 "eth_feeHistory"
+            [
+              `String "0x2";
+              `String "latest";
+              `List [ `Float 25.0; `Float 75.0 ];
+            ] );
+      Pack
+        ( Rpc.Call { call; block = Block.Latest },
+          request 1 "eth_call"
+            [
+              `Assoc
+                [
+                  ("to", `String "0x4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b");
+                  ("data", `String "0xa9059cbb");
+                ];
+              `String "latest";
+            ] );
+      Pack
+        ( Rpc.Estimate_gas { call; block = None },
+          request 1 "eth_estimateGas"
+            [
+              `Assoc
+                [
+                  ("to", `String "0x4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b");
+                  ("data", `String "0xa9059cbb");
+                ];
+            ] );
+      Pack
+        ( Rpc.Send_raw_transaction "\x02\x01",
+          request 1 "eth_sendRawTransaction" [ `String "0x0201" ] );
+      Pack
+        ( Rpc.Transaction_by_hash (hash ("0x" ^ String.make 64 'a')),
+          request 1 "eth_getTransactionByHash"
+            [ `String ("0x" ^ String.make 64 'a') ] );
+      Pack
+        ( Rpc.Receipt_by_hash (hash ("0x" ^ String.make 64 'a')),
+          request 1 "eth_getTransactionReceipt"
+            [ `String ("0x" ^ String.make 64 'a') ] );
+      Pack (Rpc.Logs (Log.filter ()), request 1 "eth_getLogs" [ `Assoc [] ]);
+      Pack
+        ( Rpc.Block_by_number { number = Block.Number (Z.of_int 16) },
+          request 1 "eth_getBlockByNumber" [ `String "0x10"; `Bool false ] );
+      Pack
+        ( Rpc.Block_by_hash { hash = hash ("0x" ^ String.make 64 'b') },
+          request 1 "eth_getBlockByHash"
+            [ `String ("0x" ^ String.make 64 'b'); `Bool false ] );
+    ]
+  in
+  List.iter
+    (fun (Pack (request, expected)) ->
+      check_json (Rpc.method_ request) expected (Rpc.encode ~id:1 request))
+    cases
+
+let test_filter_encoding () =
+  let contract = address "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c" in
+  let topic = hash ("0x" ^ String.make 64 'c') in
+  let filter =
+    Log.filter
+      ~from_block:(Block.Number (Z.of_int 4))
+      ~to_block:Block.Latest ~address:[ contract ]
+      ~topics:[ Log.One topic; Log.Any ] ()
+  in
+  check_json "filter"
+    (`Assoc
+       [
+         ("fromBlock", `String "0x4");
+         ("toBlock", `String "latest");
+         ( "address",
+           `List [ `String "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c" ] );
+         ("topics", `List [ `String ("0x" ^ String.make 64 'c'); `Null ]);
+       ])
+    (Log.filter_to_json filter);
+  match Log.decode_topic (`List [ `String ("0x" ^ String.make 64 'c') ]) with
+  | Ok (Log.Any_of [ topic_hash ]) ->
+      Alcotest.(check bool)
+        "topic hash" true
+        (Hash.equal topic_hash (hash ("0x" ^ String.make 64 'c')))
+  | Ok _ -> Alcotest.fail "expected a one-element OR set"
+  | Error reason -> Alcotest.failf "decode topic: %s" reason
+
+let test_decode_response () =
+  let block = json "block.json" in
+  let response =
+    `Assoc [ ("jsonrpc", `String "2.0"); ("id", `Int 7); ("result", block) ]
+  in
+  (match
+     Rpc.decode_response ~id:7
+       (Rpc.Block_by_number { number = Block.Latest })
+       response
+   with
+  | Error error -> Alcotest.failf "decode response: %a" Error.pp error
+  | Ok (Some decoded) ->
+      Alcotest.(check int)
+        "transactions" 2
+        (List.length decoded.transaction_hashes)
+  | Ok None -> Alcotest.fail "expected a block");
+  (match
+     Rpc.decode_response ~id:8
+       (Rpc.Block_by_number { number = Block.Latest })
+       response
+   with
+  | Error (Error.Decode _) -> ()
+  | Error error -> Alcotest.failf "unexpected error: %a" Error.pp error
+  | Ok _ -> Alcotest.fail "a mismatched id should fail");
+  let call =
+    Rpc.Call.make ~to_:(address "0x4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b") ()
+  in
+  match
+    Rpc.decode_response ~id:1
+      (Rpc.Call { call; block = Block.Latest })
+      (json "error_revert.json")
+  with
+  | Error (Error.Reverted (Error.Custom { selector; _ })) ->
+      Alcotest.(check string) "selector" "0xdeadbeef" (Hex.encode selector)
+  | Error error -> Alcotest.failf "unexpected error: %a" Error.pp error
+  | Ok _ -> Alcotest.fail "a revert should fail"
+
+let test_at_block () =
+  let owner = address "0x4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a" in
+  match
+    Rpc.at_block Block.Finalized
+      (Rpc.Balance { address = owner; block = Block.Latest })
+  with
+  | Rpc.Balance { block = Block.Finalized; _ } -> ()
+  | _ -> Alcotest.fail "at_block did not replace the tag"
+
+let tests =
+  [
+    Alcotest.test_case "tags" `Quick test_tag_roundtrip;
+    Alcotest.test_case "block fixture" `Quick test_block_fixture;
+    Alcotest.test_case "receipt fixture" `Quick test_receipt_fixture;
+    Alcotest.test_case "log fixture" `Quick test_log_fixture;
+    Alcotest.test_case "fee history fixture" `Quick test_fee_history_fixture;
+    Alcotest.test_case "transaction fixture" `Quick test_transaction_fixture;
+    Alcotest.test_case "request encoding" `Quick test_request_encoding;
+    Alcotest.test_case "filter encoding" `Quick test_filter_encoding;
+    Alcotest.test_case "response decoding" `Quick test_decode_response;
+    Alcotest.test_case "at_block" `Quick test_at_block;
+  ]
