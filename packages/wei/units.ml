@@ -66,23 +66,35 @@ let parse ?(decimals = 18) text =
           if fractional_length > decimals && not excess_is_zero then
             Error Too_many_decimals
           else
-            let integer_value =
-              if String.length integer_part = 0 then Z.zero
-              else Z.of_string integer_part
+            let significant_integer_digits =
+              let rec count index =
+                if
+                  index < String.length integer_part
+                  && integer_part.[index] = '0'
+                then count (index + 1)
+                else String.length integer_part - index
+              in
+              count 0
             in
-            let fractional_value =
-              if kept_length = 0 then Z.zero
-              else Z.of_string (String.sub fractional_part 0 kept_length)
-            in
-            let fractional_scale = scale (decimals - kept_length) in
-            let value =
-              Z.add
-                (Z.mul integer_value (scale decimals))
-                (Z.mul fractional_value fractional_scale)
-            in
-            match U256.of_z value with
-            | Ok value -> Ok value
-            | Error `Out_of_range -> Error Overflow)
+            if significant_integer_digits > 78 then Error Overflow
+            else
+              let integer_value =
+                if String.length integer_part = 0 then Z.zero
+                else Z.of_string integer_part
+              in
+              let fractional_value =
+                if kept_length = 0 then Z.zero
+                else Z.of_string (String.sub fractional_part 0 kept_length)
+              in
+              let fractional_scale = scale (decimals - kept_length) in
+              let value =
+                Z.add
+                  (Z.mul integer_value (scale decimals))
+                  (Z.mul fractional_value fractional_scale)
+              in
+              match U256.of_z value with
+              | Ok value -> Ok value
+              | Error `Out_of_range -> Error Overflow)
 
 let format ?(decimals = 18) number =
   check_decimals decimals;

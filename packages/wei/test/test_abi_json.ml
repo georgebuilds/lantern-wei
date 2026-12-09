@@ -237,6 +237,22 @@ let test_of_json () =
       Alcotest.(check int) "entries" 1 (List.length contract.Abi_json.entries)
   | Error error -> Alcotest.failf "of_json failed: %a" Abi_json.pp_error error
 
+let test_noncanonical_widths () =
+  List.iter
+    (fun type_ ->
+      let json =
+        Printf.sprintf
+          {|[{"type":"function","name":"f","stateMutability":"view","inputs":[{"name":"v","type":"%s"}],"outputs":[]}]|}
+          type_
+      in
+      match Abi_json.of_string json with
+      | Error (Abi_json.Invalid_parameter _) -> ()
+      | Error error ->
+          Alcotest.failf "%s returned the wrong error: %a" type_
+            Abi_json.pp_error error
+      | Ok _ -> Alcotest.failf "%s was accepted" type_)
+    [ "uint08"; "int008"; "bytes01" ]
+
 let tests =
   [
     Alcotest.test_case "ERC-20" `Quick test_erc20;
@@ -245,5 +261,6 @@ let tests =
     Alcotest.test_case "canonicalization" `Quick test_canonicalization;
     Alcotest.test_case "invalid fixtures" `Quick test_invalid_fixtures;
     Alcotest.test_case "limits" `Quick test_limits;
+    Alcotest.test_case "noncanonical widths" `Quick test_noncanonical_widths;
     Alcotest.test_case "of_json" `Quick test_of_json;
   ]

@@ -262,9 +262,35 @@ let test_all_endpoints_chain_id () =
   | Ok _ -> ()
   | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
 
+let test_multicall_value_overflow () =
+  let target = address ("0x" ^ String.make 40 'e') in
+  let open Multicall in
+  let tree =
+    both
+      (call ~target ~value:U256.max_value ~name:"a" ~returns:Abi.uint256
+         Abi.[]
+         Fun.id)
+      (call ~target ~value:U256.max_value ~name:"b" ~returns:Abi.uint256
+         Abi.[]
+         Fun.id)
+  in
+  let transport =
+    chain_transport (fun _body ->
+        Alcotest.fail "eth_call should not run after a value overflow")
+  in
+  match Wei_eio.Provider.create transport with
+  | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+  | Ok provider -> (
+      match Wei_eio.Provider.multicall provider tree with
+      | Error (Wei.Error.Encode { method_ = "eth_call"; _ }) -> ()
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok _ -> Alcotest.fail "a value overflow was ignored")
+
 let tests =
   [
     Alcotest.test_case "chain id" `Quick test_chain_id;
+    Alcotest.test_case "multicall value overflow" `Quick
+      test_multicall_value_overflow;
     Alcotest.test_case "all endpoint chain ids" `Quick
       test_all_endpoints_chain_id;
     Alcotest.test_case "balance" `Quick test_balance;

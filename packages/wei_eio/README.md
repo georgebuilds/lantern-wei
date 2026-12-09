@@ -30,10 +30,11 @@ let retried =
 - `fallback` moves to the next endpoint on a transport error only. A JSON-RPC
   error is an answer. With `rank` (the default), a failing endpoint moves to
   the end of the list for the next request.
-- `retry` retries timeouts, connection failures, HTTP 408, 429, and 5xx, and
-  JSON-RPC rate-limit errors. Delays grow exponentially with deterministic
-  jitter, and a numeric `Retry-After` is respected. A revert or a decode
-  failure is not retried.
+- `retry` retries timeouts, connection failures, HTTP 408, 429, and 5xx.
+  Delays grow exponentially with deterministic jitter, and a numeric
+  `Retry-After` is respected. A JSON-RPC rate-limit error is returned to the
+  caller because the transport does not parse JSON-RPC bodies; receipt polling
+  retries those errors. A revert or a decode failure is not retried.
 
 ## Boundaries
 

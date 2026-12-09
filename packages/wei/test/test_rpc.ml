@@ -321,9 +321,52 @@ let test_at_block () =
   | Rpc.Balance { block = Block.Finalized; _ } -> ()
   | _ -> Alcotest.fail "at_block did not replace the tag"
 
+let test_receipt_without_status () =
+  let without_status =
+    match json "receipt.json" with
+    | `Assoc fields ->
+        `Assoc (List.filter (fun (name, _) -> name <> "status") fields)
+    | _ -> Alcotest.fail "the receipt fixture is not an object"
+  in
+  match Receipt.of_json without_status with
+  | Error reason -> Alcotest.failf "receipt without status: %s" reason
+  | Ok receipt -> (
+      (match receipt.Receipt.status with
+      | Receipt.Unknown value when Z.equal value Z.zero -> ()
+      | _ -> Alcotest.fail "a missing status should be Unknown 0");
+      let encoded = Receipt.to_json receipt in
+      (match encoded with
+      | `Assoc fields ->
+          Alcotest.(check bool)
+            "status omitted" false
+            (List.mem_assoc "status" fields)
+      | _ -> Alcotest.fail "the encoded receipt is not an object");
+      match Receipt.of_json encoded with
+      | Ok decoded ->
+          Alcotest.(check bool) "roundtrip" true (Receipt.equal receipt decoded)
+      | Error reason -> Alcotest.failf "receipt roundtrip: %s" reason)
+
+let test_high_s_authorization () =
+  let order =
+    Z.of_string
+      "0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141"
+  in
+  let high_s = "0x" ^ Z.format "%x" (Z.sub order Z.one) in
+  let json =
+    Printf.sprintf
+      {|{"hash":"0x%s","nonce":"0x0","from":"0x%s","value":"0x0","gas":"0x5208","input":"0x","type":"0x4","chainId":"0x1","authorizationList":[{"chainId":"0x1","address":"0x%s","nonce":"0x0","yParity":"0x0","r":"0x1","s":"%s"}]}|}
+      (String.make 64 'a') (String.make 40 'c') (String.make 40 'e') high_s
+  in
+  match Rpc.Transaction.of_json (Yojson.Safe.from_string json) with
+  | Error _ -> ()
+  | Ok _ -> Alcotest.fail "a high-s authorization was accepted"
+
 let tests =
   [
     Alcotest.test_case "tags" `Quick test_tag_roundtrip;
+    Alcotest.test_case "receipt without status" `Quick
+      test_receipt_without_status;
+    Alcotest.test_case "high-s authorization" `Quick test_high_s_authorization;
     Alcotest.test_case "block fixture" `Quick test_block_fixture;
     Alcotest.test_case "receipt fixture" `Quick test_receipt_fixture;
     Alcotest.test_case "log fixture" `Quick test_log_fixture;

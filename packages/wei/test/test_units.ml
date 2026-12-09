@@ -33,7 +33,9 @@ let test_parse_errors () =
   check Units.Missing_digits ".";
   check Units.Too_many_decimals "1.0000001";
   check Units.Overflow
-    "115792089237316195423570985008687907853269984665640564039457584007913129639936"
+    "115792089237316195423570985008687907853269984665640564039457584007913129639936";
+  check Units.Overflow (String.make 1000 '9');
+  check_parse "1000000" ("0" ^ String.make 1000 '0' ^ "1")
 
 let test_format () =
   Alcotest.(check string) "zero" "0" (Units.format ~decimals:6 (u256 "0"));

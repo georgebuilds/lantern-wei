@@ -358,6 +358,73 @@ let test_depth_limits () =
       Alcotest.failf "deep struct chain failed at default limits: %a"
         Typed_data.pp_error error
 
+let test_array_dimensions () =
+  let check label type_ value message_hash digest =
+    let json =
+      Printf.sprintf
+        {|{"types":{"EIP712Domain":[{"name":"name","type":"string"},{"name":"version","type":"string"},{"name":"chainId","type":"uint256"}],"Mail":[{"name":"value","type":"%s"}]},"primaryType":"Mail","domain":{"name":"T","version":"1","chainId":1},"message":{"value":%s}}|}
+        type_ value
+    in
+    match Typed_data.of_string json with
+    | Error error ->
+        Alcotest.failf "%s failed: %a" label Typed_data.pp_error error
+    | Ok dynamic ->
+        check_hash (label ^ " message") message_hash
+          (Typed_data.message_hash_dynamic dynamic);
+        check_hash (label ^ " digest") digest (Typed_data.hash_dynamic dynamic)
+  in
+  check "uint16[2][]" "uint16[2][]" {|[["1","2"],["3","4"],["5","6"]]|}
+    "0xbe46f19db4c39f4fb60a2ce5103cdf59f49840536739225ba30e2ba21c6cf642"
+    "0x2e65037bca83d172fa7595672a81ac783c1ab6abd0f78d2fd248c4191f3c0981";
+  check "uint16[2][3]" "uint16[2][3]" {|[["1","2"],["3","4"],["5","6"]]|}
+    "0x75dc961886ec03bd7a774a27cfe72fd77784435a7d0bf54d39b4b245a6068c72"
+    "0xaa8533dcdeb599621f2a8c6075f1ebe5f541e1777ac64d86a3783c76a6ebec3b";
+  check "uint16[][2]" "uint16[][2]" {|[["1","2","3"],["4","5","6"]]|}
+    "0x2dbb4fa45594e87313d7e16a49b1d3f9f3d7eefcc80b962a583c4412fa60fcf0"
+    "0x3ecf44b77e6c86e349e57b5ed79c77700c51d87ff3ed4a7d03c5f5ae44a60e8b"
+
+let test_noncanonical_type_names () =
+  let parse type_ value =
+    Typed_data.of_string
+      (Printf.sprintf
+         {|{"types":{"EIP712Domain":[],"A":[{"name":"value","type":"%s"}]},"primaryType":"A","domain":{},"message":{"value":%s}}|}
+         type_ value)
+  in
+  List.iter
+    (fun (type_, value) ->
+      match parse type_ value with
+      | Error (Typed_data.Invalid_type _) -> ()
+      | Error error ->
+          Alcotest.failf "%s returned the wrong error: %a" type_
+            Typed_data.pp_error error
+      | Ok _ -> Alcotest.failf "%s was accepted" type_)
+    [ ("uint08", {|"1"|}); ("int008", {|"1"|}); ("bytes01", {|"0x01"|}) ]
+
+type self_record = { self : self_record }
+
+let test_cyclic_descriptor () =
+  let rec descriptor =
+    Abi.Record
+      {
+        record_name = "Node";
+        record_tuple = false;
+        record_fields =
+          Abi.Cons
+            ( {
+                Abi.field_name = "self";
+                field_ty = descriptor;
+                field_get = (fun value -> value.self);
+              },
+              Abi.Nil );
+        record_make = (fun self -> { self });
+      }
+  in
+  match Typed_data.of_abi descriptor with
+  | Error (Typed_data.Cyclic_type "Node") -> ()
+  | Error error ->
+      Alcotest.failf "unexpected error: %a" Typed_data.pp_error error
+  | Ok _ -> Alcotest.fail "a cyclic descriptor was accepted"
+
 let test_empty_domain () =
   let domain =
     {
@@ -380,5 +447,9 @@ let tests =
     Alcotest.test_case "errors" `Quick test_errors;
     Alcotest.test_case "custom builtin prefix" `Quick test_custom_builtin_prefix;
     Alcotest.test_case "depth limits" `Quick test_depth_limits;
+    Alcotest.test_case "array dimensions" `Quick test_array_dimensions;
+    Alcotest.test_case "noncanonical type names" `Quick
+      test_noncanonical_type_names;
+    Alcotest.test_case "cyclic descriptor" `Quick test_cyclic_descriptor;
     Alcotest.test_case "empty domain" `Quick test_empty_domain;
   ]

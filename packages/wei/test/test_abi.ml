@@ -231,7 +231,12 @@ let test_encoding_errors () =
     (fun () -> Abi.encode (Abi.Fixed_bytes 4) "abc");
   check
     (Abi.Wrong_array_length { expected = 2; actual = 1 })
-    (fun () -> Abi.encode (Abi.Fixed_array (2, Abi.Uint 8)) [ u256 "1" ])
+    (fun () -> Abi.encode (Abi.Fixed_array (2, Abi.Uint 8)) [ u256 "1" ]);
+  check (Abi.Invalid_bits 7) (fun () -> Abi.encode (Abi.Array (Abi.Uint 7)) []);
+  let empty = encode_ok (Abi.Array Abi.uint256) [] in
+  match Abi.decode (Abi.Array (Abi.Uint 7)) empty with
+  | Error (Abi.Invalid_bits 7) -> ()
+  | _ -> Alcotest.fail "an invalid element witness was accepted by decode"
 
 let test_events () =
   let transfer_topic =

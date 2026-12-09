@@ -2,9 +2,9 @@ open Wei
 
 (** The Eio JSON-RPC provider.
 
-    A provider owns one transport, a request id counter, and an optional clock.
-    It keeps the typed requests from {!Wei.Rpc}; the caller never assembles JSON
-    by hand.
+    A provider owns one transport, a request id counter, and the chain id read
+    at startup. It keeps the typed requests from {!Wei.Rpc}; the caller never
+    assembles JSON by hand.
 
     {!create} checks the endpoint's chain id at startup, so a provider cannot be
     used against the wrong network by accident. *)

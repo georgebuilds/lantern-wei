@@ -67,32 +67,50 @@ let multicall provider ?block batch =
   | Ok data -> (
       let value =
         match Multicall.total_value batch with
-        | Ok value when not (U256.equal value U256.zero) -> Some value
-        | Ok _ -> None
-        | Error _ -> None
+        | Ok value when not (U256.equal value U256.zero) -> Ok (Some value)
+        | Ok _ -> Ok None
+        | Error Multicall.Value_overflow ->
+            Error
+              (Error.Encode
+                 {
+                   method_ = "eth_call";
+                   reason = "the total value overflows 256 bits";
+                 })
+        | Error error ->
+            Error
+              (Error.Encode
+                 {
+                   method_ = "eth_call";
+                   reason = Format.asprintf "%a" Multicall.pp_error error;
+                 })
       in
-      let call = Rpc.Call.make ~to_:Multicall.address ~data ?value () in
-      match read provider ?block (Rpc.Call { call; block = Block.Latest }) with
+      match value with
       | Error _ as error -> error
-      | Ok return_data -> (
-          match Multicall.decode batch return_data with
-          | Ok _ as result -> result
-          | Error (Multicall.Call_failed failure) ->
-              Error (Error.Reverted failure.revert)
-          | Error (Multicall.Encode _ as error) ->
-              Error
-                (Error.Encode
-                   {
-                     method_ = "eth_call";
-                     reason = Format.asprintf "%a" Multicall.pp_error error;
-                   })
-          | Error error ->
-              Error
-                (Error.Decode
-                   {
-                     method_ = "eth_call";
-                     reason = Format.asprintf "%a" Multicall.pp_error error;
-                   })))
+      | Ok value -> (
+          let call = Rpc.Call.make ~to_:Multicall.address ~data ?value () in
+          match
+            read provider ?block (Rpc.Call { call; block = Block.Latest })
+          with
+          | Error _ as error -> error
+          | Ok return_data -> (
+              match Multicall.decode batch return_data with
+              | Ok _ as result -> result
+              | Error (Multicall.Call_failed failure) ->
+                  Error (Error.Reverted failure.revert)
+              | Error (Multicall.Encode _ as error) ->
+                  Error
+                    (Error.Encode
+                       {
+                         method_ = "eth_call";
+                         reason = Format.asprintf "%a" Multicall.pp_error error;
+                       })
+              | Error error ->
+                  Error
+                    (Error.Decode
+                       {
+                         method_ = "eth_call";
+                         reason = Format.asprintf "%a" Multicall.pp_error error;
+                       }))))
 
 exception Receipt_timeout
 

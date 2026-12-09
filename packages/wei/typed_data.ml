@@ -107,9 +107,9 @@ let rec type_of_descriptor : type a. a Abi.ty -> string = function
       type_of_descriptor element ^ "[" ^ string_of_int count ^ "]"
   | Abi.Record { record_name; _ } -> record_name
 
-let rec validate_descriptor : type a. string -> a Abi.ty -> (unit, error) result
-    =
- fun path ty ->
+let rec validate_descriptor : type a.
+    string list -> string -> a Abi.ty -> (unit, error) result =
+ fun visiting path ty ->
   match ty with
   | Abi.Address | Abi.Bool | Abi.String | Abi.Bytes -> Ok ()
   | Abi.Uint bits | Abi.Uint_small bits ->
@@ -118,18 +118,19 @@ let rec validate_descriptor : type a. string -> a Abi.ty -> (unit, error) result
       if valid_bits bits then Ok () else Error (Invalid_type path)
   | Abi.Fixed_bytes length ->
       if valid_fixed_bytes length then Ok () else Error (Invalid_type path)
-  | Abi.Array element -> validate_descriptor path element
+  | Abi.Array element -> validate_descriptor visiting path element
   | Abi.Fixed_array (count, element) ->
       if count <= 0 then Error (Invalid_type path)
-      else validate_descriptor path element
+      else validate_descriptor visiting path element
   | Abi.Record { record_name; record_tuple; record_fields; _ } ->
       if record_tuple || not (is_identifier record_name) then
         Error (Invalid_type record_name)
-      else validate_fields record_name record_fields
+      else if List.mem record_name visiting then Error (Cyclic_type record_name)
+      else validate_fields (record_name :: visiting) record_name record_fields
 
 and validate_fields : type r k.
-    string -> (r, k) Abi.fields -> (unit, error) result =
- fun path fields ->
+    string list -> string -> (r, k) Abi.fields -> (unit, error) result =
+ fun visiting path fields ->
   match fields with
   | Abi.Nil -> Ok ()
   | Abi.Cons (field, rest) ->
@@ -137,11 +138,11 @@ and validate_fields : type r k.
         Error (Invalid_type (path ^ "." ^ field.Abi.field_name))
       else
         let* () =
-          validate_descriptor
+          validate_descriptor visiting
             (path ^ "." ^ field.Abi.field_name)
             field.Abi.field_ty
         in
-        validate_fields path rest
+        validate_fields visiting path rest
 
 let rec field_definitions : type r k. (r, k) Abi.fields -> string list =
  fun fields ->
@@ -167,8 +168,14 @@ let collect_records ty =
             in
             let* () =
               if String.equal record_name primary then (
-                primary_definition := Some definition;
-                Ok ())
+                match !primary_definition with
+                | Some existing when not (String.equal existing definition) ->
+                    Error
+                      (Invalid_type
+                         ("conflicting definitions for " ^ record_name))
+                | _ ->
+                    primary_definition := Some definition;
+                    Ok ())
               else
                 match Hashtbl.find_opt table record_name with
                 | Some existing when not (String.equal existing definition) ->
@@ -339,7 +346,7 @@ let of_abi descriptor =
   | None -> Error Not_a_struct
   | Some name when name = "" -> Error Not_a_struct
   | Some _ ->
-      let+ () = validate_descriptor "record" descriptor in
+      let+ () = validate_descriptor [] "record" descriptor in
       { descriptor }
 
 (* Dynamic JSON parsing. *)
@@ -453,7 +460,7 @@ let builtin base =
   then Some base
   else if starts_with "bytes" base then
     let digits = String.sub base 5 (String.length base - 5) in
-    if digits_only digits && String.length digits <= 2 then
+    if digits_only digits && String.length digits <= 2 && digits.[0] <> '0' then
       let length = int_of_string digits in
       if valid_fixed_bytes length then Some base else None
     else None
@@ -462,6 +469,7 @@ let builtin base =
     if
       digits_only digits
       && String.length digits <= 3
+      && digits.[0] <> '0'
       && valid_bits (int_of_string digits)
     then Some base
     else None
@@ -470,6 +478,7 @@ let builtin base =
     if
       digits_only digits
       && String.length digits <= 3
+      && digits.[0] <> '0'
       && valid_bits (int_of_string digits)
     then Some base
     else None
@@ -553,9 +562,9 @@ let integer_text ~path = function
   | _ -> Error (Invalid_value { path; reason = "expected an integer" })
 
 let rec encode_dynamic_value env ~limits ~path ~depth parsed json =
-  match parsed.dimensions with
+  match List.rev parsed.dimensions with
   | [] -> encode_dynamic_base env ~limits ~path ~depth parsed.base json
-  | dimension :: rest ->
+  | dimension :: reversed_rest ->
       if depth >= limits.max_depth then Error Too_deep
       else
         let* values = json_list ~path json in
@@ -574,7 +583,7 @@ let rec encode_dynamic_value env ~limits ~path ~depth parsed json =
                 Error Too_many_values
               else Ok ()
         in
-        let element = { parsed with dimensions = rest } in
+        let element = { parsed with dimensions = List.rev reversed_rest } in
         let* encoded =
           mapi_result
             (fun ~index value ->

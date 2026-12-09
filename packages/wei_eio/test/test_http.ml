@@ -80,6 +80,33 @@ let () =
             Alcotest.failf "unexpected error: %a" Wei.Error.pp_transport error
         | Ok _ -> Alcotest.fail "an oversized response should fail")
   in
+  let test_http_limit_boundary () =
+    let check body limit accepted =
+      with_server ~net
+        ~callback:(fun _conn _request _body -> respond_string ~status:`OK body)
+        (fun url ->
+          let transport =
+            Wei_eio.Transport.http ~net ~clock ~max_response_bytes:limit
+              (Uri.of_string url)
+          in
+          match Wei_eio.Transport.send transport body with
+          | Ok response ->
+              if not accepted then
+                Alcotest.fail "a body over the limit was accepted";
+              Alcotest.(check string) "body" body response
+          | Error
+              {
+                Wei.Error.reason = Wei.Error.Oversized_response { limit = got };
+                _;
+              } ->
+              Alcotest.(check int) "limit" limit got;
+              if accepted then Alcotest.fail "a body at the limit was rejected"
+          | Error error ->
+              Alcotest.failf "unexpected error: %a" Wei.Error.pp_transport error)
+    in
+    check (String.make 100 'x') 100 true;
+    check (String.make 101 'x') 100 false
+  in
   let test_http_timeout () =
     with_server ~net
       ~callback:(fun _conn _request _body ->
@@ -102,6 +129,7 @@ let () =
           Alcotest.test_case "success" `Quick test_http_success;
           Alcotest.test_case "status" `Quick test_http_status;
           Alcotest.test_case "oversized" `Quick test_http_oversized;
+          Alcotest.test_case "limit boundary" `Quick test_http_limit_boundary;
           Alcotest.test_case "timeout" `Quick test_http_timeout;
         ] );
     ]
