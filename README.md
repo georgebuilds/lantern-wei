@@ -5,12 +5,12 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M2 ABI and transactions.** The `wei` package implements Keccak-256,
-> hex, hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1
-> signatures, a typed ABI codec, contract ABI JSON, transaction envelopes
-> through EIP-7702, and EIP-191 and EIP-712 message hashing. SIWE is in
-> progress. The provider and binding layers are still planned. Nothing is
-> published on opam yet.
+> **Status: M2 complete.** The `wei` package implements Keccak-256, hex,
+> hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
+> typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
+> EIP-191 and EIP-712 message hashing, and EIP-4361 SIWE messages. The Eio
+> provider, typed bindings, signers, and the Camavel overlay are later
+> milestones. Nothing is published on opam yet.
 
 ## Packages
 
@@ -27,7 +27,7 @@ Dependencies point in one direction: `wei_camavel` uses `wei_eio`, and both
 The standalone packages target OCaml 5.2 and later. The overlay targets OCaml
 5.5 and later, because Camavel does.
 
-## Core primitives
+## Implemented modules
 
 The `wei` package currently exports:
 
@@ -50,9 +50,12 @@ The `wei` package currently exports:
 - `Wei.Message`: EIP-191 personal message hashing, signing, and recovery.
 - `Wei.Typed_data`: EIP-712 typed-data hashing over ABI record descriptors and
   a bounded dynamic `eth_signTypedData_v4` parser.
+- `Wei.Siwe`: strict EIP-4361 formatting, parsing, hashing, signing, and
+  signature verification.
 
-Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP
-conformance fixtures are a pinned subset of `ethereum/tests` with its license.
+Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
+ABI, and transaction conformance fixtures are pinned subsets of
+`ethereum/tests` with their licenses.
 
 ## Security and fuzzing
 
@@ -70,7 +73,8 @@ WEI_FUZZ_SEED=42 WEI_FUZZ_SECONDS=60 dune exec packages/wei/test/fuzz/fuzz_decod
 
 ## Dependencies
 
-`wei` uses `digestif` for Keccak, `zarith` for arithmetic, and the
+`wei` uses `digestif` for Keccak, `zarith` for arithmetic, `yojson` for ABI
+JSON and EIP-712 JSON, and the
 [`secp256k1`](https://github.com/dakk/secp256k1-ml) opam binding for signatures.
 The binding needs a system `libsecp256k1` built with the recovery, extrakeys,
 and schnorr-sig modules. Ubuntu 24.04's `libsecp256k1-dev` 0.2.0 includes those

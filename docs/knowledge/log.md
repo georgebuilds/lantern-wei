@@ -22,3 +22,6 @@
 - Added [EIP-191 and EIP-712 messages](messages.md): personal signing, a typed
   EIP-712 API over ABI records, and a bounded dynamic `eth_signTypedData_v4`
   parser, with EIP-712 reference and ethers vectors.
+- Added [SIWE messages](siwe.md): strict EIP-4361 formatting and parsing,
+  EIP-191 hashing, signing, signature verification, and the canonical
+  `service.org` reference vector.

@@ -63,3 +63,5 @@
 - Add `Wei.Message` for EIP-191 personal signing and recovery.
 - Add `Wei.Typed_data` for EIP-712 hashing, with a typed API over ABI record
   descriptors and a bounded dynamic `eth_signTypedData_v4` parser.
+- Add `Wei.Siwe` for strict EIP-4361 message formatting, parsing, hashing,
+  signing, and signature verification.

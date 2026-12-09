@@ -12,5 +12,6 @@ let () =
       ("transaction", Test_transaction.tests);
       ("message", Test_message.tests);
       ("typed_data", Test_typed_data.tests);
+      ("siwe", Test_siwe.tests);
       ("signature", Test_signature.tests);
     ]
