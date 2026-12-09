@@ -522,6 +522,9 @@ let test_conformance () =
   let skipped = ref 0 in
   let recovery_rejected = ref 0 in
   let chain_mismatch = ref 0 in
+  let skipped_names = ref [] in
+  let recovery_names = ref [] in
+  let chain_names = ref [] in
   let failures = ref [] in
   let fail message = failures := message :: !failures in
   let check_positive name fork outcome txbytes =
@@ -566,14 +569,18 @@ let test_conformance () =
     match member "exception" outcome with
     | Some (`String exception_) -> (
         match non_structural_exception exception_ with
-        | Some _ -> incr skipped
+        | Some reason ->
+            incr skipped;
+            skipped_names := (name, fork, reason) :: !skipped_names
         | None -> (
             let bytes = bytes_of_hex txbytes in
             match Transaction.decode bytes with
             | Error _ -> ()
             | Ok signed -> (
                 match Transaction.sender signed with
-                | Error _ -> incr recovery_rejected
+                | Error _ ->
+                    incr recovery_rejected;
+                    recovery_names := (name, fork) :: !recovery_names
                 | Ok _ -> (
                     match Transaction.chain_id signed with
                     | Some id
@@ -582,7 +589,8 @@ let test_conformance () =
                            && not (U256.equal id U256.zero) ->
                         (* TransactionTests use chain id 1; these decode
                            correctly but belong to another network. *)
-                        incr chain_mismatch
+                        incr chain_mismatch;
+                        chain_names := (name, fork) :: !chain_names
                     | _ ->
                         fail
                           (Format.asprintf
@@ -619,7 +627,26 @@ let test_conformance () =
   Alcotest.(check int) "negative fixtures" 157 !negative;
   Alcotest.(check int) "skipped fixtures" 7 !skipped;
   Alcotest.(check int) "recovery-rejected fixtures" 2 !recovery_rejected;
-  Alcotest.(check int) "other-network chain id fixtures" 21 !chain_mismatch
+  Alcotest.(check int) "other-network chain id fixtures" 21 !chain_mismatch;
+  match Sys.getenv_opt "WEI_CONFORMANCE_REPORT" with
+  | Some path when String.trim path <> "" ->
+      let channel = open_out path in
+      Fun.protect
+        ~finally:(fun () -> close_out channel)
+        (fun () ->
+          let print_group label entries =
+            Printf.fprintf channel "%s (%d):\n" label (List.length entries);
+            List.iter
+              (fun (name, fork, reason) ->
+                Printf.fprintf channel "  %s [%s]: %s\n" name fork reason)
+              (List.rev entries)
+          in
+          print_group "skipped" !skipped_names;
+          print_group "recovery-rejected"
+            (List.map (fun (name, fork) -> (name, fork, "")) !recovery_names);
+          print_group "other-network chain id"
+            (List.map (fun (name, fork) -> (name, fork, "")) !chain_names))
+  | Some _ | None -> ()
 
 let tests =
   [

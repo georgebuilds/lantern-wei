@@ -1,3 +1,17 @@
+(library
+ (name fuzz_lib)
+ (modules fuzz_lib)
+ (libraries wei wei.keystore yojson zarith))
+
 (executable
  (name fuzz_decoders)
- (libraries wei))
+ (modules fuzz_decoders)
+ (libraries fuzz_lib))
+
+(test
+ (name fuzz_smoke)
+ (modules fuzz_smoke)
+ (package wei)
+ (libraries fuzz_lib)
+ (deps
+  (source_tree ../fixtures)))

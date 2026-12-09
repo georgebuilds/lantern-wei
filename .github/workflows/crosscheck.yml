@@ -1,0 +1,47 @@
+name: ocaml-evm crosscheck
+
+# A nightly differential run against the independent reuna-labs/ocaml-evm
+# implementation. The job uses its own opam switch, so neither the pinned
+# ocaml-evm packages nor their dependencies can leak into the release matrix.
+
+on:
+  schedule:
+    # 04:43 UTC, after the decoder fuzzing run.
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crosscheck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crosscheck:
+    name: wei versus ocaml-evm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      OCAML_EVM_COMMIT: 6f1b8cb9fdf9a6737821fd4a8f30c69d6aba0623
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.5"
+          opam-pin: false
+
+      - name: Pin wei and ocaml-evm
+        run: |
+          git clone https://github.com/reuna-labs/ocaml-evm.git \
+            "$RUNNER_TEMP/ocaml-evm"
+          git -C "$RUNNER_TEMP/ocaml-evm" checkout "$OCAML_EVM_COMMIT"
+          opam pin add --yes --no-action .
+          opam pin add --yes --no-action "$RUNNER_TEMP/ocaml-evm"
+          opam install --yes wei evm-abi evm-types
+
+      - name: Build and run the crosscheck
+        run: |
+          opam exec -- dune build --root crosscheck/ocaml_evm @all
+          opam exec -- dune exec --root crosscheck/ocaml_evm ./crosscheck.exe

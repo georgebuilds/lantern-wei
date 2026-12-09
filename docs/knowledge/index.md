@@ -32,6 +32,13 @@ x-knopher:
 - [WebSocket Client](websocket.md)
 - [Provider, Nonce Manager, and Wallet](provider.md)
 - [Polling Watchers](watchers.md)
+- [Conformance Fixtures](conformance.md)
+- [Decoder Fuzzing](fuzzing.md)
 - [Anvil Differential Suite](differential.md)
+- [ocaml-evm Crosscheck](crosscheck.md)
 - [Typed Bindings, Events, and TypeScript](bindings.md)
 - [Camavel Overlay](camavel-overlay.md)
+
+## Process
+
+- [Release Gates](release-gates.md)

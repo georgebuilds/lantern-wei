@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### M7 conformance and fuzzing
+
+- Expanded the Anvil differential suite to submit and compare transaction types
+  0, 1, 2, and 4, including the node's transaction object, recovered sender,
+  access list, authorization list, hash, and receipt status.
+- Added [`packages/wei/test/fixtures/CONFORMANCE.md`](packages/wei/test/fixtures/CONFORMANCE.md),
+  the explicit skip list for the pinned `ethereum/tests` subsets, with the
+  execution-layer, EC-recovery, and other-network chain-id reasons.
+- Added the `WEI_CONFORMANCE_REPORT` report mode to the transaction conformance
+  runner so the checked-in skip list can be regenerated.
+- Expanded the decoder fuzz harness to 63 entries covering every public string,
+  byte, and JSON decoder, with a corpus of valid encodings, generated JSON, and
+  a one-second smoke run in the normal test suite.
+- Changed the nightly fuzzing workflow to a one-hour budget and to accumulate
+  successful CPU time across runs in the Actions cache. Gate 3 is not met until
+  the total reaches 24 hours.
+- Added the nightly `ocaml-evm` crosscheck in a dedicated opam switch, with a
+  pinned upstream commit and comparisons for hex, quantities, addresses, U256,
+  hashes, Keccak, and ABI types, selectors, encoding, and decoding.
+- Added [conformance](docs/knowledge/conformance.md),
+  [fuzzing](docs/knowledge/fuzzing.md), [crosscheck](docs/knowledge/crosscheck.md),
+  and [release gate](docs/knowledge/release-gates.md) notes.
+
 ### M3b WebSocket
 
 - Added a private RFC 6455 WebSocket client to `wei_eio`: the opening

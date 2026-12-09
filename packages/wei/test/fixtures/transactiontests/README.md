@@ -30,3 +30,6 @@ must be rejected, except for two groups that are recorded as skips:
 
 Two cases fail only at EC recovery and are rejected by `Transaction.sender`
 rather than `Transaction.decode`.
+
+The complete skip list, including the excluded 10 MiB files and the
+other-network chain-id cases, is in [../CONFORMANCE.md](../CONFORMANCE.md).
