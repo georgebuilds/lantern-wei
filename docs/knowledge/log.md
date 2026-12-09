@@ -14,6 +14,11 @@
   `Local_signer`, and caller-supplied encryption entropy. Added the published
   `KeyStoreTests` vectors and the wrong-password, tampering, and round-trip
   tests.
+- Added the [KMS helpers](signers.md): strict DER parsing, low-s
+  normalization, recovery-parity discovery by trial recovery, and a
+  `Signer.t` adapter. A simulated KMS test signs with an external key, returns
+  DER, recovers the address, and attaches a valid EIP-1559 transaction
+  signature. No network client was added.
 
 - Added [typed bindings, events, and TypeScript](bindings.md): the
   `wei-bindgen` generator with four input formats, typed calls with a

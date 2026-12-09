@@ -19,6 +19,12 @@
 - Added the published `KeyStoreTests` vectors for scrypt and PBKDF2, plus
   wrong-password, tampered MAC, tampered ciphertext, stored-address, and
   round-trip tests.
+- Added `Wei.Kms`: strict DER signature parsing, low-s normalization,
+  recovery-parity discovery by trial recovery, and a `Signer.t` adapter for a
+  caller-supplied DER-producing signer. No network KMS client is included.
+- Added a simulated KMS test that signs with an external key, returns a DER
+  signature, recovers the correct address, and produces a valid EIP-1559
+  transaction signature.
 
 ### M4 typed bindings
 
