@@ -19,6 +19,16 @@
   `aggregate3`, `aggregate3Value`, per-call outcomes, revert classification,
   and a value-overflow error.
 
+### M3 Eio transport
+
+- Added `Wei_eio.Transport`: cohttp-eio HTTP, tls-eio with system
+  certificates, `of_fun` mocks, transport-only fallback with optional health
+  ranking, and exponential retry with deterministic jitter and `Retry-After`.
+- Added response size limits, per-attempt timeouts, and endpoint labels that
+  never carry a URL.
+- Added `wei_eio` dependencies on Eio 1.6, cohttp-eio, tls-eio, ca-certs,
+  domain-name, mirage-crypto-rng, uri, and yojson.
+
 ### M1 core primitives
 
 - Implemented the M1 core primitives in `wei`:

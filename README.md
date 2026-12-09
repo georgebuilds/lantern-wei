@@ -9,17 +9,17 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
-> requests with pure codecs, and Multicall3. The Eio transport, provider,
-> nonce manager, and watchers are arriving in the rest of M3. Typed bindings,
-> signers, and the Camavel overlay are later milestones. Nothing is published
-> on opam yet.
+> requests with pure codecs, and Multicall3. `wei_eio` provides the Eio HTTP
+> transport with retry, fallback, and system TLS; the provider, nonce manager,
+> and watchers are arriving in the rest of M3. Typed bindings, signers, and the
+> Camavel overlay are later milestones. Nothing is published on opam yet.
 
 ## Packages
 
 | Package | Location | Purpose | Boundary |
 | --- | --- | --- | --- |
-| `wei` | [`packages/wei`](packages/wei) | Primitives, ABI, transactions, and signing | Pure: it does not perform IO or depend on Eio |
-| `wei_eio` | [`packages/wei_eio`](packages/wei_eio) | JSON-RPC transports and provider | Eio only: it does not depend on Lwt |
+| `wei` | [`packages/wei`](packages/wei) | Primitives, ABI, transactions, RPC codecs, and signing | Pure: it does not perform IO or depend on Eio |
+| `wei_eio` | [`packages/wei_eio`](packages/wei_eio) | HTTP transports, provider, nonce manager, and watchers | Eio only: it does not depend on Lwt |
 | `wei_ppx` | [`packages/wei_ppx`](packages/wei_ppx) | Typed contract bindings from ABI JSON or solc artifacts | Build time: it does not perform network IO |
 | `wei_camavel` | [`overlays/wei_camavel`](overlays/wei_camavel) | Optional [Camavel](https://github.com/georgebuilds/camavel) integration | The only package that may depend on Camavel |
 
@@ -65,6 +65,9 @@ The `wei` package currently exports:
 - `Wei.Multicall`: an applicative Multicall3 encoder and decoder with
   `aggregate3`, `aggregate3Value`, per-call outcomes, and revert
   classification.
+- `Wei_eio.Transport`: cohttp-eio HTTP, tls-eio with system certificates,
+  transport-only fallback, retry with jitter and `Retry-After`, and `of_fun`
+  mocks.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of

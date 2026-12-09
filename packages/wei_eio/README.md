@@ -1,5 +1,41 @@
 # wei_eio
 
-The Eio provider for `wei`: JSON-RPC transports, retries, and subscriptions.
+The Eio layer for `wei`: HTTP JSON-RPC transports, retries, fallback, and (in
+the rest of M3) the provider, nonce manager, and watchers.
 
-This package is a placeholder. It must not depend on Lwt or Camavel.
+`Wei_eio.Transport` moves request bytes to response bytes. It does not know the
+JSON-RPC method, so a mock built with `Transport.of_fun` behaves exactly like
+the HTTP transport to the provider and the tests.
+
+## HTTP
+
+```ocaml
+let transport =
+  Wei_eio.Transport.http ~net:env#net ~clock:env#clock
+    (Uri.of_string "https://rpc.example.org/key")
+
+let retried =
+  Wei_eio.Transport.retry ~clock:env#clock
+    (Wei_eio.Transport.fallback [ primary; secondary ])
+```
+
+- `cohttp-eio` performs the HTTP request.
+- `tls-eio` and system certificates from `ca-certs` perform HTTPS. The client
+  initializes the process CSPRNG with `Mirage_crypto_rng_unix.use_default ()`
+  when no generator is installed.
+- A URL is never printed in an error. Each transport has an endpoint label,
+  which defaults to the URI host.
+- `timeout_s` bounds each attempt and `max_response_bytes` bounds the response
+  body. The default limit is 16 MiB.
+- `fallback` moves to the next endpoint on a transport error only. A JSON-RPC
+  error is an answer. With `rank` (the default), a failing endpoint moves to
+  the end of the list for the next request.
+- `retry` retries timeouts, connection failures, HTTP 408, 429, and 5xx, and
+  JSON-RPC rate-limit errors. Delays grow exponentially with deterministic
+  jitter, and a numeric `Retry-After` is respected. A revert or a decode
+  failure is not retried.
+
+## Boundaries
+
+`wei_eio` may depend on Eio, HTTP, and TLS. It must not depend on Lwt, Async, or
+Camavel, and it does not use Camavel in this milestone.

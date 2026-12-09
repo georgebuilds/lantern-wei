@@ -1,0 +1,15 @@
+(test
+ (name test_transport)
+ (modules test_transport)
+ (package wei_eio)
+ (libraries wei wei_eio eio eio.mock alcotest)
+ (flags
+  (:standard -open Wei)))
+
+(test
+ (name test_http)
+ (modules test_http)
+ (package wei_eio)
+ (libraries wei wei_eio eio eio_main uri cohttp-eio http alcotest)
+ (flags
+  (:standard -open Wei)))

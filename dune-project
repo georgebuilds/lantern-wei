@@ -51,14 +51,40 @@
  (name wei_eio)
  (synopsis "Eio provider for wei")
  (description
-  "Eio-native JSON-RPC transports and provider for wei. This package is a planning-stage placeholder and does not contain an implementation yet.")
+  "Eio-native JSON-RPC transports and provider for wei.")
  (tags
   ("ethereum" "evm" "eio" "json-rpc"))
  (depends
   (ocaml
    (>= 5.2.0))
   (wei
-   (= :version))))
+   (= :version))
+  (eio
+   (>= 1.6))
+  (cohttp-eio
+   (>= 6.0.0))
+  (http
+   (>= 6.0.0))
+  (tls
+   (>= 2.0.0))
+  (tls-eio
+   (>= 2.0.0))
+  (ca-certs
+   (>= 1.0.0))
+  (domain-name
+   (>= 0.4.0))
+  (mirage-crypto-rng
+   (>= 1.2.0))
+  (uri
+   (>= 4.0.0))
+  (yojson
+   (>= 2.0.0))
+  (alcotest
+   (and
+    :with-test
+    (>= 1.7.0)))
+  (eio_main
+   :with-test)))
 
 (package
  (name wei_ppx)

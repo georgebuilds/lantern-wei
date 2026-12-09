@@ -1,3 +1,10 @@
-(** Eio transports and provider for {!Wei}.
+(** Eio transports and provider for {!Wei}. *)
 
-    This package is a placeholder. It does not export anything yet. *)
+module Error = Wei.Error
+(** Re-export of {!Wei.Error}. *)
+
+module Rpc = Wei.Rpc
+(** Re-export of {!Wei.Rpc}. *)
+
+module Transport = Transport
+(** HTTP, fallback, retry, and mock transports. *)

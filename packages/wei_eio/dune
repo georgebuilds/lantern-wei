@@ -1,4 +1,16 @@
 (library
  (name wei_eio)
  (public_name wei_eio)
- (libraries wei))
+ (libraries
+  wei
+  eio
+  cohttp-eio
+  http
+  tls
+  tls-eio
+  ca-certs
+  domain-name
+  mirage-crypto-rng
+  mirage-crypto-rng.unix
+  uri
+  yojson))

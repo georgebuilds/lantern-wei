@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- Added [Eio transports](transport.md): cohttp-eio HTTP, tls-eio with system
+  certificates, endpoint labels that never carry a URL, transport-only
+  fallback with health ranking, and exponential retry with jitter and
+  `Retry-After`.
 - Added the [RPC types and Multicall](rpc.md): typed request GADT, block, log,
   receipt, fee-history, and transaction codecs, the shared error taxonomy,
   recorded JSON fixtures, and the Multicall3 applicative with `aggregate3` and
