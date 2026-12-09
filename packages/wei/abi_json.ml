@@ -160,6 +160,7 @@ let parse_array_suffixes ~path ~max_array_length text =
 let valid_uint_bits digits =
   is_decimal digits
   && String.length digits <= 3
+  && digits.[0] <> '0'
   &&
   let bits = int_of_string digits in
   bits >= 8 && bits <= 256 && bits mod 8 = 0
@@ -173,7 +174,7 @@ let validate_base ~path base =
   else if base = "int" then Ok "int256"
   else if starts_with "bytes" base then
     let digits = String.sub base 5 (String.length base - 5) in
-    if is_decimal digits && String.length digits <= 2 then
+    if is_decimal digits && String.length digits <= 2 && digits.[0] <> '0' then
       let size = int_of_string digits in
       if size >= 1 && size <= 32 then Ok base
       else param_error ~path (Printf.sprintf "invalid fixed bytes type %S" base)

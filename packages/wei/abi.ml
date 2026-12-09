@@ -154,6 +154,29 @@ let check_fixed_bytes = function
   | length when length >= 1 && length <= 32 -> Ok length
   | length -> Error (Invalid_fixed_bytes length)
 
+let rec validate_witness : type a. a ty -> (unit, error) result = function
+  | Address | Bool | String | Bytes -> Ok ()
+  | Uint bits | Int bits -> (
+      match check_bits bits with Ok _ -> Ok () | Error error -> Error error)
+  | Uint_small bits | Int_small bits -> (
+      match check_small_bits bits with
+      | Ok _ -> Ok ()
+      | Error error -> Error error)
+  | Fixed_bytes length -> (
+      match check_fixed_bytes length with
+      | Ok _ -> Ok ()
+      | Error error -> Error error)
+  | Array element -> validate_witness element
+  | Fixed_array (_, element) -> validate_witness element
+  | Record { record_fields; _ } -> validate_witness_fields record_fields
+
+and validate_witness_fields : type r k. (r, k) fields -> (unit, error) result =
+  function
+  | Nil -> Ok ()
+  | Cons (field, rest) ->
+      let* () = validate_witness field.field_ty in
+      validate_witness_fields rest
+
 let rec is_dynamic : type a. a ty -> bool = function
   | Address | Bool | Uint _ | Int _ | Uint_small _ | Int_small _ | Fixed_bytes _
     ->
@@ -333,8 +356,11 @@ and encode_slot : type a. a ty -> a -> (slot, error) result =
       else Ok (Static (encode_slots slots))
 
 let encode ty value =
-  let+ slot = encode_slot ty value in
-  encode_slots [ slot ]
+  match validate_witness ty with
+  | Error _ as error -> error
+  | Ok () ->
+      let+ slot = encode_slot ty value in
+      encode_slots [ slot ]
 
 let rec encode_params : type k.
     string ->
@@ -350,9 +376,13 @@ let rec encode_params : type k.
       | None -> Ok (prefix ^ encode_slots (List.rev !slots)))
   | ty :: rest ->
       fun value ->
-        (match encode_slot ty value with
-        | Ok slot -> slots := List.cons slot !slots
-        | Error item_error -> if !error = None then error := Some item_error);
+        (match validate_witness ty with
+        | Error item_error -> if !error = None then error := Some item_error
+        | Ok () -> (
+            match encode_slot ty value with
+            | Ok slot -> slots := List.cons slot !slots
+            | Error item_error -> if !error = None then error := Some item_error
+            ));
         encode_params prefix rest slots error
 
 let encode_call ~selector params =
@@ -666,14 +696,17 @@ let decode ?(limits = default_limits) ty input =
   then invalid_arg "Abi.decode: negative limit";
   if String.length input > limits.max_input_bytes then Error Too_large
   else
-    match
-      decode_value limits ~depth:0 ty input ~start:0
-        ~limit:(String.length input)
-    with
+    match validate_witness ty with
     | Error _ as error -> error
-    | Ok (value, next) ->
-        if next = String.length input then Ok value
-        else Error (Trailing_bytes (String.length input - next))
+    | Ok () -> (
+        match
+          decode_value limits ~depth:0 ty input ~start:0
+            ~limit:(String.length input)
+        with
+        | Error _ as error -> error
+        | Ok (value, next) ->
+            if next = String.length input then Ok value
+            else Error (Trailing_bytes (String.length input - next)))
 
 (* Events. *)
 
