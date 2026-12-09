@@ -27,7 +27,7 @@ Dependencies point in one direction: `wei_camavel` uses `wei_eio`, and both
 The standalone packages target OCaml 5.2 and later. The overlay targets OCaml
 5.5 and later, because Camavel does.
 
-## Core primitives
+## Implemented modules
 
 The `wei` package currently exports:
 
@@ -72,7 +72,8 @@ WEI_FUZZ_SEED=42 WEI_FUZZ_SECONDS=60 dune exec packages/wei/test/fuzz/fuzz_decod
 
 ## Dependencies
 
-`wei` uses `digestif` for Keccak, `zarith` for arithmetic, and the
+`wei` uses `digestif` for Keccak, `zarith` for arithmetic, `yojson` for ABI
+JSON and EIP-712 JSON, and the
 [`secp256k1`](https://github.com/dakk/secp256k1-ml) opam binding for signatures.
 The binding needs a system `libsecp256k1` built with the recovery, extrakeys,
 and schnorr-sig modules. Ubuntu 24.04's `libsecp256k1-dev` 0.2.0 includes those
