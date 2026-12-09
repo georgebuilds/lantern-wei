@@ -188,7 +188,7 @@ jobs:
         run: npm ci --prefix packages/wei_ppx/test/typescript
 
       - name: Check the emitted ABI and type-check it against viem
-        run: npm run check --prefix packages/wei_ppx/test/typescript
+        run: opam exec -- npm run check --prefix packages/wei_ppx/test/typescript
 
   knowledge:
     name: Knowledge bundle
