@@ -43,8 +43,11 @@ list the supported lines.
   constant time. Each domain owns its signing context, and callers can mix a
   CSPRNG seed into the calling domain's context at startup to enable the
   library's blinding.
-- **Oversized inputs.** Every public decoder has a documented default limit and
-  accepts stricter limits. The nightly fuzz job exercises them.
+- **Oversized inputs.** The structured decoders (RLP, ABI, ABI JSON, EIP-712,
+  SIWE, and the RPC response codecs) have documented default limits and accept
+  stricter limits. Byte and hex primitives are linear in their input, so bound
+  them at the application boundary. The nightly fuzz job exercises the
+  decoders.
 
 ### What `wei` does not protect against
 
