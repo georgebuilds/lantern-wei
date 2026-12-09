@@ -87,6 +87,15 @@ is reserved for a later milestone, not this release.
 The default limits are 16 MiB of input, 1,000,000 array elements, and 32 levels
 of nesting. All three are configurable per call.
 
+## Decoding a tuple of values
+
+`decode` decodes exactly one ABI value. A function output list, event data, and
+a custom-error payload are the tuple of their values without the outer offset
+that one dynamic value carries. `decode_tuple` decodes that shape; generated
+bindings use it for multi-value outputs, multi-parameter event data, and
+multi-field custom errors. The outer offset rule is why a record with a dynamic
+field cannot be passed to `decode` when it is a tuple of arguments.
+
 ## Events and reverts
 
 - `event_signature` and `event_topic` produce the canonical signature and topic

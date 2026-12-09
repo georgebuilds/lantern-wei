@@ -1,0 +1,5 @@
+(executable
+ (name wei_bindgen)
+ (public_name wei-bindgen)
+ (package wei_ppx)
+ (libraries wei wei_ppx zarith cmdliner))

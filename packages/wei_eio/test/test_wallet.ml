@@ -143,7 +143,7 @@ let test_sequential_nonces () =
   let state = create_state () in
   with_wallet state (fun wallet ->
       for _ = 1 to 2 do
-        match Wei_eio.Wallet.write wallet ~build with
+        match Wei_eio.Wallet.write_builder wallet ~build with
         | Error error ->
             Alcotest.failf "unexpected error: %a" Wei.Error.pp error
         | Ok (_, hash_) ->
@@ -159,7 +159,7 @@ let test_nonce_error_resync () =
   let state = create_state () in
   state.next_error <- Some (-32000, "nonce too low");
   with_wallet state (fun wallet ->
-      match Wei_eio.Wallet.write wallet ~build with
+      match Wei_eio.Wallet.write_builder wallet ~build with
       | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
       | Ok _ ->
           Alcotest.(check int) "sends" 2 state.sends;
@@ -171,7 +171,7 @@ let test_already_known () =
   let state = create_state () in
   state.next_error <- Some (-32000, "already known");
   with_wallet state (fun wallet ->
-      match Wei_eio.Wallet.write wallet ~build with
+      match Wei_eio.Wallet.write_builder wallet ~build with
       | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
       | Ok (_, hash_) ->
           Alcotest.(check int) "sends" 1 state.sends;
@@ -189,7 +189,7 @@ let test_signer_failure_keeps_nonce () =
           let wallet =
             Wei_eio.Wallet.create ~nonces provider (failing_signer ())
           in
-          (match Wei_eio.Wallet.write wallet ~build with
+          (match Wei_eio.Wallet.write_builder wallet ~build with
           | Error (Wei.Error.Signer "test failure") -> ()
           | Error error ->
               Alcotest.failf "unexpected error: %a" Wei.Error.pp error
@@ -201,7 +201,7 @@ let test_signer_failure_keeps_nonce () =
                 "reserved nonce" "0" (U256.to_string nonce)
           | None -> Alcotest.fail "the nonce should have been read");
           let wallet = Wei_eio.Wallet.create ~nonces provider (signer ()) in
-          match Wei_eio.Wallet.write wallet ~build with
+          match Wei_eio.Wallet.write_builder wallet ~build with
           | Error error ->
               Alcotest.failf "unexpected error: %a" Wei.Error.pp error
           | Ok _ ->

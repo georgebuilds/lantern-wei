@@ -708,6 +708,27 @@ let decode ?(limits = default_limits) ty input =
             if next = String.length input then Ok value
             else Error (Trailing_bytes (String.length input - next)))
 
+let decode_tuple ?(limits = default_limits) ty input =
+  if
+    limits.max_input_bytes < 0
+    || limits.max_array_length < 0
+    || limits.max_depth < 0
+  then invalid_arg "Abi.decode_tuple: negative limit";
+  if String.length input > limits.max_input_bytes then Error Too_large
+  else if limits.max_depth = 0 then Error Too_deep
+  else
+    match ty with
+    | Record { record_fields; record_make; _ } -> (
+        match
+          decode_fields limits ~depth:1 record_fields input ~start:0
+            ~limit:(String.length input) record_make
+        with
+        | Error _ as error -> error
+        | Ok (value, next) ->
+            if next = String.length input then Ok value
+            else Error (Trailing_bytes (String.length input - next)))
+    | _ -> invalid_arg "Abi.decode_tuple: not a record witness"
+
 (* Events. *)
 
 type event_param =

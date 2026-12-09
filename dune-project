@@ -1,5 +1,7 @@
 (lang dune 3.17)
 
+(cram enable)
+
 (name lantern-wei)
 
 (generate_opam_files true)
@@ -92,11 +94,25 @@
  (name wei_ppx)
  (synopsis "Typed contract bindings for wei")
  (description
-  "Generates typed OCaml contract bindings from ABI JSON or solc artifacts. This package is a planning-stage placeholder and does not contain an implementation yet.")
+  "Generates typed OCaml contract bindings from ABI JSON, Foundry and Hardhat artifacts, and solc standard JSON.")
  (tags
-  ("ethereum" "evm" "abi" "ppx"))
+  ("ethereum" "evm" "abi" "code-generation"))
  (depends
   (ocaml
    (>= 5.2.0))
   (wei
-   (= :version))))
+   (= :version))
+  (yojson
+   (>= 2.0.0))
+  (cmdliner
+   (>= 1.3.0))
+  (zarith
+   (>= 1.13))
+  (alcotest
+   (and
+    :with-test
+    (>= 1.7.0)))
+  (ocamlfind
+   (and
+    :with-test
+    (>= 1.9.1)))))

@@ -6,11 +6,15 @@ module Error = Wei.Error
 module Rpc = Wei.Rpc
 (** Re-export of {!Wei.Rpc}. *)
 
+module Provider_core = Provider_core
+(** The provider implementation that {!Provider} re-exports. It is named here so
+    that {!Wallet.create} has a stable provider type. Use {!Provider}. *)
+
 module Transport = Transport
 (** HTTP, fallback, retry, and mock transports. *)
 
 module Provider = Provider
-(** Typed JSON-RPC provider with chain id checks and receipt polling. *)
+(** Typed JSON-RPC provider, typed reads, and the write helpers. *)
 
 module Nonce = Nonce
 (** Per-address nonce manager. *)

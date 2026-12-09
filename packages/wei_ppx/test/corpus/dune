@@ -1,0 +1,125 @@
+; The corpus pins real ABIs and compiles the generated bindings in CI. The
+; generator is the only build-time dependency; the corpus library does not
+; depend on wei_ppx at runtime.
+
+(rule
+ (targets erc20.ml erc20.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/erc20.json}
+   --name
+   erc20
+   --out-dir
+   .)))
+
+(rule
+ (targets erc721.ml erc721.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/erc721.json}
+   --name
+   erc721
+   --out-dir
+   .)))
+
+(rule
+ (targets erc1155.ml erc1155.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/erc1155.json}
+   --name
+   erc1155
+   --out-dir
+   .)))
+
+(rule
+ (targets multicall3.ml multicall3.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/multicall3.json}
+   --name
+   multicall3
+   --out-dir
+   .)))
+
+(rule
+ (targets uniswap_v3_pool.ml uniswap_v3_pool.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/uniswap_v3_pool.json}
+   --name
+   uniswap_v3_pool
+   --out-dir
+   .)))
+
+(rule
+ (targets uniswap_v3_router.ml uniswap_v3_router.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/uniswap_v3_router.json}
+   --name
+   uniswap_v3_router
+   --out-dir
+   .)))
+
+(rule
+ (targets proxy_admin.ml proxy_admin.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/proxy_admin.json}
+   --name
+   proxy_admin
+   --out-dir
+   .)))
+
+(rule
+ (targets transparent_proxy.ml transparent_proxy.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/transparent_proxy.json}
+   --name
+   transparent_proxy
+   --out-dir
+   .)))
+
+(rule
+ (targets events.ml events.mli)
+ (action
+  (run
+   %{exe:../../bin/wei_bindgen.exe}
+   ocaml
+   %{dep:../abi/events.json}
+   --name
+   events
+   --out-dir
+   .)))
+
+(library
+ (name corpus)
+ (modules
+  erc20
+  erc721
+  erc1155
+  multicall3
+  uniswap_v3_pool
+  uniswap_v3_router
+  proxy_admin
+  transparent_proxy
+  events)
+ (libraries wei))

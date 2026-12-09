@@ -261,7 +261,7 @@ let run_suite ~clock ~transport =
           | Ok number -> number
           | Error error -> Alcotest.failf "block number: %a" Wei.Error.pp error
         in
-        let _ =
+        let transaction_hash =
           raw transport "eth_sendTransaction"
             [
               `Assoc
@@ -271,7 +271,15 @@ let run_suite ~clock ~transport =
                   ("gas", `String "0x186a0");
                 ];
             ]
+          |> string_result |> hash
         in
+        (match
+           Wei_eio.Provider.wait_for_receipt ~clock ~poll_interval_s:0.05
+             provider transaction_hash
+         with
+        | Error error ->
+            Alcotest.failf "log transaction receipt: %a" Wei.Error.pp error
+        | Ok _ -> ());
         let filter =
           Log.filter ~from_block:(Block.Number before) ~address:[ log_contract ]
             ()

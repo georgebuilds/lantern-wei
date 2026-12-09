@@ -12,7 +12,7 @@ status: "stable"
 | --- | --- | --- |
 | `wei` | Pure libraries and cryptographic bindings | Unix, Eio, Lwt, Async, HTTP, TLS, Camavel |
 | `wei_eio` | `wei`, Eio, HTTP, TLS, URI, Yojson, zarith | Lwt, Async, Camavel |
-| `wei_ppx` | `wei`, ppxlib | Unix, Eio, Lwt, Async, HTTP, TLS, Camavel |
+| `wei_ppx` | `wei`, `yojson`, `zarith`, `cmdliner`, and `ppxlib` for the `wei_ppx.ppx` sublibrary | Unix, Eio, Lwt, Async, HTTP, TLS, Camavel |
 | `wei_camavel` | `wei`, `wei_eio`, Camavel | Nothing is forbidden beyond the general rules |
 
 ## Why the overlay is a separate Dune project
