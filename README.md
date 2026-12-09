@@ -237,6 +237,10 @@ also exercises generated bindings end to end, so it needs the corpus build:
 PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe
 ```
 
+Release preparation is documented in [`RELEASE.md`](RELEASE.md), with the
+user-facing notes in [`RELEASE_NOTES.md`](RELEASE_NOTES.md). The tag, GitHub
+release, and opam submission wait for the seven gates.
+
 The TypeScript check needs Node and the pinned viem dependency:
 
 ```sh

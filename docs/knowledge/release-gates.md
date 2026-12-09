@@ -17,9 +17,9 @@ evidence.
 | --- | --- | --- | --- |
 | 1 | Every conformance fixture passes, or is in a skip list with a reason | Met | [`conformance.md`](conformance.md) and `packages/wei/test/fixtures/CONFORMANCE.md` |
 | 2 | The differential suite agrees with Anvil for types 0, 1, 2, and 4 | Met | [`differential.md`](differential.md) and the `anvil` CI job |
-| 3 | Every public decoder accumulates 24 hours of fuzzing without a failure | Not met | The nightly budget starts at 0 h; see [`fuzzing.md`](fuzzing.md) |
+| 3 | Every public decoder accumulates 24 hours of fuzzing without a failure | Not met | 0 h accumulated when 0.1.0 was prepared; the nightly workflow starts after merge. See [`fuzzing.md`](fuzzing.md) |
 | 4 | Every public value is documented and `odoc` builds without warnings | Met | The documentation pass added comments to every public value; `dune build @doc` passes in CI |
-| 5 | The dependency lower bounds build | Pending | The `oldest-deps` CI job must be green on the release commit |
+| 5 | The dependency lower bounds build | Pending | The local OCaml 5.2 `wei-lower` switch builds and tests; the `oldest-deps` CI job must also be green on the release commit |
 | 6 | An independent reviewer reads signing, RLP, ABI, and SIWE | Not met | No independent review report is recorded yet |
 | 7 | `SECURITY.md` states the threat model and the unaudited status | Met | `SECURITY.md` states the threat model, the unaudited status, and the pre-release limits |
 
@@ -31,3 +31,11 @@ with the lower bounds pinned and must be green on the release commit.
 The release pull request reports the actual accumulated fuzzing time and must
 not claim gate 3 before 24 hours. The tag and the opam submission wait for the
 coordinator's confirmation that all seven gates hold.
+
+## Release preparation
+
+The shared version is `0.1.0` in `dune-project`. `wei`, `wei_eio`, and
+`wei_ppx` use `(= :version)` and release together; `wei_camavel` stays out
+until Camavel is in opam. The annotated tag, archive, GitHub release, and opam
+submission commands are in `RELEASE.md`. `RELEASE_NOTES.md` holds the
+user-facing release notes. No tag or opam submission exists yet.

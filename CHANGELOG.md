@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+The first release of `wei`, `wei_eio`, and `wei_ppx`. It is prepared but not
+tagged: the tag, GitHub release, and opam submission wait for the seven release
+gates in `docs/knowledge/release-gates.md`.
+
+### Release preparation
+
+- Set the shared version to `0.1.0` for `wei`, `wei_eio`, and `wei_ppx`; the
+  generated opam files are committed.
+- Added `RELEASE_NOTES.md` and `RELEASE.md` with the annotated-tag,
+  `dune-release`, GitHub release, and opam submission commands.
+- Kept `wei_camavel` out of the 0.1.0 release until Camavel is in opam.
 
 ### M7 documentation and examples
 
