@@ -5,19 +5,19 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M5 in progress.** The `wei` package implements Keccak-256, hex,
+> **Status: M5 complete.** The `wei` package implements Keccak-256, hex,
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
 > requests with pure codecs, Multicall3, the payload-based signer interface
-> with a local key signer, and Ethereum keystore v3 in the `wei.keystore`
-> sublibrary. `wei_eio` provides the Eio HTTP transport with retry, fallback,
-> and system TLS, the provider, the nonce manager, the write pipeline behind a
-> caller-provided signer, and polling block and log watchers with reorg
-> detection. `wei_ppx` provides the `wei-bindgen` generator for typed OCaml
-> bindings and viem-ready TypeScript, with an optional `%wei.contract` ppx. The
-> KMS helpers are the remaining M5 work. WebSocket (M3b) and the Camavel
-> overlay (M6) are later milestones. Nothing is published on opam yet.
+> with a local key signer, Ethereum keystore v3 in the `wei.keystore`
+> sublibrary, and the DER and parity helpers for KMS adapters. `wei_eio`
+> provides the Eio HTTP transport with retry, fallback, and system TLS, the
+> provider, the nonce manager, the write pipeline behind a caller-provided
+> signer, and polling block and log watchers with reorg detection. `wei_ppx`
+> provides the `wei-bindgen` generator for typed OCaml bindings and viem-ready
+> TypeScript, with an optional `%wei.contract` ppx. WebSocket (M3b) and the
+> Camavel overlay (M6) are later milestones. Nothing is published on opam yet.
 
 ## Packages
 
@@ -55,6 +55,9 @@ The `wei` package currently exports:
 - `Wei_keystore.Keystore`: Ethereum keystore v3 JSON with scrypt and PBKDF2,
   AES-128-CTR, a constant-time MAC check, bounded parsing, and decryption to a
   `Local_signer`.
+- `Wei.Kms`: DER-encoded ECDSA signature parsing, low-s normalization,
+  recovery-parity discovery by trial recovery, and a `Signer.t` adapter for a
+  caller-supplied DER-producing signer. It does not include a network client.
 - `Wei.Abi`: typed ABI witnesses, strict head/tail encoding and decoding,
   canonical type strings, selectors, event topics, and revert classification.
 - `Wei.Abi_json`: bounded contract ABI JSON parsing, canonical signatures, and

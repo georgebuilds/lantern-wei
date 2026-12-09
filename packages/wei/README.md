@@ -8,9 +8,9 @@ I256, units, RLP, and secp256k1 signatures. M2 adds the typed ABI codec,
 contract ABI JSON, transaction envelopes through EIP-7702, EIP-191 and EIP-712
 message hashing, and EIP-4361 SIWE messages. M3 adds the pure RPC request and
 response codecs and Multicall3. M4 adds typed calls, events, and generated
-bindings. M5 adds the payload-based `Signer` interface, `Local_signer`, and the
-`wei.keystore` sublibrary; the KMS helpers follow. The package must not perform
-IO or depend on Eio, Lwt, or Camavel.
+bindings. M5 adds the payload-based `Signer` interface, `Local_signer`, the
+`wei.keystore` sublibrary, and the `Kms` DER and parity helpers. The package
+must not perform IO or depend on Eio, Lwt, or Camavel.
 
 See the [repository README](../../README.md) for the system libsecp256k1
 requirement and the development checks.

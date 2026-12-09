@@ -70,6 +70,12 @@ list the supported lines.
   node. The future `wei_eio` provider must still validate chain IDs, response
   sizes, and reorgs. A node can withhold or reorder data; it cannot forge a
   signature that your key did not produce.
+- **A compromised or misconfigured external signer.** `Wei.Kms` checks that a
+  DER signature recovers the configured address and normalizes low-s, but it
+  does not manage credentials, retries, or the network. The expected address
+  comes from configuration, and the remote signer can still refuse, log, or
+  leak the digest it receives. A KMS policy is part of the trusted computing
+  base.
 - **Contract wallets.** `Signature.recover` works for ordinary keys only.
   Safe-style smart accounts require an EIP-1271 call, which is IO and belongs
   to `wei_eio`.

@@ -91,6 +91,28 @@ cover a wrong password, a tampered MAC, a tampered ciphertext, a wrong stored
 address, unsupported versions and parameters, and scrypt and PBKDF2
 encrypt/decrypt round trips.
 
+## KMS helpers
+
+`Wei.Kms` supplies the pure parts of a remote-signer adapter. A KMS signs a
+digest and usually returns a DER-encoded ECDSA signature. DER carries `r` and
+`s` but no recovery parity, so `Kms.signature_of_der` tries both parities and
+keeps the one that recovers the expected address. If the input was high-s, it
+normalizes to low-s and flips the parity to match. The result is a
+`Signature.t` that `Transaction.sign_with` accepts.
+
+`Kms.signer` wraps a caller-supplied `sign_der` function as a `Signer.t`. For
+each payload it calls `Signer.digest`, passes the digest to the KMS, and adapts
+the DER result. A transport error is returned unchanged; a DER or address
+failure becomes `Error.Signer`. The module deliberately contains no network
+client, credential handling, or retry policy. Those belong to the application
+or to `wei_eio` after 0.1.
+
+The tests simulate a KMS with an external key: the adapter signs with libsecp256k1
+outside the helper, returns DER, and the helper recovers the correct address.
+The adapted signature is attached to an EIP-1559 transaction and the recovered
+sender is checked. The tests also cover high-s normalization, an invalid DER
+input, a signature for another address, and an unchanged transport error.
+
 ## Memory hygiene is best effort
 
 The OCaml runtime can copy strings, and libsecp256k1 copies key material into
@@ -119,3 +141,12 @@ process.
   address;
 - unsupported version, cipher, KDF, PRF, and KDF parameter values;
 - scrypt and PBKDF2 encrypt/decrypt round trips and the parser limits.
+
+`packages/wei/test/test_kms.ml` covers:
+
+- DER parsing and recovery for a fresh signature, including the low-s result;
+- high-s normalization and parity correction;
+- invalid DER and a signature for another address;
+- a simulated KMS that signs with an external key, returns DER, recovers the
+  expected address, and produces a valid EIP-1559 transaction signature;
+- the canonical digest passed to `sign_der` and an unchanged transport error.
