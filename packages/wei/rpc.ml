@@ -129,10 +129,12 @@ let authorization_of_json json =
   | Error reason -> Error reason
   | Ok parity -> (
       match Signature.of_r_s ~r ~s ~parity with
-      | Ok signature ->
+      | Ok signature when Signature.is_low_s signature ->
           Ok
             ({ Transaction.chain_id; address; nonce; signature }
               : Envelope.authorization)
+      | Ok _ ->
+          Error "authorizationList signature s must be low, as EIP-2 requires"
       | Error error ->
           Error
             (Format.asprintf "authorization signature is invalid: %a"

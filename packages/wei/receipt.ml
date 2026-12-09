@@ -99,46 +99,51 @@ let of_json json =
       }
 
 let status_to_json = function
-  | Success -> `String "0x1"
-  | Failure -> `String "0x0"
-  | Unknown value -> `String (Hex.encode_quantity value)
+  | Success -> Some (`String "0x1")
+  | Failure -> Some (`String "0x0")
+  | Unknown value when Z.equal value Z.zero -> None
+  | Unknown value -> Some (`String (Hex.encode_quantity value))
 
 let to_json receipt =
   `Assoc
-    [
-      ("transactionHash", `String (Hash.to_hex receipt.transaction_hash));
-      ( "transactionIndex",
-        `String (Hex.encode_quantity receipt.transaction_index) );
-      ("blockHash", `String (Hash.to_hex receipt.block_hash));
-      ("blockNumber", `String (Hex.encode_quantity receipt.block_number));
-      ("from", `String (Address.to_hex receipt.from));
-      ( "to",
-        match receipt.to_ with
-        | None -> `Null
-        | Some address -> `String (Address.to_hex address) );
-      ( "cumulativeGasUsed",
-        `String (Hex.encode_quantity receipt.cumulative_gas_used) );
-      ("gasUsed", `String (Hex.encode_quantity receipt.gas_used));
-      ( "effectiveGasPrice",
-        match receipt.effective_gas_price with
-        | None -> `Null
-        | Some value -> `String (Hex.encode_quantity value) );
-      ( "contractAddress",
-        match receipt.contract_address with
-        | None -> `Null
-        | Some address -> `String (Address.to_hex address) );
-      ("logs", `List (List.map Log.to_json receipt.logs));
-      ("logsBloom", `String (Hex.encode receipt.logs_bloom));
-      ("status", status_to_json receipt.status);
-      ( "type",
-        match receipt.type_ with
-        | None -> `Null
-        | Some value -> `String (Hex.encode_quantity value) );
-      ( "root",
-        match receipt.root with
-        | None -> `Null
-        | Some hash -> `String (Hash.to_hex hash) );
-    ]
+    ([
+       ("transactionHash", `String (Hash.to_hex receipt.transaction_hash));
+       ( "transactionIndex",
+         `String (Hex.encode_quantity receipt.transaction_index) );
+       ("blockHash", `String (Hash.to_hex receipt.block_hash));
+       ("blockNumber", `String (Hex.encode_quantity receipt.block_number));
+       ("from", `String (Address.to_hex receipt.from));
+       ( "to",
+         match receipt.to_ with
+         | None -> `Null
+         | Some address -> `String (Address.to_hex address) );
+       ( "cumulativeGasUsed",
+         `String (Hex.encode_quantity receipt.cumulative_gas_used) );
+       ("gasUsed", `String (Hex.encode_quantity receipt.gas_used));
+       ( "effectiveGasPrice",
+         match receipt.effective_gas_price with
+         | None -> `Null
+         | Some value -> `String (Hex.encode_quantity value) );
+       ( "contractAddress",
+         match receipt.contract_address with
+         | None -> `Null
+         | Some address -> `String (Address.to_hex address) );
+       ("logs", `List (List.map Log.to_json receipt.logs));
+       ("logsBloom", `String (Hex.encode receipt.logs_bloom));
+     ]
+    @ (match status_to_json receipt.status with
+      | None -> []
+      | Some status -> [ ("status", status) ])
+    @ [
+        ( "type",
+          match receipt.type_ with
+          | None -> `Null
+          | Some value -> `String (Hex.encode_quantity value) );
+        ( "root",
+          match receipt.root with
+          | None -> `Null
+          | Some hash -> `String (Hash.to_hex hash) );
+      ])
 
 let succeeded receipt =
   match receipt.status with Success -> true | Failure | Unknown _ -> false
