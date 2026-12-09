@@ -1,0 +1,93 @@
+# wei
+
+> Pure Ethereum core for OCaml: exact integers, EIP-55 addresses, Keccak, RLP, secp256k1, and, in review, typed ABI, transactions, EIP-191/712, and SIWE.
+
+wei is a standalone Ethereum client library for OCaml backends and the first package family under the `lantern` umbrella. The repository and Pages project are named `lantern-wei`; the package family is `wei`.
+
+The core is pure. It does not perform IO and does not depend on Eio, Lwt, or Async. Transports, typed bindings, and the Camavel overlay live in sibling packages.
+
+## Status
+
+- **M1 — merged.** Core primitives are on `main`.
+- **M2 — in review, not merged.** ABI witnesses and codec, ABI JSON, legacy/EIP-155/EIP-2930/EIP-1559/EIP-4844-envelope/EIP-7702 transactions, 65-byte signatures, EIP-191, EIP-712, and SIWE.
+- **M3 — next.** RPC types and methods, HTTP transport with retry and fallback, the Eio provider and wallet nonce manager, Multicall3, log and block watchers, and the Anvil differential suite.
+- **opam — not published.** There is no `opam install wei` flow yet. Build from source.
+
+## Packages
+
+| Package | Role | Boundary | State |
+| --- | --- | --- | --- |
+| `wei` | Primitives, ABI, transactions, and signing | Pure. No IO, no Eio, Lwt, Async, HTTP, TLS, or Camavel. | M1 merged; M2 in review |
+| `wei_eio` | Eio transports and provider | May use Eio, HTTP, and TLS. No Lwt or Async. | Placeholder, not implemented |
+| `wei_ppx` | Typed contract bindings from ABI JSON or solc artifacts | Build time only. No network IO, no Eio or Lwt. | Placeholder, not implemented |
+| `wei_camavel` | Optional Camavel overlay | The only package that may depend on Camavel. | Placeholder; targets OCaml 5.5 |
+
+Dependencies point one way: `wei_camavel` uses `wei_eio`, and both `wei_eio` and `wei_ppx` use `wei`. CI enforces the boundaries.
+
+The standalone packages target OCaml 5.2 or later. The Camavel overlay targets OCaml 5.5 or later, because Camavel does.
+
+## M1 core primitives (merged)
+
+- Exact 256-bit integers: `Wei.U256` and `Wei.I256`, with checked arithmetic and explicit wrapping variants.
+- EIP-55 addresses, including CREATE and CREATE2 derivation.
+- Canonical hex data and quantity encodings, Keccak-256, and 32-byte hashes.
+- Exact decimal parsing and formatting for ether, gwei, and tokens.
+- Canonical RLP with bounded decoding.
+- secp256k1 signing, verification, recovery, EIP-2 low-s, EIP-2098 compaction, and strict DER import and export.
+
+## M2 stack (in review)
+
+- Typed ABI witnesses and a strict ABI codec.
+- ABI JSON parsing for functions, events, errors, constructors, fallback, and receive.
+- Legacy, EIP-155, EIP-2930, EIP-1559, EIP-4844 envelope-only, and EIP-7702 transactions.
+- The 65-byte `r || s || v` signature format.
+- EIP-191 personal message hashing.
+- EIP-712 typed data.
+- SIWE (EIP-4361).
+
+## Quick start
+
+Requirements: opam, OCaml 5.2 or later, Dune 3.17 or later, and a system `libsecp256k1` built with the recovery, extrakeys, and schnorr-sig modules. Ubuntu 24.04's `libsecp256k1-dev` 0.2.0 works, as does Homebrew's current release.
+
+From the repository root, with the dependencies installed:
+
+```sh
+dune build --profile ci @all @install @fmt @check
+dune runtest
+dune build @doc
+./scripts/check-package-boundaries.sh
+opam lint ./*.opam overlays/wei_camavel/*.opam
+knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
+```
+
+To build the pinned libsecp256k1 0.8.0 reference library:
+
+```sh
+./scripts/build-libsecp256k1.sh "$HOME/.local/opt/secp256k1"
+export PKG_CONFIG_PATH="$HOME/.local/opt/secp256k1/lib/pkgconfig:$PKG_CONFIG_PATH"
+```
+
+The Camavel overlay is a separate Dune project and targets OCaml 5.5. Build the standalone packages first:
+
+```sh
+OCAMLPATH="$PWD/_build/install/default/lib" dune build --root overlays/wei_camavel
+```
+
+## Security
+
+wei is unaudited. Do not use it to protect production keys or real funds. The core does not include production key management, keystores, or KMS signers. Report suspected vulnerabilities through the repository security policy at <https://github.com/georgebuilds/lantern-wei/security/policy>, not a public issue.
+
+## Links
+
+- [Landing page](https://georgebuilds.github.io/lantern-wei/)
+- [Source code](https://github.com/georgebuilds/lantern-wei)
+- [README](https://github.com/georgebuilds/lantern-wei/blob/main/README.md)
+- [CHANGELOG](https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md)
+- [Design notes](https://github.com/georgebuilds/lantern-wei/tree/main/docs/knowledge)
+- [Releases](https://github.com/georgebuilds/lantern-wei/releases)
+- [Camavel](https://github.com/georgebuilds/camavel)
+- [Security policy](https://github.com/georgebuilds/lantern-wei/security/policy)
+
+## License
+
+MIT
