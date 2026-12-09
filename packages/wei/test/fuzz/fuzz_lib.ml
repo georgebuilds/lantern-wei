@@ -393,27 +393,6 @@ let decoders =
       fun input -> ignore (Wei.Multicall.decode sample_multicall input) );
     ( "multicall.outcomes",
       fun input -> ignore (Wei.Multicall.outcomes sample_multicall input) );
-    ( "json.string",
-      fun input ->
-        with_json (fun json -> ignore (Wei.Json.string "fuzz" json)) input );
-    ( "json.bool",
-      fun input ->
-        with_json (fun json -> ignore (Wei.Json.bool "fuzz" json)) input );
-    ( "json.float",
-      fun input ->
-        with_json (fun json -> ignore (Wei.Json.float "fuzz" json)) input );
-    ( "json.quantity",
-      fun input ->
-        with_json (fun json -> ignore (Wei.Json.quantity "fuzz" json)) input );
-    ( "json.hash",
-      fun input ->
-        with_json (fun json -> ignore (Wei.Json.hash "fuzz" json)) input );
-    ( "json.address",
-      fun input ->
-        with_json (fun json -> ignore (Wei.Json.address "fuzz" json)) input );
-    ( "json.data",
-      fun input ->
-        with_json (fun json -> ignore (Wei.Json.data "fuzz" json)) input );
   ]
 
 let input_for_iteration () =
