@@ -54,6 +54,18 @@
 - Added deterministic fake-chain tests for normal delivery, a block reorg, and
   a log reorg.
 
+### M3 Anvil differential and release metadata
+
+- Added an Anvil differential suite covering chain reads, a contract call,
+  Multicall3 `aggregate3` and `aggregate3Value`, block reads by number and
+  hash, receipts, and logs. It is gated on `anvil` or `ANVIL_BIN` and accepts
+  `WEI_ANVIL_URL`.
+- Added a CI job that installs Foundry and runs the differential suite.
+- Extended the oldest-dependencies job to pin the new Eio, HTTP, TLS, and URI
+  lower bounds.
+- Updated the README, `wei_eio` README, knowledge bundle, and package metadata
+  for the completed M3 surface.
+
 ### M1 core primitives
 
 - Implemented the M1 core primitives in `wei`:

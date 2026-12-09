@@ -30,3 +30,4 @@ x-knopher:
 - [Eio Transports](transport.md)
 - [Provider, Nonce Manager, and Wallet](provider.md)
 - [Polling Watchers](watchers.md)
+- [Anvil Differential Suite](differential.md)

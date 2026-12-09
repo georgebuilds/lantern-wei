@@ -37,3 +37,24 @@
  (libraries wei wei_eio zarith yojson eio eio.mock alcotest)
  (flags
   (:standard -open Wei)))
+
+(test
+ (name test_anvil)
+ (modules test_anvil)
+ (package wei_eio)
+ (libraries
+  wei
+  wei_eio
+  zarith
+  yojson
+  eio
+  eio_main
+  uri
+  cohttp-eio
+  http
+  unix
+  alcotest)
+ (deps
+  (source_tree fixtures))
+ (flags
+  (:standard -open Wei)))

@@ -5,16 +5,16 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M3 in progress.** The `wei` package implements Keccak-256, hex,
+> **Status: M3 complete.** The `wei` package implements Keccak-256, hex,
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
 > requests with pure codecs, and Multicall3. `wei_eio` provides the Eio HTTP
 > transport with retry, fallback, and system TLS, the provider, the nonce
 > manager, the write pipeline behind a caller-provided signer, and polling
-> block and log watchers with reorg detection. Typed bindings, WebSocket,
-> keystore and KMS signers, and the Camavel overlay are later milestones.
-> Nothing is published on opam yet.
+> block and log watchers with reorg detection. Typed bindings (M4), WebSocket
+> (M3b), keystore and KMS signers (M5), and the Camavel overlay (M6) are later
+> milestones. Nothing is published on opam yet.
 
 ## Packages
 
@@ -134,6 +134,13 @@ dune build @doc
 ./scripts/check-package-boundaries.sh
 opam lint ./*.opam overlays/wei_camavel/*.opam
 knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
+```
+
+The Anvil differential suite runs when `anvil` is on `PATH` or `ANVIL_BIN` is
+set. Without either, it prints a skip notice and exits successfully:
+
+```sh
+PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe
 ```
 
 `./scripts/check-opam-closure.sh` is meaningful in a switch that contains only
