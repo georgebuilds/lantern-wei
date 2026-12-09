@@ -42,6 +42,8 @@ connection closes when the response body has been read. `tls-eio` wraps the
 socket for `https`, using the system trust anchors from `ca-certs`. The TLS
 client is built once per transport; if the trust store cannot be loaded, every
 request fails with a TLS error instead of silently falling back to plaintext.
+The trust-store and flow helpers live in the private `ws_tls` module, which the
+WebSocket client shares, so the two transports cannot drift.
 
 TLS needs a CSPRNG. `Transport.http` checks `Mirage_crypto_rng.default_generator`
 and calls `Mirage_crypto_rng_unix.use_default ()` only when none is installed.

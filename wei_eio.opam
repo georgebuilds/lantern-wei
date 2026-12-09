@@ -22,6 +22,8 @@ depends: [
   "domain-name" {>= "0.4.1"}
   "eqaf" {>= "0.9"}
   "mirage-crypto-rng" {>= "1.2.0"}
+  "base64" {>= "3.5.0"}
+  "digestif" {>= "1.3.0"}
   "ptime" {>= "1.2.0"}
   "uri" {>= "4.0.0"}
   "yojson" {>= "2.0.0"}

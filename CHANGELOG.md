@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### M3b WebSocket
+
+- Added a private RFC 6455 WebSocket client to `wei_eio`: the opening
+  handshake, masked text and binary frames, fragmentation, ping and pong, close
+  with a reason, and bounded frames and messages. Client masks come from
+  `Mirage_crypto_rng`, not `Random`, and `wss://` reuses the transport TLS
+  setup, including the IP-literal rejection rule.
+- Moved the TLS trust-store and flow helpers into the private `ws_tls` module
+  so the HTTP transport and the WebSocket client cannot drift.
+
 ### M6 Camavel overlay
 
 - Added `wei_camavel` as a separate Dune project that depends on `wei`,

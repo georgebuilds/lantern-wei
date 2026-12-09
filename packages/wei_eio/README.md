@@ -74,9 +74,9 @@ cannot see another process's sends.
 `Wei_eio.Watch.logs` polls `eth_getLogs` and emits `Log.Added` and
 `Log.Removed`; it keeps a bounded history so an orphaned log is reported once.
 
-Both watchers run in a fiber on the switch passed by the caller. Cancelling the
-switch stops the watcher. WebSocket subscriptions are deferred to M3b; a
-correct consumer needs the polling backfill after a reconnect anyway.
+The private `wei_eio_ws` library contains the RFC 6455 client that the M3b
+subscription watchers use. It is not public API; polling remains the source of
+truth.
 
 ## Anvil differential suite
 
