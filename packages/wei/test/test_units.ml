@@ -58,9 +58,9 @@ let test_ether () =
     (Units.parse_gwei "1.5" |> Result.get_ok |> U256.to_string)
 
 let format_roundtrip =
-  QCheck.Test.make ~name:"units format roundtrip" ~count:100 QCheck.nat
+  QCheck.Test.make ~name:"units format roundtrip" ~count:100 QCheck.int
     (fun value ->
-      let value = value mod 1_000_000_000 in
+      let value = abs value mod 1_000_000_000 in
       let amount = U256.of_int value |> Result.get_ok in
       let text = Units.format ~decimals:9 amount in
       match Units.parse ~decimals:9 text with

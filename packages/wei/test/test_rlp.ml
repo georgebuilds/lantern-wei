@@ -101,22 +101,27 @@ let test_limits () =
   | exception Invalid_argument _ -> ()
   | _ -> Alcotest.fail "expected Invalid_argument for max_items"
 
-let small_string =
-  QCheck.make (QCheck.Gen.string_size (QCheck.Gen.int_range 0 128))
+let small_string = QCheck.Gen.string_size (QCheck.Gen.int_range 0 128)
 
-let rec arbitrary depth =
-  if depth = 0 then QCheck.map (fun text -> Rlp.String text) small_string
+let rec generator depth =
+  if depth = 0 then QCheck.Gen.map (fun text -> Rlp.String text) small_string
   else
-    QCheck.oneof
+    QCheck.Gen.oneof
       [
-        QCheck.map (fun text -> Rlp.String text) small_string;
-        QCheck.map
+        QCheck.Gen.map (fun text -> Rlp.String text) small_string;
+        QCheck.Gen.map
           (fun values -> Rlp.List values)
-          (QCheck.list_size (QCheck.Gen.int_range 0 6) (arbitrary (depth - 1)));
+          (QCheck.Gen.list_size (QCheck.Gen.int_range 0 6)
+             (generator (depth - 1)));
       ]
 
+let arbitrary =
+  QCheck.make
+    ~print:(fun value -> Format.asprintf "%a" Rlp.pp value)
+    (generator 3)
+
 let roundtrip_property =
-  QCheck.Test.make ~name:"RLP roundtrip" ~count:100 (arbitrary 3) (fun value ->
+  QCheck.Test.make ~name:"RLP roundtrip" ~count:100 arbitrary (fun value ->
       match Rlp.decode (Rlp.encode value) with
       | Ok decoded ->
           if Rlp.equal value decoded then true
@@ -129,7 +134,7 @@ let roundtrip_property =
             (String.length (Rlp.encode value)))
 
 let canonical_property =
-  QCheck.Test.make ~name:"RLP canonical re-encoding" ~count:100 (arbitrary 3)
+  QCheck.Test.make ~name:"RLP canonical re-encoding" ~count:100 arbitrary
     (fun value ->
       let encoded = Rlp.encode value in
       match Rlp.decode encoded with

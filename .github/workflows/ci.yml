@@ -114,14 +114,16 @@ jobs:
           ocaml-compiler: "5.2"
           opam-pin: false
 
+      - name: Install the dependencies
+        run: opam install . --deps-only --with-test --yes
+
+      # The solver prefers the newest versions, so pin the lower bounds after
+      # the dependency install has completed.
       - name: Pin the lower bounds
         run: |
           opam install --yes \
             dune.3.17.2 digestif.1.3.0 zarith.1.13 secp256k1.0.5.0 \
             alcotest.1.7.0 qcheck-core.0.25
-
-      - name: Install the remaining dependencies
-        run: opam install . --deps-only --with-test --yes
 
       - name: Build and test
         run: opam exec -- dune build --profile ci @all @install @runtest
