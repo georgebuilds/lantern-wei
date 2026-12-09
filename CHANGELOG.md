@@ -54,3 +54,9 @@
 - Add `Wei.Abi_json` with bounded parsing of every ABI entry kind,
   canonicalization of aliases, tuples, and arrays, and independent contract
   fixtures.
+- Add `Wei.Transaction`: legacy and EIP-155, EIP-2930, EIP-1559, EIP-4844
+  envelope, and EIP-7702 envelopes; low-s enforcement on decode; strict
+  canonical decoding; signing hashes; sender recovery; EIP-7702 authorization
+  helpers; and a pinned `ethereum/tests` `TransactionTests` subset.
+- Add the 65-byte `r || s || v` signature format with an explicit policy for
+  `v` values 0/1 and 27/28.

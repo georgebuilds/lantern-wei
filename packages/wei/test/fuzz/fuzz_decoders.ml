@@ -62,6 +62,7 @@ let corpus =
     "115792089237316195423570985008687907853269984665640564039457584007913129639935";
     {|[{"type":"function","name":"transfer","stateMutability":"nonpayable","inputs":[{"name":"to","type":"address"},{"name":"value","type":"uint256"}],"outputs":[{"name":"","type":"bool"}]}]|};
     {|[{"type":"function","name":"f","inputs":[{"name":"v","type":"tuple","components":[{"name":"a","type":"uint8"}]}],"outputs":[]}]|};
+    "0xf86507843b9aca0082520894000000000000000000000000000000000000dead823039801ca08422f279378cea514ca974a55fdf9332c18b11c1e991a181b77f8815dd675670a07e9461ea42553cd6f211818b1d7a006a05b755f65774f44ec6992a4f5e32be8e";
   ]
 
 let mutation input =
@@ -145,6 +146,7 @@ let decoders =
           (Wei.Abi.decode (Wei.Abi.tuple2 Wei.Abi.string Wei.Abi.uint256) input)
     );
     ("abi_json.of_string", fun input -> ignore (Wei.Abi_json.of_string input));
+    ("transaction.decode", fun input -> ignore (Wei.Transaction.decode input));
     ("signature.of_der", fun input -> ignore (Wei.Signature.of_der input));
     ( "signature.of_compact",
       fun input -> ignore (Wei.Signature.of_compact input) );
