@@ -344,6 +344,21 @@ let to_string message =
       message.resources);
   Buffer.contents buffer
 
+let equal (left : t) (right : t) =
+  Option.equal String.equal left.scheme right.scheme
+  && String.equal left.domain right.domain
+  && Address.equal left.address right.address
+  && Option.equal String.equal left.statement right.statement
+  && String.equal left.uri right.uri
+  && U256.equal left.chain_id right.chain_id
+  && String.equal left.nonce right.nonce
+  && String.equal left.issued_at right.issued_at
+  && Option.equal String.equal left.expiration_time right.expiration_time
+  && Option.equal String.equal left.not_before right.not_before
+  && Option.equal String.equal left.request_id right.request_id
+  && List.equal String.equal left.resources right.resources
+
+let pp ppf message = Format.pp_print_string ppf (to_string message)
 let hash message = Message.hash (to_string message)
 let sign secret_key message = Message.sign secret_key (to_string message)
 
@@ -531,46 +546,47 @@ and parse_fields ~start_line limits scheme domain address statement lines =
          | 2 -> "Chain ID"
          | 3 -> "Nonce"
          | _ -> "Issued At"));
-  if !error <> None then Error (Option.get !error)
-  else
-    match (!uri, !chain_id, !nonce, !issued_at) with
-    | Some uri, Some chain_id, Some nonce, Some issued_at -> (
-        Option.iter
-          (fun value ->
-            if not (valid_timestamp value) then
-              fail (Invalid_timestamp "Expiration Time"))
-          !expiration_time;
-        Option.iter
-          (fun value ->
-            if not (valid_timestamp value) then
-              fail (Invalid_timestamp "Not Before"))
-          !not_before;
-        Option.iter
-          (fun value ->
-            if not (valid_request_id value) then fail Invalid_request_id)
-          !request_id;
-        if !resources_started && !resources = [] then
-          fail (Missing_field "Resources");
-        match !error with
-        | Some error -> Error error
-        | None ->
-            let resources = List.rev !resources in
-            if List.length resources > limits.max_resources then
-              Error Too_many_resources
-            else
-              Ok
-                {
-                  scheme;
-                  domain;
-                  address;
-                  statement;
-                  uri;
-                  chain_id;
-                  nonce;
-                  issued_at;
-                  expiration_time = !expiration_time;
-                  not_before = !not_before;
-                  request_id = !request_id;
-                  resources;
-                })
-    | _ -> Error (Missing_field "URI")
+  match !error with
+  | Some error -> Error error
+  | None -> (
+      match (!uri, !chain_id, !nonce, !issued_at) with
+      | Some uri, Some chain_id, Some nonce, Some issued_at -> (
+          Option.iter
+            (fun value ->
+              if not (valid_timestamp value) then
+                fail (Invalid_timestamp "Expiration Time"))
+            !expiration_time;
+          Option.iter
+            (fun value ->
+              if not (valid_timestamp value) then
+                fail (Invalid_timestamp "Not Before"))
+            !not_before;
+          Option.iter
+            (fun value ->
+              if not (valid_request_id value) then fail Invalid_request_id)
+            !request_id;
+          if !resources_started && !resources = [] then
+            fail (Missing_field "Resources");
+          match !error with
+          | Some error -> Error error
+          | None ->
+              let resources = List.rev !resources in
+              if List.length resources > limits.max_resources then
+                Error Too_many_resources
+              else
+                Ok
+                  {
+                    scheme;
+                    domain;
+                    address;
+                    statement;
+                    uri;
+                    chain_id;
+                    nonce;
+                    issued_at;
+                    expiration_time = !expiration_time;
+                    not_before = !not_before;
+                    request_id = !request_id;
+                    resources;
+                  })
+      | _ -> Error (Missing_field "URI"))

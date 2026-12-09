@@ -52,6 +52,9 @@ let test_type_strings () =
   check "uint8[]" (Abi.Array (Abi.Uint 8));
   check "uint256[3]" (Abi.Fixed_array (3, Abi.uint256));
   check "(address,uint256)" (Abi.tuple2 Abi.address Abi.uint256);
+  Alcotest.(check string)
+    "pp_ty" "uint256"
+    (Format.asprintf "%a" Abi.pp_ty Abi.uint256);
   check "uint8[3][]" (Abi.Array (Abi.Fixed_array (3, Abi.Uint 8)));
   let point =
     Abi.record "Point"
@@ -101,7 +104,8 @@ let test_abi_tests_vectors () =
        (Abi.encode_args
           Abi.[ uint256; address ]
           (u256 "324124")
-          (address "0xcd2a3d9f938e13cd947ec05abc7fe734df8dd826")));
+          (address "0xcd2a3d9f938e13cd947ec05abc7fe734df8dd826")
+       |> Result.get_ok));
   Alcotest.(check string)
     "GithubWikiTest"
     (expected Abi_vectors.github_wiki)
@@ -110,7 +114,8 @@ let test_abi_tests_vectors () =
           Abi.[ uint256; Array (Uint 32); Fixed_bytes 10; Bytes ]
           (u256 "291")
           [ u256 "1110"; u256 "1929" ]
-          "1234567890" "Hello, world!"))
+          "1234567890" "Hello, world!"
+       |> Result.get_ok))
 
 let test_roundtrip_examples () =
   let point_ty =
@@ -288,6 +293,7 @@ let test_encode_call () =
       Abi.[ address; uint256 ]
       (address "0x000000000000000000000000000000000000dead")
       (u256 "1")
+    |> Result.get_ok
   in
   Alcotest.(check string)
     "transfer calldata"

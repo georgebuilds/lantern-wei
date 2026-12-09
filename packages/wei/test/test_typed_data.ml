@@ -117,9 +117,9 @@ let test_mail_typed () =
       check_hash "domain separator" mail_domain_separator
         (Typed_data.domain_separator mail_domain);
       check_hash "struct hash" mail_struct_hash
-        (Typed_data.hash_struct descriptor mail_value);
+        (Typed_data.hash_struct descriptor mail_value |> Result.get_ok);
       check_hash "digest" mail_digest
-        (Typed_data.hash mail_domain descriptor mail_value)
+        (Typed_data.hash mail_domain descriptor mail_value |> Result.get_ok)
 
 let test_mail_dynamic () =
   match Typed_data.of_string mail_json with
@@ -130,7 +130,14 @@ let test_mail_dynamic () =
         (Typed_data.domain_separator_dynamic dynamic);
       check_hash "message hash" mail_struct_hash
         (Typed_data.message_hash_dynamic dynamic);
-      check_hash "digest" mail_digest (Typed_data.hash_dynamic dynamic)
+      check_hash "digest" mail_digest (Typed_data.hash_dynamic dynamic);
+      let again = Typed_data.of_string mail_json |> Result.get_ok in
+      Alcotest.(check bool)
+        "equal_dynamic" true
+        (Typed_data.equal_dynamic dynamic again);
+      Alcotest.(check bool)
+        "pp_dynamic" true
+        (String.length (Format.asprintf "%a" Typed_data.pp_dynamic dynamic) > 0)
 
 let complex_json =
   {|{

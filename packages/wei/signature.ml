@@ -223,6 +223,13 @@ let recover_address digest signature =
   | Ok key -> Ok (address_of_public_key key)
   | Error _ as error -> error
 
+let equal (left : t) (right : t) =
+  U256.equal left.r right.r && U256.equal left.s right.s
+  && left.parity = right.parity
+
+let equal_public_key (left : public_key) (right : public_key) =
+  String.equal left right
+
 let pp ppf (signature : t) =
   Format.fprintf ppf "Signature {r = %a; s = %a; parity = %s}" U256.pp
     signature.r U256.pp signature.s

@@ -19,7 +19,10 @@
     type-specific obligations such as a missing destination or an empty
     authorization list. It does not recover the sender; use {!sender}. *)
 
-type access = { address : Address.t; storage_keys : Hash.t list }
+type access = {
+  address : Address.t;  (** The account whose storage is accessed. *)
+  storage_keys : Hash.t list;  (** The accessed storage slots. *)
+}
 (** One EIP-2930 access-list entry. *)
 
 type authorization = {
@@ -32,39 +35,39 @@ type authorization = {
     must be low-s. *)
 
 type legacy = {
-  chain_id : U256.t option;
-  nonce : U256.t;
-  gas_price : U256.t;
-  gas : U256.t;
+  chain_id : U256.t option;  (** [None] is pre-EIP-155. *)
+  nonce : U256.t;  (** The account nonce. *)
+  gas_price : U256.t;  (** The legacy gas price. *)
+  gas : U256.t;  (** The gas limit. *)
   to_ : Address.t option;  (** [None] creates a contract. *)
-  value : U256.t;
-  data : string;
+  value : U256.t;  (** Ether value in wei. *)
+  data : string;  (** Calldata or init code. *)
 }
 (** A legacy transaction. [chain_id = None] is pre-EIP-155; [Some chain_id]
     signs the EIP-155 payload and encodes [v = chain_id * 2 + 35 + parity]. *)
 
 type eip2930 = {
-  chain_id : U256.t;
-  nonce : U256.t;
-  gas_price : U256.t;
-  gas : U256.t;
-  to_ : Address.t option;
-  value : U256.t;
-  data : string;
-  access_list : access list;
+  chain_id : U256.t;  (** The expected chain. *)
+  nonce : U256.t;  (** The account nonce. *)
+  gas_price : U256.t;  (** The gas price. *)
+  gas : U256.t;  (** The gas limit. *)
+  to_ : Address.t option;  (** [None] creates a contract. *)
+  value : U256.t;  (** Ether value in wei. *)
+  data : string;  (** Calldata or init code. *)
+  access_list : access list;  (** The declared storage accesses. *)
 }
 (** An EIP-2930 transaction. *)
 
 type eip1559 = {
-  chain_id : U256.t;
-  nonce : U256.t;
-  max_priority_fee_per_gas : U256.t;
-  max_fee_per_gas : U256.t;
-  gas : U256.t;
-  to_ : Address.t option;
-  value : U256.t;
-  data : string;
-  access_list : access list;
+  chain_id : U256.t;  (** The expected chain. *)
+  nonce : U256.t;  (** The account nonce. *)
+  max_priority_fee_per_gas : U256.t;  (** The validator tip. *)
+  max_fee_per_gas : U256.t;  (** The fee cap. *)
+  gas : U256.t;  (** The gas limit. *)
+  to_ : Address.t option;  (** [None] creates a contract. *)
+  value : U256.t;  (** Ether value in wei. *)
+  data : string;  (** Calldata or init code. *)
+  access_list : access list;  (** The declared storage accesses. *)
 }
 (** An EIP-1559 transaction. *)
 
@@ -90,27 +93,27 @@ type eip4844 = {
     not produce or accept sidecars. *)
 
 type eip7702 = {
-  chain_id : U256.t;
-  nonce : U256.t;
-  max_priority_fee_per_gas : U256.t;
-  max_fee_per_gas : U256.t;
-  gas : U256.t;
-  to_ : Address.t;
-  value : U256.t;
-  data : string;
-  access_list : access list;
-  authorization_list : authorization list;
+  chain_id : U256.t;  (** The expected chain. *)
+  nonce : U256.t;  (** The account nonce. *)
+  max_priority_fee_per_gas : U256.t;  (** The validator tip. *)
+  max_fee_per_gas : U256.t;  (** The fee cap. *)
+  gas : U256.t;  (** The gas limit. *)
+  to_ : Address.t;  (** The destination; creation is not allowed. *)
+  value : U256.t;  (** Ether value in wei. *)
+  data : string;  (** Calldata. *)
+  access_list : access list;  (** The declared storage accesses. *)
+  authorization_list : authorization list;  (** Delegation authorizations. *)
 }
 (** An EIP-7702 transaction. [to_] is required and [authorization_list] must be
     non-empty. *)
 
 (** An unsigned transaction. *)
 type unsigned =
-  | Legacy of legacy
-  | Eip2930 of eip2930
-  | Eip1559 of eip1559
-  | Eip4844 of eip4844
-  | Eip7702 of eip7702
+  | Legacy of legacy  (** Pre-EIP-155 or EIP-155 legacy transaction. *)
+  | Eip2930 of eip2930  (** Access-list transaction. *)
+  | Eip1559 of eip1559  (** Fee-market transaction. *)
+  | Eip4844 of eip4844  (** Blob transaction envelope, without a sidecar. *)
+  | Eip7702 of eip7702  (** Authorization-list transaction. *)
 
 type signed
 (** A signed transaction. The constructor is hidden so that a signed value
@@ -118,29 +121,35 @@ type signed
 
 (** The reason a transaction was rejected. *)
 type error =
-  | Rlp of Rlp.error
-  | Empty_transaction
-  | Unsupported_type of int
-  | Expected_list of string
-  | Expected_string of string
+  | Rlp of Rlp.error  (** The RLP decoder rejected the bytes. *)
+  | Empty_transaction  (** The input was empty. *)
+  | Unsupported_type of int  (** The EIP-2718 type byte is unknown. *)
+  | Expected_list of string  (** A field that must be a list is not. *)
+  | Expected_string of string  (** A field that must be a string is not. *)
   | Wrong_field_count of { kind : string; expected : int; actual : int }
-  | Invalid_address of string
-  | Invalid_storage_key
+      (** An envelope or access-list entry has the wrong arity. *)
+  | Invalid_address of string  (** An address is not 20 bytes or empty. *)
+  | Invalid_storage_key  (** An access-list storage key is not 32 bytes. *)
   | Invalid_blob_hash_length of int
+      (** A blob versioned hash is not 32 bytes. *)
   | Invalid_integer of string
-  | Integer_too_large of string
+      (** An integer has a leading zero or is otherwise non-canonical. *)
+  | Integer_too_large of string  (** A field does not fit its bound. *)
   | Missing_to of string
-  | Invalid_v of U256.t
-  | Invalid_chain_id
-  | Chain_id_too_large
-  | Invalid_y_parity of U256.t
-  | Invalid_signature of Signature.error
-  | High_s
+      (** A type-3 or type-4 transaction has no destination. *)
+  | Invalid_v of U256.t  (** A legacy [v] is not 27, 28, or at least 35. *)
+  | Invalid_chain_id  (** The chain id is zero. *)
+  | Chain_id_too_large  (** The chain id cannot be encoded in an EIP-155 [v]. *)
+  | Invalid_y_parity of U256.t  (** A typed y-parity is not 0 or 1. *)
+  | Invalid_signature of Signature.error  (** The scalars are invalid. *)
+  | High_s  (** EIP-2 requires a low [s]. *)
   | Invalid_blob_hash of int
-  | Empty_blob_hashes
-  | Empty_authorization_list
-  | Priority_fee_above_max_fee
+      (** A blob hash does not start with the KZG version byte. *)
+  | Empty_blob_hashes  (** A type-3 transaction has no blob hashes. *)
+  | Empty_authorization_list  (** A type-4 transaction has no authorizations. *)
+  | Priority_fee_above_max_fee  (** The EIP-1559 fee relation is violated. *)
   | Authorization_nonce_too_large
+      (** An authorization nonce does not fit in 64 bits. *)
 
 val pp_error : Format.formatter -> error -> unit
 (** [pp_error formatter error] prints a human-readable description. *)
@@ -206,3 +215,30 @@ val sign_authorization :
 
 val authorization_signer : authorization -> (Address.t, error) result
 (** [authorization_signer authorization] recovers the authority address. *)
+
+val equal_access : access -> access -> bool
+(** Structural equality of an access-list entry. *)
+
+val equal_authorization : authorization -> authorization -> bool
+(** Structural equality, including the signature scalars and parity. *)
+
+val equal_unsigned : unsigned -> unsigned -> bool
+(** Structural equality. Different envelope types are never equal. *)
+
+val equal_signed : signed -> signed -> bool
+(** [equal_signed left right] compares the unsigned envelope and the signature.
+*)
+
+val pp_access : Format.formatter -> access -> unit
+(** [pp_access formatter entry] prints a diagnostic summary. *)
+
+val pp_authorization : Format.formatter -> authorization -> unit
+(** [pp_authorization formatter authorization] prints a diagnostic summary. *)
+
+val pp_unsigned : Format.formatter -> unsigned -> unit
+(** [pp_unsigned formatter transaction] prints a one-line diagnostic summary. It
+    does not print the data bytes. *)
+
+val pp_signed : Format.formatter -> signed -> unit
+(** [pp_signed formatter transaction] prints the unsigned summary and the
+    signature. *)

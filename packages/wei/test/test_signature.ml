@@ -73,7 +73,7 @@ let test_signing_vector () =
           (Signature.public_key (secret private_key))));
   Alcotest.(check bool)
     "deterministic" true
-    (equal_signature signature (Signature.sign (secret private_key) digest))
+    (Signature.equal signature (Signature.sign (secret private_key) digest))
 
 let strip0x text =
   if String.length text >= 2 && String.sub text 0 2 = "0x" then

@@ -45,7 +45,12 @@ with the result fixed to the encoded string:
 let calldata =
   Abi.encode_call ~selector:(Abi.selector "transfer" Abi.[ address; uint256 ])
     Abi.[ address; uint256 ] recipient amount
+  |> Result.get_ok
 ```
+
+The curried encoder returns `(string, error) result`; an invalid runtime value
+does not escape as an exception. Argument slots are accumulated in a
+`Dynarray` and copied once into the final encoding.
 
 Argument offsets are relative to the start of the argument block, after the
 four-byte selector, which is what EIP-2718 call data expects.

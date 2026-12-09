@@ -16,25 +16,25 @@ type t
 
 (** The reason a message or signature was rejected. *)
 type error =
-  | Too_large
-  | Too_many_resources
-  | Invalid_scheme
-  | Invalid_domain
-  | Invalid_address
-  | Invalid_statement
-  | Invalid_uri
-  | Invalid_version
-  | Invalid_chain_id
-  | Invalid_nonce
-  | Invalid_timestamp of string
-  | Invalid_request_id
-  | Missing_field of string
-  | Invalid_first_line
-  | Unexpected_line of int
-  | Duplicate_field of string
-  | Out_of_order of string
-  | Signature of Signature.error
-  | Wrong_signer of Address.t
+  | Too_large  (** The message exceeds [limits.max_bytes]. *)
+  | Too_many_resources  (** More resources than the limit. *)
+  | Invalid_scheme  (** The optional scheme is not an RFC 3986 scheme. *)
+  | Invalid_domain  (** The domain is not a valid authority. *)
+  | Invalid_address  (** The address is not the EIP-55 checksummed form. *)
+  | Invalid_statement  (** The statement contains a control character. *)
+  | Invalid_uri  (** A URI is not absolute. *)
+  | Invalid_version  (** The version is not [1]. *)
+  | Invalid_chain_id  (** The chain id is not a positive decimal. *)
+  | Invalid_nonce  (** The nonce is not eight or more alphanumerics. *)
+  | Invalid_timestamp of string  (** A timestamp is not RFC 3339. *)
+  | Invalid_request_id  (** The request id contains whitespace or controls. *)
+  | Missing_field of string  (** A required field is absent. *)
+  | Invalid_first_line  (** The first line or blank-line shape is wrong. *)
+  | Unexpected_line of int  (** A line is not part of the message. *)
+  | Duplicate_field of string  (** An optional field appears twice. *)
+  | Out_of_order of string  (** An optional field is out of order. *)
+  | Signature of Signature.error  (** Recovery failed. *)
+  | Wrong_signer of Address.t  (** The signature is by another account. *)
 
 val pp_error : Format.formatter -> error -> unit
 (** [pp_error formatter error] prints a human-readable description. *)
@@ -76,6 +76,12 @@ val parse : ?limits:limits -> string -> (t, error) result
 (** [parse ?limits text] parses an EIP-4361 message. The text must be canonical:
     a trailing newline, a CR, a missing blank line, a lowercase address, or an
     out-of-order optional field is rejected. *)
+
+val equal : t -> t -> bool
+(** Structural equality of every message field. *)
+
+val pp : Format.formatter -> t -> unit
+(** [pp formatter message] prints the exact EIP-4361 text. *)
 
 val hash : t -> Hash.t
 (** [hash message] is the EIP-191 digest of {!to_string}. *)

@@ -20,17 +20,21 @@
     one from named fields, a getter for each field, and a curried constructor.
     Arrays and tuples nest to the depth allowed by the decoder limits. *)
 type _ ty =
-  | Address : Address.t ty
-  | Bool : bool ty
+  | Address : Address.t ty  (** A 20-byte address. *)
+  | Bool : bool ty  (** A Solidity [bool]. *)
   | Uint : int -> U256.t ty
+      (** An unsigned integer of the given bit width, as [U256.t]. *)
   | Int : int -> I256.t ty
+      (** A signed integer of the given bit width, as [I256.t]. *)
   | Uint_small : int -> int ty
+      (** An unsigned integer of at most 48 bits, as [int]. *)
   | Int_small : int -> int ty
-  | Fixed_bytes : int -> string ty
-  | String : string ty
-  | Bytes : string ty
-  | Array : 'a ty -> 'a list ty
-  | Fixed_array : int * 'a ty -> 'a list ty
+      (** A signed integer of at most 48 bits, as [int]. *)
+  | Fixed_bytes : int -> string ty  (** [bytesN], with [N] from 1 to 32. *)
+  | String : string ty  (** A Solidity [string]. *)
+  | Bytes : string ty  (** Dynamic [bytes]. *)
+  | Array : 'a ty -> 'a list ty  (** A dynamic array [T[]]. *)
+  | Fixed_array : int * 'a ty -> 'a list ty  (** A fixed array [T[k]]. *)
   | Record : {
       record_name : string;
       record_tuple : bool;
@@ -38,6 +42,8 @@ type _ ty =
       record_make : 'k;
     }
       -> 'r ty
+      (** A struct or tuple. Build it with {!record}, {!tuple}, or the tuple
+          helpers rather than by hand. *)
 
 and ('r, 'a) field = {
   field_name : string;
@@ -104,6 +110,9 @@ val tuple3 : 'a ty -> 'b ty -> 'c ty -> ('a * 'b * 'c) ty
 val tuple4 : 'a ty -> 'b ty -> 'c ty -> 'd ty -> ('a * 'b * 'c * 'd) ty
 (** A four-element tuple. *)
 
+val pp_ty : Format.formatter -> 'a ty -> unit
+(** [pp_ty formatter ty] prints the canonical ABI type. *)
+
 val type_string : 'a ty -> string
 (** [type_string ty] is the canonical ABI type, such as [uint256],
     [(address,uint256)], or [uint8[3][]]. *)
@@ -122,8 +131,9 @@ val is_dynamic : 'a ty -> bool
 (** The parameter list of a function. The first index is the curried OCaml
     function type that the arguments produce, and the second is the result. *)
 type ('k, 'r) params =
-  | [] : ('r, 'r) params
+  | [] : ('r, 'r) params  (** No arguments. *)
   | ( :: ) : 'a ty * ('k, 'r) params -> ('a -> 'k, 'r) params
+      (** One argument followed by the rest. *)
 
 val signature : string -> ('k, 'r) params -> string
 (** [signature name params] is the canonical signature, such as
@@ -164,12 +174,7 @@ val encode : 'a ty -> 'a -> (string, error) result
     fixed-bytes value of the wrong length, or an integer outside its declared
     width is rejected. *)
 
-exception Invalid_value of error
-(** Raised by {!encode_call} and {!encode_args}, which cannot return a result
-    from the middle of a curried argument list. Use {!encode} when an error
-    value is required. *)
-
-val encode_args : ('k, string) params -> 'k
+val encode_args : ('k, (string, error) result) params -> 'k
 (** [encode_args params] is a curried encoder. Apply it to the arguments to
     obtain their ABI encoding:
 
@@ -177,10 +182,11 @@ val encode_args : ('k, string) params -> 'k
     let data = Abi.encode_args Abi.[ uint256; address ] amount recipient
     ]}
 
-    The argument offsets are relative to the start of the argument block, which
-    is what a function call needs after its selector. *)
+    The result is [Error] when a runtime value does not fit its witness. The
+    argument offsets are relative to the start of the argument block, which is
+    what a function call needs after its selector. *)
 
-val encode_call : selector:string -> ('k, string) params -> 'k
+val encode_call : selector:string -> ('k, (string, error) result) params -> 'k
 (** [encode_call ~selector params] is {!encode_args} with the four-byte selector
     prepended, producing complete calldata. *)
 
@@ -207,6 +213,14 @@ type event_param =
 
 val event_param : string -> indexed:bool -> 'a ty -> event_param
 (** [event_param name ~indexed ty] describes one event parameter. *)
+
+val equal_event_param : event_param -> event_param -> bool
+(** [equal_event_param left right] compares the name, indexed flag, and
+    canonical type. *)
+
+val pp_event_param : Format.formatter -> event_param -> unit
+(** [pp_event_param formatter param] prints the Solidity name, indexed marker,
+    and canonical type. *)
 
 val event_signature : string -> event_param list -> string
 (** [event_signature name params] is the canonical event signature. *)
@@ -243,6 +257,12 @@ val encode_reason : string -> string
 
 val encode_panic : U256.t -> string
 (** [encode_panic code] is the revert data of [Panic(uint256)]. *)
+
+val equal_revert : revert -> revert -> bool
+(** [equal_revert left right] is structural equality. *)
+
+val pp_revert : Format.formatter -> revert -> unit
+(** [pp_revert formatter revert] prints a diagnostic form. *)
 
 val decode_revert : string -> revert
 (** [decode_revert data] classifies revert data. A standard error whose payload
