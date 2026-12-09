@@ -72,3 +72,12 @@ cannot see another process's sends.
 Both watchers run in a fiber on the switch passed by the caller. Cancelling the
 switch stops the watcher. WebSocket subscriptions are deferred to M3b; a
 correct consumer needs the polling backfill after a reconnect anyway.
+
+## Anvil differential suite
+
+`test/test_anvil.ml` starts a local Anvil when `anvil` is on `PATH` or
+`ANVIL_BIN` is set. It also accepts `WEI_ANVIL_URL` for an already running
+node. The suite covers chain reads, a contract call, Multicall3 through
+`aggregate3` and `aggregate3Value`, block reads by number and hash, a
+transaction receipt, and a log read. Without Anvil it prints a skip notice and
+exits successfully.

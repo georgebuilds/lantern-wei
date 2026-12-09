@@ -2,6 +2,8 @@
 
 ## 2026-12-09
 
+- Added the [Anvil differential suite](differential.md), a Foundry CI job, and
+  the new Eio, HTTP, TLS, and URI lower bounds in the oldest-dependencies job.
 - Added [polling watchers](watchers.md): block delivery, parent-hash reorg
   detection with a bounded history, log polling with `Added` and `Removed`,
   bounded backfills, and switch-based cancellation.

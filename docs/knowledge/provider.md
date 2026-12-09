@@ -21,9 +21,11 @@ Provider.multicall : t -> ?block:Block.tag -> 'a Multicall.t -> ('a, Error.t) re
 Provider.wait_for_receipt : t -> clock:_ Eio.Time.clock -> ... -> Hash.t -> (Receipt.t, Error.t) result
 ```
 
-`create` sends `eth_chainId` and compares it with the optional expected id. A
-mismatch is `Error.Decode`, so a provider cannot be wired to the wrong network
-by accident. The provider keeps one transport and an atomic request id counter.
+`create` sends `eth_chainId` to every underlying endpoint and requires one
+chain id. `Transport.endpoints` sees through a retry wrapper and flattens a
+fallback, so a provider cannot start against a mixed set of endpoints. A
+mismatch is `Error.Decode`, and a failed endpoint fails startup. The provider
+keeps one transport and an atomic request id counter.
 
 `read` is `request` with the block tag replaced on the requests that have one.
 It affects `eth_getBalance`, `eth_getTransactionCount`, `eth_call`, and

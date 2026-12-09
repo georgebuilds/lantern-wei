@@ -6,7 +6,7 @@
     <title>wei — pure Ethereum for OCaml</title>
     <meta
       name="description"
-      content="wei is the pure Ethereum core for OCaml: exact integers, EIP-55 addresses, Keccak, RLP, and secp256k1. Typed ABI, transactions, EIP-191/712, and SIWE are in review. No IO and no Eio in the core."
+      content="wei is the pure Ethereum core for OCaml: exact integers, EIP-55 addresses, Keccak, RLP, secp256k1, typed ABI, transactions, EIP-191/712, SIWE, RPC codecs, and Multicall3. The Eio provider is in review. No IO and no Eio in the core."
     />
     <meta name="author" content="George Fernandez" />
     <meta
@@ -24,7 +24,7 @@
     <meta property="og:title" content="wei — pure Ethereum for OCaml" />
     <meta
       property="og:description"
-      content="Exact integers, EIP-55 addresses, Keccak, RLP, and secp256k1 in a pure OCaml core. Typed ABI, transactions, EIP-191/712, and SIWE in review. No IO, no Eio."
+      content="Exact integers, EIP-55 addresses, Keccak, RLP, and secp256k1 in a pure OCaml core. Typed ABI, transactions, EIP-191/712, SIWE, and RPC codecs. The Eio provider is in review. No IO, no Eio."
     />
     <meta property="og:site_name" content="wei · georgebuilds" />
     <meta property="og:locale" content="en_US" />
@@ -1724,9 +1724,10 @@
             <p class="lede">
               <strong>wei</strong> is a standalone Ethereum client library for OCaml backends and the first
               package family under the <strong>lantern</strong> umbrella. The core is pure: exact integers,
-              EIP-55 addresses, Keccak, RLP, and secp256k1, with typed ABI, transactions, and message
-              signing in review. <strong>No IO and no Eio</strong> in the core; transports and bindings
-              live in sibling packages.
+              EIP-55 addresses, Keccak, RLP, and secp256k1, with typed ABI, transactions, message
+              signing, RPC codecs, and Multicall3. The Eio provider is in review.
+              <strong>No IO and no Eio</strong> in the core; transports and bindings live in sibling
+              packages.
             </p>
 
             <div class="install-wrap">
@@ -1952,14 +1953,14 @@
             <div class="status-note">Core primitives are on main.</div>
           </div>
           <div class="status-cell">
-            <div class="status-label"><span class="status-dot review" aria-hidden="true"></span>m2</div>
-            <div class="status-value">in review</div>
+            <div class="status-label"><span class="status-dot merged" aria-hidden="true"></span>m2</div>
+            <div class="status-value">merged</div>
             <div class="status-note">ABI, transactions, messages, and SIWE.</div>
           </div>
           <div class="status-cell">
-            <div class="status-label"><span class="status-dot next" aria-hidden="true"></span>m3</div>
-            <div class="status-value">next</div>
-            <div class="status-note">RPC types and the Eio provider.</div>
+            <div class="status-label"><span class="status-dot review" aria-hidden="true"></span>m3</div>
+            <div class="status-value">in review</div>
+            <div class="status-note">RPC codecs and the Eio provider.</div>
           </div>
           <div class="status-cell">
             <div class="status-label"><span class="status-dot none" aria-hidden="true"></span>opam</div>
@@ -1992,8 +1993,8 @@
                 cryptographic bindings. It must not depend on Unix, Eio, Lwt, Async, HTTP, TLS, or Camavel.
               </p>
               <div class="package-foot">
-                <span class="pill merged">m1 merged</span>
-                <span>m2 in review</span>
+                <span class="pill merged">m2 merged</span>
+                <span>m3 core in review</span>
               </div>
             </article>
 
@@ -2003,13 +2004,13 @@
                 <span class="package-role">eio transports + provider</span>
               </div>
               <p>
-                Will add Eio-native JSON-RPC transports, retries, subscriptions, and the provider. It may
-                depend on Eio, HTTP, and TLS, and it does not depend on Lwt or Async. A placeholder today:
-                no transports or provider are implemented yet.
+                Eio-native JSON-RPC transports with retry and fallback, the provider, the wallet nonce
+                manager, and polling watchers. It may depend on Eio, HTTP, and TLS, and it does not depend
+                on Lwt or Async.
               </p>
               <div class="package-foot">
-                <span class="pill placeholder">placeholder</span>
-                <span>planned</span>
+                <span class="pill review">in review</span>
+                <span>m3</span>
               </div>
             </article>
 
@@ -2199,11 +2200,10 @@
           </div>
 
           <div class="next-strip">
-            <span class="next-label">next / m3</span>
+            <span class="next-label">next / m4</span>
             <span>
-              <strong>RPC types and methods</strong>, HTTP transport with retry and fallback, the Eio
-              provider and wallet nonce manager, Multicall3, log and block watchers, and the Anvil
-              differential suite.
+              <strong>Typed contract bindings</strong>, generated OCaml functions from ABI JSON,
+              event and error decoding, and the viem-compatible ABI emitter.
             </span>
           </div>
         </section>

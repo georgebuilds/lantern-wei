@@ -54,6 +54,11 @@ val of_fun :
 val name : t -> string
 (** [name transport] is the endpoint label used in errors. *)
 
+val endpoints : t -> t list
+(** [endpoints transport] is the list of underlying endpoints. A retry wrapper
+    is transparent and a fallback is flattened, so a provider can check every
+    endpoint's chain id at startup. *)
+
 val send : t -> string -> (string, Error.transport) result
 (** [send transport request] posts the request body and returns the response
     body. It must be called from an Eio context for an HTTP transport. *)

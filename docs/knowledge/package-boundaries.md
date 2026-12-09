@@ -11,7 +11,7 @@ status: "stable"
 | Package | May depend on | Must not depend on |
 | --- | --- | --- |
 | `wei` | Pure libraries and cryptographic bindings | Unix, Eio, Lwt, Async, HTTP, TLS, Camavel |
-| `wei_eio` | `wei`, Eio, HTTP, TLS | Lwt, Async, Camavel |
+| `wei_eio` | `wei`, Eio, HTTP, TLS, URI, Yojson, zarith | Lwt, Async, Camavel |
 | `wei_ppx` | `wei`, ppxlib | Unix, Eio, Lwt, Async, HTTP, TLS, Camavel |
 | `wei_camavel` | `wei`, `wei_eio`, Camavel | Nothing is forbidden beyond the general rules |
 
