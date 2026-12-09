@@ -1,0 +1,93 @@
+module B = Bigarray.Array1
+module S = Secp256k1
+
+let buffer_of_string text =
+  let buffer = B.create Bigarray.char Bigarray.c_layout (String.length text) in
+  String.iteri (fun index character -> B.set buffer index character) text;
+  buffer
+
+let string_of_buffer buffer =
+  let length = B.dim buffer in
+  let text = Bytes.create length in
+  for index = 0 to length - 1 do
+    Bytes.set text index (B.get buffer index)
+  done;
+  Bytes.unsafe_to_string text
+
+let context = lazy (S.Context.create [ S.Context.Verify; S.Context.Sign ])
+let context () = Lazy.force context
+
+let with_binding f =
+  try f () with
+  | Invalid_argument message -> Error message
+  | Failure message -> Error message
+
+let public_key_buffer bytes =
+  match String.length bytes with
+  | 64 -> "\004" ^ bytes
+  | 65 when bytes.[0] = '\004' -> bytes
+  | 33 -> bytes
+  | _ -> invalid_arg "public key must be 33, 64, or 65 bytes"
+
+let read_public_key bytes =
+  let context = context () in
+  let key =
+    S.Key.read_pk_exn context (buffer_of_string (public_key_buffer bytes))
+  in
+  let uncompressed = S.Key.to_bytes ~compress:false context key in
+  let text = string_of_buffer uncompressed in
+  String.sub text 1 64
+
+let sign ~secret_key ~digest =
+  with_binding (fun () ->
+      let context = context () in
+      let key = S.Key.read_sk_exn context (buffer_of_string secret_key) in
+      let message = S.Sign.msg_of_bytes_exn (buffer_of_string digest) in
+      let signature = S.Sign.sign_recoverable_exn context ~sk:key message in
+      let bytes, recovery_id = S.Sign.to_bytes_recid context signature in
+      Ok (string_of_buffer bytes, recovery_id))
+
+let verify ~public_key ~digest ~signature =
+  try
+    let context = context () in
+    let key =
+      S.Key.read_pk_exn context
+        (buffer_of_string (public_key_buffer public_key))
+    in
+    let message = S.Sign.msg_of_bytes_exn (buffer_of_string digest) in
+    let parsed = S.Sign.read_exn context (buffer_of_string signature) in
+    S.Sign.verify_exn context ~pk:key ~msg:message ~signature:parsed
+  with Invalid_argument _ | Failure _ -> false
+
+let recover ~signature ~recovery_id ~digest =
+  with_binding (fun () ->
+      let context = context () in
+      let parsed =
+        S.Sign.read_recoverable_exn context ~recid:recovery_id
+          (buffer_of_string signature)
+      in
+      let message = S.Sign.msg_of_bytes_exn (buffer_of_string digest) in
+      let key = S.Sign.recover_exn context ~signature:parsed ~msg:message in
+      let uncompressed = S.Key.to_bytes ~compress:false context key in
+      let text = string_of_buffer uncompressed in
+      Ok (String.sub text 1 64))
+
+let public_key_of_secret secret_key =
+  with_binding (fun () ->
+      let context = context () in
+      let key = S.Key.read_sk_exn context (buffer_of_string secret_key) in
+      let public = S.Key.neuterize_exn context key in
+      let uncompressed = S.Key.to_bytes ~compress:false context public in
+      let text = string_of_buffer uncompressed in
+      Ok (String.sub text 1 64))
+
+let secret_key_of_bytes bytes =
+  with_binding (fun () ->
+      if String.length bytes <> 32 then
+        invalid_arg "secret key must be 32 bytes";
+      let context = context () in
+      ignore (S.Key.read_sk_exn context (buffer_of_string bytes));
+      Ok bytes)
+
+let public_key_of_bytes bytes =
+  with_binding (fun () -> Ok (read_public_key bytes))

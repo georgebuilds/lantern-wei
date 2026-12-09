@@ -1,0 +1,5 @@
+(test
+ (name test_wei)
+ (libraries wei alcotest qcheck-core digestif zarith)
+ (flags
+  (:standard -open Wei -w -70)))

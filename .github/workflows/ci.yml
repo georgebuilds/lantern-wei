@@ -31,11 +31,25 @@ jobs:
           ocaml-compiler: ${{ matrix.ocaml }}
           opam-pin: false
 
+      # Ubuntu 24.04 ships libsecp256k1 0.2.0, which lacks the extrakeys and
+      # schnorrsig headers that the opam binding includes. Build a pinned
+      # release with every module enabled and let pkg-config find it first.
+      - name: Build libsecp256k1
+        run: |
+          ./scripts/build-libsecp256k1.sh "$RUNNER_TEMP/secp256k1"
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/secp256k1/lib/pkgconfig" >> "$GITHUB_ENV"
+
       - name: Install dependencies
-        run: opam install . --deps-only --with-test --yes
+        run: |
+          opam install . --deps-only --with-test --with-doc --yes
+          opam install ocamlformat.0.30.0 --yes
 
       - name: Build and test
-        run: opam exec -- dune build @all @install @runtest
+        run: opam exec -- dune build --profile ci @all @install @fmt @check @runtest
+
+      - name: Build documentation
+        if: matrix.ocaml == '5.5' && matrix.os == 'ubuntu-24.04'
+        run: opam exec -- dune build @doc
 
       - name: Check generated opam files
         run: git diff --exit-code -- '*.opam'

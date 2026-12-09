@@ -22,12 +22,20 @@
  (name wei)
  (synopsis "Pure Ethereum core for OCaml")
  (description
-  "Ethereum primitives, ABI, transactions, and signing for OCaml, without IO. This package is a planning-stage placeholder and does not contain an implementation yet.")
+  "Ethereum primitives, ABI, transactions, and signing for OCaml, without IO.")
  (tags
   ("ethereum" "evm" "abi" "web3"))
  (depends
   (ocaml
-   (>= 5.2.0))))
+   (>= 5.2.0))
+  (digestif
+   (>= 1.2.0))
+  (zarith
+   (>= 1.13))
+  (secp256k1
+   (= 0.5.0))
+  (alcotest :with-test)
+  (qcheck-core :with-test)))
 
 (package
  (name wei_eio)
