@@ -50,7 +50,8 @@ because `wei` is pure.
 decoders. It takes `WEI_FUZZ_SEED` and a CPU-time budget from
 `WEI_FUZZ_SECONDS`, prints both, and fails on an exception or on an RLP input
 that decodes but does not re-encode canonically. The nightly workflow runs it
-for 300 seconds; later milestones add their decoders to the same list.
+for 300 seconds. M2 added the ABI, ABI JSON, transaction, EIP-712, and SIWE
+decoders to the same list.
 
 This is a smoke fuzzer. It complements the properties and conformance fixtures
 and does not replace coverage-guided fuzzing or an audit.

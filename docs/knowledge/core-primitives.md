@@ -100,6 +100,8 @@ implementation; QCheck properties cover round-trips and arithmetic against Z.
 
 ## Out of scope
 
-The Eio provider, typed ABI bindings, TypeScript generation, transactions, and
-the Camavel overlay are later milestones. M1 does not expose JSON encoders for
-secrets and does not promise to erase key material from the OCaml heap.
+The Eio provider, typed ABI bindings, TypeScript generation, signers, and the
+Camavel overlay are later milestones. Transactions and messages arrived in M2;
+see the [typed ABI codec](abi.md), [transactions](transactions.md), and
+[messages](messages.md) notes. M1 does not expose JSON encoders for secrets and
+does not promise to erase key material from the OCaml heap.

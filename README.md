@@ -53,8 +53,9 @@ The `wei` package currently exports:
 - `Wei.Siwe`: strict EIP-4361 formatting, parsing, hashing, signing, and
   signature verification.
 
-Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP
-conformance fixtures are a pinned subset of `ethereum/tests` with its license.
+Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
+ABI, and transaction conformance fixtures are pinned subsets of
+`ethereum/tests` with their licenses.
 
 ## Security and fuzzing
 
