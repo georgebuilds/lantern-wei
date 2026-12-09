@@ -127,9 +127,10 @@ The `wei` package currently exports:
 - `Wei_camavel.Config`: `WEI_RPC_URLS`, `WEI_CHAIN_ID`, `WEI_SIWE_DOMAIN`, and
   keystore-file signer configuration, with a startup chain-id check and
   redacted endpoint printers.
-- `Wei_camavel.Siwe`: `POST /siwe/nonce` and `POST /siwe/verify`, single-use
-  session nonces, Camavel CSRF and rate limits, EIP-4361 field and time checks,
-  EIP-1271 contract wallets, linked-wallet login, and session regeneration.
+- `Wei_camavel.Siwe`: `POST /siwe/nonce` and `POST /siwe/verify` with an
+  atomically claimed server-side nonce, Camavel CSRF and rate limits, EIP-4361
+  field and time checks, EIP-1271 contract wallets, linked-wallet login, and
+  session regeneration.
 - `Wei_camavel.Indexer`: a per-contract cursor, PostgreSQL and SQLite
   migrations, a `Without_overlapping` cron task, bounded durable jobs,
   exactly-once application in one transaction, finalized indexing by default,

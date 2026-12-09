@@ -4,8 +4,10 @@ module Session_store = Camavel_http.Session_store
 module Router = Camavel_http.Router
 module Route = Camavel_shared.Route
 module Response = Camavel_http.Response
+module Rate_limit = Camavel_http.Rate_limit
 module Test_client = Camavel_test.Test_client
 module Env_mock = Camavel_test.Env_mock
+module Db_harness = Camavel_test.Db_harness
 
 let key_of_hex text =
   match Wei.Signature.secret_key_of_hex text with
@@ -93,12 +95,36 @@ let make_message ?expiration_time ?not_before ~nonce ~address () =
 let sign_message key message =
   Wei.Siwe.sign key message |> Wei.Signature.to_bytes |> Wei.Hex.encode
 
+let contains text needle =
+  let rec loop index =
+    index + String.length needle <= String.length text
+    && (String.equal (String.sub text index (String.length needle)) needle
+       || loop (index + 1))
+  in
+  String.length needle = 0 || loop 0
+
+let memory_claim_store () =
+  let claimed = Hashtbl.create 8 in
+  let mutex = Mutex.create () in
+  fun ~nonce ~expires_at_s:_ ->
+    Mutex.lock mutex;
+    Fun.protect
+      ~finally:(fun () -> Mutex.unlock mutex)
+      (fun () ->
+        if Hashtbl.mem claimed nonce then Ok false
+        else (
+          Hashtbl.replace claimed nonce ();
+          Ok true))
+
 let create_siwe harness ?(nonce_rate_limit = 30) ?(verify_rate_limit = 20)
-    ~client ~accounts () =
+    ?claim_nonce ~client ~accounts () =
+  let claim_nonce =
+    match claim_nonce with Some claim -> claim | None -> memory_claim_store ()
+  in
   Siwe.create
     ~now:(fun () -> Env_mock.now harness)
     ~rate_limiter:harness.Env_mock.env.rate_limiter ~client ~accounts
-    ~domain:"app.example.com" ~uri:"https://app.example.com/siwe"
+    ~claim_nonce ~domain:"app.example.com" ~uri:"https://app.example.com/siwe"
     ~chain_id:Z.one ~nonce_rate_limit ~verify_rate_limit ()
 
 let clock harness =
@@ -111,6 +137,150 @@ let new_session harness =
 let failing_client () =
   Siwe.Client.of_fun (fun ~address:_ ~digest:_ ~signature:_ ->
       Alcotest.fail "the EIP-1271 client must not be called")
+
+let database_claim_store pool =
+  let insert =
+    Caqti_request.Infix.(
+      Caqti_type.(t2 string float) ->? Caqti_type.(t2 string float))
+      "INSERT INTO siwe_nonce_claims (nonce, expires_at) VALUES (?, ?) ON \
+       CONFLICT (nonce) DO NOTHING RETURNING nonce, expires_at"
+  in
+  fun ~nonce ~expires_at_s ->
+    try
+      match
+        Camavel_db.Query.On_pool.find_opt ~name:"test.siwe.claim_nonce" pool
+          insert (nonce, expires_at_s)
+      with
+      | Some _ -> Ok true
+      | None -> Ok false
+    with error -> Error (Printexc.to_string error)
+
+let test_clock () =
+  let clock = Eio_mock.Clock.make () in
+  Eio_mock.Clock.set_time clock fixed_now;
+  (clock :> float Eio.Time.clock_ty Eio.Resource.t)
+
+let build_siwe ~clock ~claim =
+  let account_store = make_store () in
+  Hashtbl.replace account_store.links
+    (Wei.Address.to_hex wallet)
+    (principal "alice");
+  let rate_limiter = Rate_limit.Store.in_memory ~clock () in
+  let siwe =
+    Siwe.create
+      ~now:(fun () -> fixed_now)
+      ~rate_limiter ~client:(failing_client ())
+      ~accounts:(accounts account_store) ~claim_nonce:claim
+      ~domain:"app.example.com" ~uri:"https://app.example.com/siwe"
+      ~chain_id:Z.one ()
+  in
+  (siwe, account_store)
+
+let run_replay_scenario ~clock ~store ~claim ~concurrent label =
+  let siwe, _account_store = build_siwe ~clock ~claim in
+  let load cookie =
+    store.Session.Store.load_or_create ~clock ~cookie_value:cookie
+  in
+  let save session =
+    match store.Session.Store.persist ~clock session with
+    | Ok cookie -> cookie
+    | Error _ -> Alcotest.failf "%s: session persist failed" label
+  in
+  let session = load None in
+  let nonce = Siwe.nonce siwe ~session in
+  let cookie = Some (save session) in
+  let message = make_message ~nonce ~address:wallet () in
+  let signature = sign_message wallet_key message in
+  let text = Wei.Siwe.to_string message in
+  let verify session = Siwe.verify siwe ~session ~message:text ~signature in
+  let expect_claimed which = function
+    | Error Siwe.Nonce_claimed -> ()
+    | Error error ->
+        Alcotest.failf "%s %s: unexpected error: %a" label which Siwe.pp_error
+          error
+    | Ok _ -> Alcotest.failf "%s %s: the replay was accepted" label which
+  in
+  if concurrent then (
+    let first = load cookie in
+    let second = load cookie in
+    let results = [ verify first; verify second ] in
+    let successes =
+      List.filter (function Ok _ -> true | Error _ -> false) results
+    in
+    Alcotest.(check int)
+      (label ^ ": exactly one concurrent verify succeeds")
+      1 (List.length successes);
+    List.iter
+      (function
+        | Ok _ -> ()
+        | Error _ as result -> expect_claimed "concurrent verify" result)
+      results)
+  else (
+    (match verify (load cookie) with
+    | Ok _ -> ()
+    | Error error ->
+        Alcotest.failf "%s: first verify failed: %a" label Siwe.pp_error error);
+    expect_claimed "second verify" (verify (load cookie)))
+
+let test_claim_store_failure_fails_closed () =
+  Eio_main.run @@ fun _env ->
+  let clock = test_clock () in
+  let store = Session_store.in_memory ~cookie_name:"camavel_session" () in
+  let claim ~nonce:_ ~expires_at_s:_ = Error "store unavailable" in
+  let siwe, _account_store = build_siwe ~clock ~claim in
+  let session = store.Session.Store.load_or_create ~clock ~cookie_value:None in
+  let nonce = Siwe.nonce siwe ~session in
+  let message = make_message ~nonce ~address:wallet () in
+  let signature = sign_message wallet_key message in
+  (match
+     Siwe.verify siwe ~session ~message:(Wei.Siwe.to_string message) ~signature
+   with
+  | Error (Siwe.Nonce_store_error _) -> ()
+  | Error error -> Alcotest.failf "unexpected error: %a" Siwe.pp_error error
+  | Ok _ -> Alcotest.fail "a failing claim store must reject the login");
+  let message =
+    Siwe.error_to_string (Siwe.Nonce_store_error "store unavailable")
+  in
+  Alcotest.(check bool)
+    "the public error is non-empty" true
+    (String.length message > 0);
+  Alcotest.(check bool)
+    "the store reason is not echoed in the public error" false
+    (contains message "store unavailable");
+  Alcotest.(check bool)
+    "no principal is set on a claim failure" true
+    (Option.is_none (Session.principal session))
+
+let test_replay_cookie_store () =
+  Eio_main.run @@ fun _env ->
+  let clock = test_clock () in
+  let codec =
+    Session.Codec.create ~key_material:(String.make 32 'k')
+      ~cookie_name:"camavel_session" ~ttl_s:7200 ()
+  in
+  let store =
+    Session_store.cookie_aead ~codec ~cookie_name:"camavel_session" ()
+  in
+  let claim = memory_claim_store () in
+  run_replay_scenario ~clock ~store ~claim ~concurrent:false "cookie sequential";
+  run_replay_scenario ~clock ~store ~claim ~concurrent:true "cookie concurrent"
+
+let test_replay_memory_store () =
+  Eio_main.run @@ fun _env ->
+  let clock = test_clock () in
+  let store = Session_store.in_memory ~cookie_name:"camavel_session" () in
+  let claim = memory_claim_store () in
+  run_replay_scenario ~clock ~store ~claim ~concurrent:false "memory sequential";
+  run_replay_scenario ~clock ~store ~claim ~concurrent:true "memory concurrent"
+
+let run_database_replay pool =
+  let clock = test_clock () in
+  let store = Session_store.database ~pool ~cookie_name:"camavel_session" () in
+  let claim = database_claim_store pool in
+  run_replay_scenario ~clock ~store ~claim ~concurrent:false
+    "database sequential";
+  run_replay_scenario ~clock ~store ~claim ~concurrent:true
+    "database concurrent"
 
 let test_linked_wallet_login () =
   Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
@@ -522,5 +692,14 @@ let () =
             test_http_linked_wallet_login;
           Alcotest.test_case "CSRF and rate limits" `Quick
             test_csrf_and_rate_limit;
-        ] );
+          Alcotest.test_case "claim store failure is closed" `Quick
+            test_claim_store_failure_fails_closed;
+          Alcotest.test_case "cookie store replay" `Quick
+            test_replay_cookie_store;
+          Alcotest.test_case "memory store replay" `Quick
+            test_replay_memory_store;
+        ]
+        @ Db_harness.dual_dialect_cases ~migrations_dir:"fixtures/siwe_sessions"
+            "database store replay" (fun _dialect pool ->
+              run_database_replay pool) );
     ]

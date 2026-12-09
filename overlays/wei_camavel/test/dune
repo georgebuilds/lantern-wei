@@ -33,12 +33,19 @@
   camavel
   camavel_shared
   camavel_http
+  camavel_db
   camavel_test
+  caqti
+  caqti.classic
   alcotest
   eio
+  eio.mock
+  eio_main
   ptime
   yojson
-  zarith))
+  zarith)
+ (deps
+  (source_tree fixtures)))
 
 (test
  (name test_indexer)

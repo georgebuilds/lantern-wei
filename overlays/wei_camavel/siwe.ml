@@ -15,6 +15,8 @@ type error =
   | Missing_nonce
   | Invalid_nonce_state of string
   | Expired_nonce
+  | Nonce_claimed
+  | Nonce_store_error of string
   | Verification of Wei_eio.Siwe.error
   | Unlinked_wallet of Wei.Address.t
   | Wallet_linked_elsewhere
@@ -31,6 +33,12 @@ let pp_error formatter = function
   | Invalid_nonce_state reason ->
       Format.fprintf formatter "Invalid SIWE nonce state: %s" reason
   | Expired_nonce -> Format.pp_print_string formatter "The SIWE nonce expired"
+  | Nonce_claimed ->
+      Format.pp_print_string formatter
+        "The SIWE nonce was already used or has expired"
+  | Nonce_store_error _ ->
+      Format.pp_print_string formatter
+        "The SIWE nonce claim store is unavailable"
   | Verification error -> Wei_eio.Siwe.pp_error formatter error
   | Unlinked_wallet address ->
       Format.fprintf formatter "The wallet %a is not linked to an account"
@@ -92,10 +100,12 @@ type accounts = {
 }
 
 type pending = { nonce : string; created_at_s : float }
+type nonce_claim = nonce:string -> expires_at_s:float -> (bool, string) result
 
 type t = {
   client : Client.t;
   accounts : accounts;
+  claim_nonce : nonce_claim;
   domain : string;
   uri : string;
   chain_id : Z.t;
@@ -154,8 +164,8 @@ let validate_uri uri =
 
 let create ?now ?clock ?(nonce_ttl_s = default_nonce_ttl_s) ?(time_skew_s = 60)
     ?(session_key = default_session_key) ?(nonce_rate_limit = 30)
-    ?(verify_rate_limit = 20) ?proxies ~rate_limiter ~client ~accounts ~domain
-    ~uri ~chain_id () =
+    ?(verify_rate_limit = 20) ?proxies ~rate_limiter ~client ~accounts
+    ~claim_nonce ~domain ~uri ~chain_id () =
   if Z.sign chain_id <= 0 then
     invalid_arg "Wei_camavel.Siwe.create: chain_id must be positive";
   let chain_id_u256 =
@@ -194,6 +204,7 @@ let create ?now ?clock ?(nonce_ttl_s = default_nonce_ttl_s) ?(time_skew_s = 60)
   {
     client;
     accounts;
+    claim_nonce;
     domain;
     uri;
     chain_id;
@@ -267,32 +278,39 @@ let verify t ~session ~message ~signature =
       if now -. pending.created_at_s > float_of_int t.nonce_ttl_s then
         Error Expired_nonce
       else
-        match Wei.Siwe.parse message with
-        | Error error -> Error (Invalid_message error)
-        | Ok parsed -> (
-            let expectation : Wei_eio.Siwe.expectation =
-              {
-                domain = t.domain;
-                uri = t.uri;
-                chain_id = t.chain_id_u256;
-                nonce = pending.nonce;
-                issued_after = pending.created_at_s;
-                now;
-                skew_s = float_of_int t.time_skew_s;
-              }
-            in
-            match
-              Wei_eio.Siwe.verify ~eip1271:(Client.verify t.client) parsed
-                ~signature expectation
-            with
-            | Error error -> Error (Verification error)
-            | Ok () -> (
-                match resolve_principal t session (Wei.Siwe.address parsed) with
-                | Error _ as error -> error
-                | Ok principal ->
-                    Session.regenerate ~rotate_csrf:true session;
-                    Session.set_principal session (Some principal);
-                    Ok principal)))
+        let expires_at_s = pending.created_at_s +. float_of_int t.nonce_ttl_s in
+        match t.claim_nonce ~nonce:pending.nonce ~expires_at_s with
+        | Error reason -> Error (Nonce_store_error reason)
+        | Ok false -> Error Nonce_claimed
+        | Ok true -> (
+            match Wei.Siwe.parse message with
+            | Error error -> Error (Invalid_message error)
+            | Ok parsed -> (
+                let expectation : Wei_eio.Siwe.expectation =
+                  {
+                    domain = t.domain;
+                    uri = t.uri;
+                    chain_id = t.chain_id_u256;
+                    nonce = pending.nonce;
+                    issued_after = pending.created_at_s;
+                    now;
+                    skew_s = float_of_int t.time_skew_s;
+                  }
+                in
+                match
+                  Wei_eio.Siwe.verify ~eip1271:(Client.verify t.client) parsed
+                    ~signature expectation
+                with
+                | Error error -> Error (Verification error)
+                | Ok () -> (
+                    match
+                      resolve_principal t session (Wei.Siwe.address parsed)
+                    with
+                    | Error _ as error -> error
+                    | Ok principal ->
+                        Session.regenerate ~rotate_csrf:true session;
+                        Session.set_principal session (Some principal);
+                        Ok principal))))
 
 let max_body_bytes = 65_536
 
@@ -324,6 +342,8 @@ let error_code = function
   | Missing_nonce -> "missing_nonce"
   | Invalid_nonce_state _ -> "invalid_nonce_state"
   | Expired_nonce -> "expired_nonce"
+  | Nonce_claimed -> "nonce_claimed"
+  | Nonce_store_error _ -> "nonce_store_error"
   | Verification error -> Wei_eio.Siwe.error_code error
   | Unlinked_wallet _ -> "unlinked_wallet"
   | Wallet_linked_elsewhere -> "wallet_linked_elsewhere"
@@ -333,10 +353,10 @@ let error_status = function
   | Invalid_body _ | Invalid_message _ -> Status.bad_request
   | Verification (Wei_eio.Siwe.Signature_check_failed _) ->
       Status.service_unavailable
-  | Account_store_error _ -> Status.internal_server_error
+  | Account_store_error _ | Nonce_store_error _ -> Status.internal_server_error
   | Wallet_linked_elsewhere -> Status.conflict
-  | Missing_nonce | Invalid_nonce_state _ | Expired_nonce | Verification _
-  | Unlinked_wallet _ ->
+  | Missing_nonce | Invalid_nonce_state _ | Expired_nonce | Nonce_claimed
+  | Verification _ | Unlinked_wallet _ ->
       Status.unauthorized
 
 let verify_error_response error =

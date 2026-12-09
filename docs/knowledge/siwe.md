@@ -73,7 +73,8 @@ verification, wrong signers, and each malformed shape.
 
 - Storing and consuming nonces, and checking the time window against a clock.
   `Wei_eio.Siwe` checks a message against an explicitly supplied expectation,
-  and `Wei_camavel.Siwe` owns the session nonce and the clock.
+  and `Wei_camavel.Siwe` owns the session nonce, the required atomic
+  `claim_nonce` callback, and the clock. The pure core has no nonce store.
 - Comparing the domain, URI, or chain ID with server configuration in the pure
   core. `Wei_eio.Siwe` performs those checks.
 - EIP-1271 smart-account verification. `Wei_eio.Eip1271` makes the provider
