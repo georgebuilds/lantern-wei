@@ -32,7 +32,9 @@ list the supported lines.
   error variants instead of raising. A decoder that raises or loops is a bug.
 - **Signature malleability.** Signing returns low-s signatures as EIP-2
   requires, and transaction and 65-byte signature decoding reject high `s`.
-  The recovery parity is carried separately from `r` and `s`.
+  The recovery parity is carried separately from `r` and `s`. Local signing
+  uses RFC 6979 deterministic nonces through libsecp256k1, so a repeated
+  message cannot reuse an ECDSA nonce.
 - **Wrong-chain replay.** Legacy transactions sign the chain ID through
   EIP-155, and typed transactions carry the chain ID in the signed payload.
   Callers must still compare it with the node's chain ID.
@@ -73,16 +75,26 @@ list the supported lines.
 
 Key erasure is **best effort, not a guarantee**.
 
-- Secret keys are immutable OCaml strings. The runtime may copy them during
-  garbage collection, move them, or leave stale copies in a young-generation
-  heap. `wei` cannot promise that a key is gone after a value is dropped.
-- A future keystore implementation will hold key bytes in a Bigarray and
-  overwrite it on disposal, but copies made by the runtime remain.
+- `Signature.secret_key` is an immutable OCaml string. The runtime may copy it
+  during garbage collection, move it, or leave stale copies in a young-
+  generation heap. `wei` cannot promise that a key is gone after a value is
+  dropped.
+- `Local_signer` copies the key into a Bigarray and overwrites that buffer on
+  `dispose`. Signing temporarily converts the buffer to a string for the
+  libsecp256k1 binding and zeroes the temporary buffer afterwards. Copies made
+  by the OCaml runtime, the binding, or the caller remain outside the
+  library's control. The same applies to the plaintext key that a keystore
+  decrypts: it is held in the local signer's Bigarray, but the KDF output,
+  AES buffers, and runtime copies are not guaranteed to be erased.
 - Secret keys have redacted printers and no JSON encoders, so they do not leak
   through logs by accident. This does not stop deliberate access.
+  `Signature.secret_key_to_bytes` and the keystore export path exist because a
+  key must sometimes be handed to another component; treat their results as
+  secret and keep their lifetime short.
 - For valuable keys, use a hardware wallet or a remote KMS and keep only a
-  signing interface in the process. The M5 signer interface is designed for
-  that split.
+  signing interface in the process. `Signer.t` is designed for that split: a
+  KMS adapter can compute `Signer.digest`, sign it externally, and return the
+  signature.
 - Do not put raw private keys in environment variables or command lines.
   Environment variables leak through process listings and crash reports.
 

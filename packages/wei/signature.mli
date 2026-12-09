@@ -115,6 +115,12 @@ val secret_key_of_hex : string -> (secret_key, error) result
 val secret_key_of_bytes : string -> (secret_key, error) result
 (** [secret_key_of_bytes bytes] validates exactly 32 bytes. *)
 
+val secret_key_to_bytes : secret_key -> string
+(** [secret_key_to_bytes key] returns the raw 32-byte secret as a fresh string.
+    The result is an immutable OCaml value that the library cannot erase. Use it
+    only to hand a key to a local signer, a keystore import, or another
+    component that must own the key, and prefer a KMS for valuable keys. *)
+
 val public_key_of_bytes : string -> (public_key, error) result
 (** [public_key_of_bytes bytes] validates a 64-byte uncompressed public key (the
     [0x04] prefix is optional) or a 33-byte compressed key. *)

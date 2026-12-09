@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### M5 signers
+
+- Added `Wei.Signer`: a payload-based signing interface over unsigned
+  transactions, EIP-191 messages, EIP-712 typed data, and EIP-7702
+  authorizations, with the canonical digest for each payload.
+- Added `Wei.Local_signer`: deterministic RFC 6979 signing over the existing
+  libsecp256k1 binding, a Bigarray key overwritten by `dispose`, serialized
+  signing and disposal, and a redacted printer.
+- Added `Signature.secret_key_to_bytes` as the explicit key export path.
+
 ### M4 typed bindings
 
 - Added `Wei.Call` and `Wei.Contract`: typed calls with a target, selector,

@@ -26,6 +26,7 @@ x-knopher:
 - [Transactions and Signatures](transactions.md)
 - [EIP-191 and EIP-712 Messages](messages.md)
 - [SIWE Messages](siwe.md)
+- [Signers](signers.md)
 - [RPC Types and Multicall](rpc.md)
 - [Eio Transports](transport.md)
 - [Provider, Nonce Manager, and Wallet](provider.md)

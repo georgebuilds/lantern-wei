@@ -2,6 +2,13 @@
 
 ## 2026-12-09
 
+- Added the [signers](signers.md) interface and local key signer:
+  `Signer.payload`, the canonical `Signer.digest` for transactions, EIP-191
+  messages, EIP-712 typed data, and EIP-7702 authorizations, and
+  `Local_signer` with RFC 6979 deterministic signing, a Bigarray key, and
+  best-effort disposal. Added `Signature.secret_key_to_bytes` as the explicit
+  export path.
+
 - Added [typed bindings, events, and TypeScript](bindings.md): the
   `wei-bindgen` generator with four input formats, typed calls with a
   mutability index, generated event filters and decoders, generated custom

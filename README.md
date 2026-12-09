@@ -5,18 +5,19 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M4 complete.** The `wei` package implements Keccak-256, hex,
+> **Status: M5 in progress.** The `wei` package implements Keccak-256, hex,
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
-> requests with pure codecs, and Multicall3. `wei_eio` provides the Eio HTTP
-> transport with retry, fallback, and system TLS, the provider, the nonce
-> manager, the write pipeline behind a caller-provided signer, and polling
-> block and log watchers with reorg detection. `wei_ppx` provides the
-> `wei-bindgen` generator for typed OCaml bindings and viem-ready TypeScript,
-> with an optional `%wei.contract` ppx. WebSocket
-> (M3b), keystore and KMS signers (M5), and the Camavel overlay (M6) are later
-> milestones. Nothing is published on opam yet.
+> requests with pure codecs, Multicall3, and the payload-based signer interface
+> with a local key signer. `wei_eio` provides the Eio HTTP transport with
+> retry, fallback, and system TLS, the provider, the nonce manager, the write
+> pipeline behind a caller-provided signer, and polling block and log watchers
+> with reorg detection. `wei_ppx` provides the `wei-bindgen` generator for
+> typed OCaml bindings and viem-ready TypeScript, with an optional
+> `%wei.contract` ppx. The keystore and KMS helpers are the remaining M5 work.
+> WebSocket (M3b) and the Camavel overlay (M6) are later milestones. Nothing
+> is published on opam yet.
 
 ## Packages
 
@@ -46,6 +47,11 @@ The `wei` package currently exports:
 - `Wei.Rlp`: canonical RLP, with bounded decoding.
 - `Wei.Signature`: deterministic low-s signing, verification, recovery,
   EIP-2098 compaction, and DER import and export.
+- `Wei.Signer`: a payload-based signing interface over transactions, EIP-191
+  messages, EIP-712 typed data, and EIP-7702 authorizations, with the canonical
+  digest for each payload.
+- `Wei.Local_signer`: a deterministic local secp256k1 signer. The key is held
+  in a Bigarray and overwritten by `dispose`; erasure remains best effort.
 - `Wei.Abi`: typed ABI witnesses, strict head/tail encoding and decoding,
   canonical type strings, selectors, event topics, and revert classification.
 - `Wei.Abi_json`: bounded contract ABI JSON parsing, canonical signatures, and
@@ -105,7 +111,10 @@ wallet or a KMS for valuable keys, and run against a testnet first.
 
 Each domain owns its libsecp256k1 signing context. `Signature.randomize` seeds
 the calling domain and records the seed for domains created later; call it once
-at startup before spawning signer domains.
+at startup before spawning signer domains. `Local_signer` holds its key in a
+Bigarray and overwrites it on `dispose`, but the OCaml runtime and
+libsecp256k1 can copy key bytes during a call, so erasure is best effort. Use a
+KMS or hardware wallet for valuable keys.
 
 QCheck properties print their seed and accept `WEI_QCHECK_SEED` to replay a
 failure. A nightly workflow fuzzes the public decoders with a fixed CPU-time

@@ -161,6 +161,8 @@ let secret_key_of_bytes bytes =
   | Ok bytes -> Ok bytes
   | Error _ -> Error Invalid_secret_key
 
+let secret_key_to_bytes key = String.sub key 0 (String.length key)
+
 let randomize ~seed =
   match Secp256k1_internal.randomize ~seed with
   | Ok () -> Ok ()

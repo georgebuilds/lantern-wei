@@ -1,0 +1,80 @@
+---
+type: "architecture"
+title: "Signers"
+description: "The payload-based signing interface, the local key signer, and the memory-hygiene limits."
+tags: ["architecture", "security", "signers", "m5"]
+status: "stable"
+---
+
+# Signers
+
+`Wei.Signer` is the pure signing boundary. It receives a payload rather than a
+digest, because a hardware wallet must display the content and a KMS adapter
+can call `Signer.digest` itself. `Wei.Local_signer` is the in-process
+implementation over the existing libsecp256k1 binding.
+
+## The payload interface
+
+```ocaml
+type payload =
+  | Transaction of Transaction.unsigned
+  | Message of string
+  | Typed_data of Typed_data.dynamic
+  | Authorization of Transaction.authorization
+
+type t = {
+  address : Address.t;
+  sign : payload -> (Signature.t, Error.t) result;
+}
+```
+
+The record is public so an adapter does not need a monad. A signer that talks
+to a remote service, a keystore, or a test double is the same type.
+
+`Signer.digest` is the single source of truth for the payload digest:
+
+| Payload | Digest |
+| --- | --- |
+| `Transaction` | `Transaction.signing_hash` |
+| `Message` | `Message.hash` (EIP-191 version `0x45`) |
+| `Typed_data` | `Typed_data.hash_dynamic` (EIP-712) |
+| `Authorization` | `Transaction.authorization_hash` |
+
+A transaction or authorization that has no signing hash raises
+`Invalid_argument`. The signature function catches that exception and returns
+`Error (Error.Signer _)`; the public `digest` keeps the plan's simple
+`payload -> Hash.t` shape.
+
+## Local signer
+
+`Local_signer.of_secret_key`, `of_bytes`, and `of_hex` copy the key into a
+Bigarray and derive the address. Signing is deterministic: libsecp256k1 uses
+RFC 6979 nonces by default, and no random source is involved in `wei`.
+
+A local signer owns a mutex. `sign` and `dispose` are serialized, so a key is
+never read while `dispose` overwrites it. A disposed signer returns
+`Error.Signer` instead of signing. The address remains available for
+diagnostics, and the printer never prints key bytes.
+
+`Signature.secret_key_to_bytes` is the deliberate export path. It returns a
+fresh immutable string, so the caller becomes responsible for its lifetime.
+
+## Memory hygiene is best effort
+
+The OCaml runtime can copy strings, and libsecp256k1 copies key material into
+its own Bigarray for a call. `Local_signer.dispose` therefore overwrites the
+one buffer the library controls, but it cannot promise that every copy is
+gone. `SECURITY.md` states this plainly. A production deployment with valuable
+keys should use a KMS or a hardware wallet and keep only a `Signer.t` in the
+process.
+
+## Tests
+
+`packages/wei/test/test_signer.ml` covers:
+
+- digest equality with the EIP-191, EIP-712, transaction, and authorization
+  encoders;
+- sign and recover round trips for every payload type;
+- deterministic signatures that match `Signature.sign`;
+- wrong-key rejection and invalid key bytes;
+- disposal and the redacted printer.
