@@ -29,3 +29,4 @@ x-knopher:
 - [RPC Types and Multicall](rpc.md)
 - [Eio Transports](transport.md)
 - [Provider, Nonce Manager, and Wallet](provider.md)
+- [Polling Watchers](watchers.md)

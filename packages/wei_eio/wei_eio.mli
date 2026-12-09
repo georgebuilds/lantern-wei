@@ -17,3 +17,6 @@ module Nonce = Nonce
 
 module Wallet = Wallet
 (** Write pipeline with a caller-provided signer. *)
+
+module Watch = Watch
+(** Polling block and log watchers with reorg detection. *)

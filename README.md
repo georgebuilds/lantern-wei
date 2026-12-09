@@ -11,9 +11,10 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
 > requests with pure codecs, and Multicall3. `wei_eio` provides the Eio HTTP
 > transport with retry, fallback, and system TLS, the provider, the nonce
-> manager, and the write pipeline behind a caller-provided signer; watchers are
-> arriving in the rest of M3. Typed bindings, keystore and KMS signers, and the
-> Camavel overlay are later milestones. Nothing is published on opam yet.
+> manager, the write pipeline behind a caller-provided signer, and polling
+> block and log watchers with reorg detection. Typed bindings, WebSocket,
+> keystore and KMS signers, and the Camavel overlay are later milestones.
+> Nothing is published on opam yet.
 
 ## Packages
 
@@ -73,6 +74,8 @@ The `wei` package currently exports:
   Multicall3, and receipt polling.
 - `Wei_eio.Nonce` and `Wei_eio.Wallet`: per-address nonce management and a
   write pipeline with a caller-provided signer.
+- `Wei_eio.Watch`: polling block and log watchers with parent-hash reorg
+  detection and `Log.Added` and `Log.Removed` events.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of
