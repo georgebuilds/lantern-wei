@@ -20,3 +20,4 @@ x-knopher:
 
 - [Package Boundaries](package-boundaries.md)
 - [M1 Core Primitives](core-primitives.md)
+- [Pre-M2 Hardening](hardening.md)

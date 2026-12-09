@@ -143,9 +143,35 @@ let canonical_property =
           Alcotest.failf "canonical decode failed (%a), encoded length %d"
             Rlp.pp_error error (String.length encoded))
 
-let qcheck name test =
-  Alcotest.test_case name `Quick (fun () ->
-      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
+let qcheck name test = Qcheck_support.run name test
+
+let test_default_limits () =
+  Alcotest.(check int) "default max_depth" 32 Rlp.default_limits.max_depth;
+  Alcotest.(check int)
+    "default max_size"
+    (16 * 1024 * 1024)
+    Rlp.default_limits.max_size;
+  Alcotest.(check int) "default max_items" 65536 Rlp.default_limits.max_items;
+  (* The top-level list itself counts as one item, so a 4096-element list used
+     to fail against the old 4096 default. A full EIP-2930 access list can
+     reach this size without approaching the byte limit. *)
+  let access_list_like =
+    Rlp.List
+      (List.init 4096 (fun index ->
+           Rlp.List
+             [
+               Rlp.String (String.make 20 (Char.chr (index land 0xff)));
+               Rlp.List [];
+             ]))
+  in
+  match Rlp.decode (Rlp.encode access_list_like) with
+  | Ok decoded ->
+      Alcotest.(check bool)
+        "4096-item list roundtrip" true
+        (Rlp.equal decoded access_list_like)
+  | Error error ->
+      Alcotest.failf "default limits reject a 4096-item list: %a" Rlp.pp_error
+        error
 
 let tests =
   [
@@ -153,6 +179,7 @@ let tests =
     Alcotest.test_case "invalid fixtures" `Quick test_invalid_fixtures;
     Alcotest.test_case "canonical errors" `Quick test_canonical_errors;
     Alcotest.test_case "limits" `Quick test_limits;
+    Alcotest.test_case "default limits" `Quick test_default_limits;
     qcheck "roundtrip property" roundtrip_property;
     qcheck "canonical property" canonical_property;
   ]

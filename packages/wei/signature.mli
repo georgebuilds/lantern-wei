@@ -33,6 +33,7 @@ type error =
   | Invalid_der  (** A DER signature is malformed. *)
   | Invalid_public_key  (** The public key is not a valid curve point. *)
   | Invalid_secret_key  (** The secret key is not a valid scalar. *)
+  | Invalid_seed  (** A context randomization seed is not exactly 32 bytes. *)
   | Recovery_failed  (** The recovery id does not produce a curve point. *)
 
 val of_r_s : r:U256.t -> s:U256.t -> parity:parity -> (t, error) result
@@ -77,6 +78,15 @@ val of_compact : string -> (t, error) result
 val to_compact : t -> string
 (** [to_compact signature] is the EIP-2098 encoding. A high [s] is normalized
     first, and the parity is flipped to match. *)
+
+val randomize : seed:string -> (unit, error) result
+(** [randomize ~seed] mixes a caller-supplied 32-byte [seed] into a fresh
+    libsecp256k1 signing context and atomically replaces the shared context.
+
+    Call it once at startup with output from a CSPRNG. Signatures do not change:
+    the blinding value only shields scalar multiplication against side channels.
+    Signing may proceed in other domains while the swap happens, because the
+    previous context is never mutated. *)
 
 val secret_key_of_hex : string -> (secret_key, error) result
 (** [secret_key_of_hex text] parses an optional [0x]-prefixed 32-byte key. *)

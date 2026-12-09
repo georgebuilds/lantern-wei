@@ -1,0 +1,3 @@
+(executable
+ (name fuzz_decoders)
+ (libraries wei))

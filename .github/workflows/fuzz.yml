@@ -1,0 +1,48 @@
+name: Fuzz
+
+# Nightly smoke fuzzing for the public decoders, plus an on-demand run with a
+# chosen seed. The seed and the elapsed budget are printed by the harness, so a
+# failing run can be replayed with WEI_FUZZ_SEED.
+
+on:
+  schedule:
+    # 03:17 UTC every day, away from the top of the hour.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Fuzzing seed (defaults to the workflow run number)"
+        required: false
+      seconds:
+        description: "CPU-time budget in seconds"
+        required: false
+        default: "300"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  decoders:
+    name: Decoder fuzzing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.5"
+          opam-pin: false
+
+      - name: Install dependencies
+        run: opam install . --deps-only --with-test --yes
+
+      - name: Fuzz the public decoders
+        env:
+          WEI_FUZZ_SEED: ${{ inputs.seed || github.run_number }}
+          WEI_FUZZ_SECONDS: ${{ inputs.seconds || '300' }}
+        run: opam exec -- dune exec packages/wei/test/fuzz/fuzz_decoders.exe

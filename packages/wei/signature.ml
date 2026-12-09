@@ -11,6 +11,7 @@ type error =
   | Invalid_der
   | Invalid_public_key
   | Invalid_secret_key
+  | Invalid_seed
   | Recovery_failed
 
 let pp_error ppf = function
@@ -20,6 +21,8 @@ let pp_error ppf = function
   | Invalid_der -> Format.pp_print_string ppf "invalid DER signature"
   | Invalid_public_key -> Format.pp_print_string ppf "invalid public key"
   | Invalid_secret_key -> Format.pp_print_string ppf "invalid secret key"
+  | Invalid_seed ->
+      Format.pp_print_string ppf "blindness seed must be exactly 32 bytes"
   | Recovery_failed -> Format.pp_print_string ppf "signature recovery failed"
 
 let order =
@@ -128,6 +131,11 @@ let secret_key_of_bytes bytes =
   match Secp256k1_internal.secret_key_of_bytes bytes with
   | Ok bytes -> Ok bytes
   | Error _ -> Error Invalid_secret_key
+
+let randomize ~seed =
+  match Secp256k1_internal.randomize ~seed with
+  | Ok () -> Ok ()
+  | Error _ -> Error Invalid_seed
 
 let public_key_of_bytes bytes =
   match Secp256k1_internal.public_key_of_bytes bytes with

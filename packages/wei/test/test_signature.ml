@@ -278,9 +278,25 @@ let recovery_property =
                (Signature.recover_address digest signature |> Result.get_ok))
         keys)
 
-let qcheck name test =
-  Alcotest.test_case name `Quick (fun () ->
-      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
+let test_randomize () =
+  let before = Signature.sign (secret private_key) digest in
+  let seed = String.init 32 (fun index -> Char.chr (index * 7 land 0xff)) in
+  (match Signature.randomize ~seed with
+  | Ok () -> ()
+  | Error error ->
+      Alcotest.failf "randomization failed: %a" Signature.pp_error error);
+  let after = Signature.sign (secret private_key) digest in
+  Alcotest.(check bool)
+    "randomization does not change signatures" true
+    (equal_signature before after);
+  Alcotest.(check string)
+    "address" "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23"
+    (Signature.recover_address digest after |> Result.get_ok |> Address.to_hex);
+  match Signature.randomize ~seed:"short" with
+  | Error Signature.Invalid_seed -> ()
+  | _ -> Alcotest.fail "short randomization seed accepted"
+
+let qcheck name test = Qcheck_support.run name test
 
 let tests =
   [
@@ -291,5 +307,6 @@ let tests =
     Alcotest.test_case "invalid keys" `Quick test_invalid_keys;
     Alcotest.test_case "scalar bounds" `Quick test_bounds;
     Alcotest.test_case "compressed public key" `Quick test_compressed_public_key;
+    Alcotest.test_case "context randomization" `Quick test_randomize;
     qcheck "recovery property" recovery_property;
   ]

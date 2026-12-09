@@ -28,8 +28,10 @@ type limits = {
   max_size : int;  (** Maximum payload size in bytes. The default is 16 MiB. *)
   max_items : int;
       (** Maximum number of decoded values, including the top-level value. The
-          default is 4096. This bounds the list overhead that [max_size] alone
-          does not cover. *)
+          default is 65536. This bounds the list overhead that [max_size] alone
+          does not cover. A default-sized limit keeps a maximum-size EIP-2930
+          access list decodable while still rejecting an attacker-controlled
+          item count early. *)
 }
 (** Decoder limits. *)
 

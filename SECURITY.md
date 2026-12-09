@@ -1,0 +1,109 @@
+# Security policy
+
+`wei` is an Ethereum library for OCaml backends. It signs transactions and
+messages, encodes and decodes ABI data and transactions, and handles secret
+keys in memory. Mistakes in this code can lose funds, so read this page before
+using it with valuable keys.
+
+## Status: unaudited
+
+**No independent security review has been completed.** The library is at a
+pre-release milestone. The M1 and M2 code has extensive unit, property, and
+conformance tests, and its public decoders are fuzzed nightly, but tests are
+not a substitute for a review of the signing, RLP, ABI, and SIWE code.
+
+Release gates require an independent reviewer to read those modules before the
+first `0.1.0` release. Until then, treat every result as a candidate, not as a
+guarantee, and run against a testnet first.
+
+## Supported versions
+
+There are no published releases yet. Security fixes are applied to `main` and
+to the latest milestone branch. Once versions are published, this section will
+list the supported lines.
+
+## Threat model
+
+### What `wei` protects against
+
+- **Malformed network data.** Decoders are bounded. RLP, ABI JSON, EIP-712
+  JSON, transactions, signatures, and SIWE messages are checked before
+  allocation or hashing, reject non-canonical encodings, and return closed
+  error variants instead of raising. A decoder that raises or loops is a bug.
+- **Signature malleability.** Signing returns low-s signatures as EIP-2
+  requires, and transaction and 65-byte signature decoding reject high `s`.
+  The recovery parity is carried separately from `r` and `s`.
+- **Wrong-chain replay.** Legacy transactions sign the chain ID through
+  EIP-155, and typed transactions carry the chain ID in the signed payload.
+  Callers must still compare it with the node's chain ID.
+- **Ambiguous display strings.** Hex data and hex quantities have separate
+  decoders. Addresses validate EIP-55 when mixed case is used. SIWE messages
+  parse into typed fields rather than being interpreted by substring search.
+- **Side-channel timing during scalar multiplication.** libsecp256k1 signs in
+  constant time. Callers can mix a CSPRNG seed into the signing context at
+  startup to enable the library's blinding.
+- **Oversized inputs.** Every public decoder has a documented default limit and
+  accepts stricter limits. The nightly fuzz job exercises them.
+
+### What `wei` does not protect against
+
+- **A compromised host.** Malware, a hostile kernel, a debugger, or another
+  process with memory access can read keys and signed payloads.
+- **A compromised entropy source.** Signing is deterministic (RFC 6979), so a
+  bad RNG is not directly involved, but key generation is the caller's job.
+  Generate keys with a CSPRNG and keep them outside the library when possible.
+- **A malicious node or RPC endpoint.** `wei` is pure and does not talk to a
+  node. The future `wei_eio` provider must still validate chain IDs, response
+  sizes, and reorgs. A node can withhold or reorder data; it cannot forge a
+  signature that your key did not produce.
+- **Contract wallets.** `Signature.recover` works for ordinary keys only.
+  Safe-style smart accounts require an EIP-1271 call, which is IO and belongs
+  to `wei_eio`.
+- **User intent.** A valid signature can still authorize a transaction the user
+  did not mean to sign. Display and confirmation belong to the application.
+- **Side channels outside libsecp256k1.** The OCaml runtime, allocator, and
+  hardware are outside the library's control. Blinding is mitigation, not a
+  proof.
+
+## Key material
+
+Key erasure is **best effort, not a guarantee**.
+
+- Secret keys are immutable OCaml strings. The runtime may copy them during
+  garbage collection, move them, or leave stale copies in a young-generation
+  heap. `wei` cannot promise that a key is gone after a value is dropped.
+- A future keystore implementation will hold key bytes in a Bigarray and
+  overwrite it on disposal, but copies made by the runtime remain.
+- Secret keys have redacted printers and no JSON encoders, so they do not leak
+  through logs by accident. This does not stop deliberate access.
+- For valuable keys, use a hardware wallet or a remote KMS and keep only a
+  signing interface in the process. The M5 signer interface is designed for
+  that split.
+- Do not put raw private keys in environment variables or command lines.
+  Environment variables leak through process listings and crash reports.
+
+## Reporting a vulnerability
+
+Do not open a public issue for a suspected vulnerability. Report it privately
+to the maintainer at `opensource@georgebuilds.com` with:
+
+- the affected version or commit,
+- a description of the impact,
+- the smallest reproducing input or program, and
+- whether the issue is already public.
+
+You will receive an acknowledgement, an assessment, and a coordinated
+disclosure plan. Please allow time for a fix and a release before publishing
+details.
+
+## Operational guidance
+
+- Run against a testnet first, then a small mainnet value.
+- Check the chain ID returned by the node against the chain ID in the
+  transaction and the expected configuration.
+- Treat ABI JSON, EIP-712 typed data, and SIWE messages from the network as
+  untrusted input.
+- Set decoder limits appropriate to the application. The defaults are sized
+  for ordinary transactions and ABI payloads, not for arbitrary archives.
+- Keep dependencies current. The library relies on `zarith`, `digestif`, and
+  `secp256k1`, and on the system `libsecp256k1`.

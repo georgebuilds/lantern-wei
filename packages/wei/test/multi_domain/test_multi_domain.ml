@@ -9,7 +9,7 @@ let rounds = 100
 let ready = Atomic.make 0
 let failures = Atomic.make 0
 
-let worker () =
+let worker index =
   Atomic.incr ready;
   while Atomic.get ready < domains do
     Domain.cpu_relax ()
@@ -23,7 +23,16 @@ let worker () =
     let digest = Wei.Keccak.hash "lantern wei multi-domain test" in
     let public_key = Wei.Signature.public_key secret_key in
     let expected_address = Wei.Signature.address secret_key in
-    for _ = 1 to rounds do
+    for round = 1 to rounds do
+      (* One domain swaps randomized contexts while the others sign. The swap
+         must not disturb a context that is already in use. *)
+      (if index = 0 && round mod 2 = 0 then
+         let seed =
+           String.init 32 (fun byte -> Char.chr ((byte + round) land 0xff))
+         in
+         match Wei.Signature.randomize ~seed with
+         | Ok () -> ()
+         | Error _ -> Atomic.incr failures);
       let signature = Wei.Signature.sign secret_key digest in
       if not (Wei.Signature.verify public_key digest signature) then
         Atomic.incr failures;
@@ -38,7 +47,8 @@ let worker () =
   with _ -> Atomic.incr failures
 
 let () =
-  List.init domains (fun _ -> Domain.spawn worker) |> List.iter Domain.join;
+  List.init domains (fun index -> Domain.spawn (fun () -> worker index))
+  |> List.iter Domain.join;
   let failures = Atomic.get failures in
   if failures <> 0 then (
     Printf.eprintf "multi-domain signature failures: %d\n" failures;

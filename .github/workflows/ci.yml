@@ -100,7 +100,10 @@ jobs:
           opam-pin: false
 
       - name: Install wei with tests
-        run: opam install . --with-test --yes
+        # Install only the pure package. `opam install .` would also build the
+        # placeholder wei_eio and wei_ppx packages, which breaks once wei_eio
+        # gains Eio in M3.
+        run: opam install ./wei.opam --with-test --yes
 
       - name: Check the dependency closure
         run: ./scripts/check-opam-closure.sh

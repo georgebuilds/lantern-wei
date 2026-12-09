@@ -29,3 +29,8 @@ val secret_key_of_bytes : string -> (string, string) result
 val public_key_of_bytes : string -> (string, string) result
 (** [public_key_of_bytes bytes] validates a 64-byte or 65-byte public key and
     returns the 64-byte form. *)
+
+val randomize : seed:string -> (unit, string) result
+(** [randomize ~seed] clones the base context, mixes [seed] into its blinding
+    value, and atomically replaces the shared context. [seed] must be exactly 32
+    bytes. Contexts already in use are not mutated. *)

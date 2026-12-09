@@ -11,7 +11,7 @@ type error =
 type limits = { max_depth : int; max_size : int; max_items : int }
 
 let default_limits =
-  { max_depth = 32; max_size = 16 * 1024 * 1024; max_items = 4096 }
+  { max_depth = 32; max_size = 16 * 1024 * 1024; max_items = 65536 }
 
 let pp_error ppf = function
   | Truncated -> Format.pp_print_string ppf "truncated RLP input"

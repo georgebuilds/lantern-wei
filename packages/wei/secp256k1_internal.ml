@@ -16,9 +16,27 @@ let string_of_buffer buffer =
 
 (* Create the context eagerly. [Lazy.force] is not safe when several domains
    make the first call: the losers raise [CamlinternalLazy.Undefined]. This
-   module is initialized in the main domain before any worker domain starts. *)
-let shared_context = S.Context.create [ S.Context.Verify; S.Context.Sign ]
-let context () = shared_context
+   module is initialized in the main domain before any worker domain starts.
+
+   Randomization builds a fresh context from the unrandomized base and swaps it
+   in atomically. The base is only read (the C clone takes a const pointer), and
+   a context that a caller already holds is never mutated, so signing in one
+   domain can overlap with randomization in another. *)
+let base_context = S.Context.create [ S.Context.Verify; S.Context.Sign ]
+let shared_context = Atomic.make base_context
+let context () = Atomic.get shared_context
+
+let randomize ~seed =
+  if String.length seed <> 32 then
+    Error "randomization seed must be exactly 32 bytes"
+  else
+    let fresh = S.Context.clone base_context in
+    match S.Context.randomize fresh (buffer_of_string seed) with
+    | true ->
+        Atomic.set shared_context fresh;
+        Ok ()
+    | false -> Error "libsecp256k1 rejected the randomization seed"
+    | exception Invalid_argument message -> Error message
 
 let with_binding f =
   try f () with
