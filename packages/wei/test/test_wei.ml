@@ -10,5 +10,7 @@ let () =
       ("abi", Test_abi.tests);
       ("abi_json", Test_abi_json.tests);
       ("transaction", Test_transaction.tests);
+      ("message", Test_message.tests);
+      ("typed_data", Test_typed_data.tests);
       ("signature", Test_signature.tests);
     ]

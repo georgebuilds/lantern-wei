@@ -76,32 +76,6 @@ exception Fail of parse_error
 
 let fail error = raise (Fail error)
 
-(* Depth is checked before Yojson runs, so a hostile document cannot exhaust
-   the stack inside the JSON parser. Braces and brackets inside strings do not
-   count. *)
-let check_depth ~max_depth text =
-  let depth = ref 0 in
-  let in_string = ref false in
-  let escaped = ref false in
-  let failure = ref None in
-  String.iter
-    (fun character ->
-      if !failure = None then
-        if !in_string then (
-          if !escaped then escaped := false
-          else if character = '\\' then escaped := true
-          else if character = '"' then in_string := false)
-        else
-          match character with
-          | '"' -> in_string := true
-          | '{' | '[' ->
-              incr depth;
-              if !depth > max_depth then failure := Some Too_deep
-          | '}' | ']' -> decr depth
-          | _ -> ())
-    text;
-  !failure
-
 let member name = function
   | `Assoc fields -> List.assoc_opt name fields
   | _ -> None
@@ -498,16 +472,15 @@ let of_string ?(limits = default_limits) text : (contract, parse_error) result =
     || limits.max_depth < 0
   then invalid_arg "Abi_json.of_string: negative limit";
   if String.length text > limits.max_bytes then Error Too_large
+  else if Json_bounds.exceeds_depth ~max_depth:limits.max_depth text then
+    Error Too_deep
   else
-    match check_depth ~max_depth:limits.max_depth text with
-    | Some error -> Error error
-    | None -> (
-        match Yojson.Safe.from_string text with
-        | json -> of_json ~limits json
-        | exception Yojson.Json_error message -> Error (Invalid_json message)
-        | exception Yojson.End_of_input ->
-            Error (Invalid_json "unexpected end of input")
-        | exception Stack_overflow -> Error Too_deep)
+    match Yojson.Safe.from_string text with
+    | json -> of_json ~limits json
+    | exception Yojson.Json_error message -> Error (Invalid_json message)
+    | exception Yojson.End_of_input ->
+        Error (Invalid_json "unexpected end of input")
+    | exception Stack_overflow -> Error Too_deep
 
 let state_mutability = function
   | Pure -> "pure"
