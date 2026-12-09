@@ -40,8 +40,8 @@
 - Print the QCheck seed, accept `WEI_QCHECK_SEED`, add printers, generate
   full-width and boundary values, and cover `div`, `rem`, and `mul_div`.
 - Add `Signature.randomize`, which builds a fresh randomized context from a
-  caller seed and swaps it atomically; extend the multi-domain test to swap
-  contexts while other domains sign.
+  caller seed; extend the multi-domain test to randomize while other domains
+  sign.
 - Install `./wei.opam` in the clean-switch closure job so it survives the M3
   Eio package.
 - Add `SECURITY.md` with the threat model, the unaudited status, and the limits
@@ -70,3 +70,7 @@
   `Abi.encode_args`, `Typed_data.hash`, and `Typed_data.hash_struct` now return
   results; argument slots use `Dynarray`; and `equal` and `Format` printers
   were added for the public value types.
+- Give every domain its own libsecp256k1 signing context through `Domain.DLS`.
+  Concurrent signing in several domains no longer shares one context.
+  `Signature.randomize` now seeds the calling domain's context and records the
+  seed for domains created later; existing domains keep their own contexts.

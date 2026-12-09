@@ -63,6 +63,10 @@ The library is **unaudited**. Read [SECURITY.md](SECURITY.md) for the threat
 model, the limits of key erasure, and reporting instructions. Use a hardware
 wallet or a KMS for valuable keys, and run against a testnet first.
 
+Each domain owns its libsecp256k1 signing context. `Signature.randomize` seeds
+the calling domain and records the seed for domains created later; call it once
+at startup before spawning signer domains.
+
 QCheck properties print their seed and accept `WEI_QCHECK_SEED` to replay a
 failure. A nightly workflow fuzzes the public decoders with a fixed CPU-time
 budget; `WEI_FUZZ_SEED` and `WEI_FUZZ_SECONDS` reproduce a local run:

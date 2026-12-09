@@ -31,6 +31,11 @@ val public_key_of_bytes : string -> (string, string) result
     returns the 64-byte form. *)
 
 val randomize : seed:string -> (unit, string) result
-(** [randomize ~seed] clones the base context, mixes [seed] into its blinding
-    value, and atomically replaces the shared context. [seed] must be exactly 32
-    bytes. Contexts already in use are not mutated. *)
+(** [randomize ~seed] creates a fresh context for the calling domain, mixes
+    [seed] into its blinding value, and installs it for that domain. It also
+    records [seed] for domains that create their context later. [seed] must be
+    exactly 32 bytes. A context already held by another domain is never mutated.
+
+    Each domain keeps its own context, so concurrent signing never shares a
+    libsecp256k1 context. Call [randomize] once at startup before spawning
+    signer domains, or once per domain, with output from a CSPRNG. *)

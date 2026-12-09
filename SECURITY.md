@@ -40,8 +40,9 @@ list the supported lines.
   decoders. Addresses validate EIP-55 when mixed case is used. SIWE messages
   parse into typed fields rather than being interpreted by substring search.
 - **Side-channel timing during scalar multiplication.** libsecp256k1 signs in
-  constant time. Callers can mix a CSPRNG seed into the signing context at
-  startup to enable the library's blinding.
+  constant time. Each domain owns its signing context, and callers can mix a
+  CSPRNG seed into the calling domain's context at startup to enable the
+  library's blinding.
 - **Oversized inputs.** Every public decoder has a documented default limit and
   accepts stricter limits. The nightly fuzz job exercises them.
 
