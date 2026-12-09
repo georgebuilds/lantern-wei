@@ -71,7 +71,7 @@ jobs:
         env:
           CAMAVEL_COMMIT: 65a58d7b90b96c7f2791a5d08667b85ac281cc79
         run: |
-          git clone --filter=blob:none https://github.com/georgebuilds/camavel.git "$RUNNER_TEMP/camavel"
+          git clone https://github.com/georgebuilds/camavel.git "$RUNNER_TEMP/camavel"
           git -C "$RUNNER_TEMP/camavel" checkout "$CAMAVEL_COMMIT"
           opam pin add --yes --no-action "$RUNNER_TEMP/camavel"
           opam install --yes camavel camavel_test
