@@ -62,3 +62,13 @@ uses it to reserve a nonce, build, sign, and submit a transaction. The signer is
 a caller-provided record, so the wallet does not own key material in M3.
 Several processes sharing one key need external coordination; the local mutex
 cannot see another process's sends.
+
+## Watchers
+
+`Wei_eio.Watch.blocks` polls headers and walks parent hashes to detect a reorg.
+`Wei_eio.Watch.logs` polls `eth_getLogs` and emits `Log.Added` and
+`Log.Removed`; it keeps a bounded history so an orphaned log is reported once.
+
+Both watchers run in a fiber on the switch passed by the caller. Cancelling the
+switch stops the watcher. WebSocket subscriptions are deferred to M3b; a
+correct consumer needs the polling backfill after a reconnect anyway.

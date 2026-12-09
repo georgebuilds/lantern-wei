@@ -2,6 +2,9 @@
 
 ## 2026-12-09
 
+- Added [polling watchers](watchers.md): block delivery, parent-hash reorg
+  detection with a bounded history, log polling with `Added` and `Removed`,
+  bounded backfills, and switch-based cancellation.
 - Added [provider, nonce manager, and wallet](provider.md): chain-checked
   provider, typed requests, Multicall over `eth_call`, receipt polling with
   confirmations, a per-address nonce manager with resync, and the write

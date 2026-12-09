@@ -1,0 +1,281 @@
+let hash_of_int number =
+  match Hash.of_hex ("0x" ^ Z.format "%064x" (Z.of_int number)) with
+  | Ok hash -> hash
+  | Error error -> Alcotest.failf "invalid hash: %a" Hash.pp_error error
+
+let zero_hash =
+  match Hash.of_hex ("0x" ^ String.make 64 '0') with
+  | Ok hash -> hash
+  | Error _ -> Alcotest.fail "invalid zero hash"
+
+type block = { number : Z.t; hash : Hash.t; parent : Hash.t; logs : Log.t list }
+
+let header block =
+  {
+    Block.number = block.number;
+    hash = block.hash;
+    parent_hash = block.parent;
+    timestamp = Z.zero;
+    gas_limit = Z.of_int 30_000_000;
+    gas_used = Z.zero;
+    base_fee_per_gas = None;
+    miner = Address.zero;
+    state_root = block.hash;
+    transactions_root = block.hash;
+    receipts_root = block.hash;
+    logs_bloom = String.make 256 '\000';
+    difficulty = U256.zero;
+    mix_hash = block.hash;
+    nonce = String.make 8 '\000';
+    extra_data = "";
+    size = None;
+    total_difficulty = None;
+    blob_gas_used = None;
+    excess_blob_gas = None;
+    parent_beacon_block_root = None;
+    requests_hash = None;
+    withdrawals_root = None;
+  }
+
+let as_block block = { Block.header = header block; transaction_hashes = [] }
+
+let make_block ?(logs = []) ~number ~parent () =
+  { number = Z.of_int number; hash = hash_of_int number; parent; logs }
+
+let make_log ~block log_index =
+  {
+    Log.address = Address.zero;
+    topics = [];
+    data = "";
+    block_number = block.number;
+    block_hash = block.hash;
+    transaction_hash = block.hash;
+    transaction_index = Z.zero;
+    log_index = Z.of_int log_index;
+    removed = false;
+  }
+
+let request_field body name =
+  match Yojson.Safe.from_string body with
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
+let request_id body =
+  match request_field body "id" with Some id -> id | None -> `Null
+
+let request_method body =
+  match request_field body "method" with
+  | Some (`String method_) -> method_
+  | _ -> Alcotest.fail "the mock received a request without a method"
+
+let request_params body =
+  match request_field body "params" with
+  | Some (`List params) -> params
+  | _ -> []
+
+let quantity text =
+  match Hex.decode_quantity text with
+  | Ok value -> value
+  | Error error -> Alcotest.failf "invalid quantity: %a" Hex.pp_error error
+
+let result body value =
+  `Assoc
+    [ ("jsonrpc", `String "2.0"); ("id", request_id body); ("result", value) ]
+  |> Yojson.Safe.to_string
+
+let find_by_number chain number =
+  List.find_opt (fun block -> Z.equal block.number number) !chain
+
+let find_by_hash chain hash =
+  List.find_opt (fun block -> Hash.equal block.hash hash) !chain
+
+let transport chain =
+  Wei_eio.Transport.of_fun ~name:"chain" (fun body ->
+      Ok
+        (match request_method body with
+        | "eth_chainId" -> result body (`String "0x1")
+        | "eth_blockNumber" ->
+            let head =
+              match !chain with
+              | [] -> Z.zero
+              | blocks -> (List.hd (List.rev blocks)).number
+            in
+            result body (`String (Hex.encode_quantity head))
+        | "eth_getBlockByNumber" -> (
+            match request_params body with
+            | `String tag :: _ -> (
+                let number =
+                  match Block.decode_tag tag with
+                  | Ok (Block.Number number) -> number
+                  | Ok Block.Earliest -> Z.zero
+                  | _ -> Z.zero
+                in
+                match find_by_number chain number with
+                | Some block -> result body (Block.to_json (as_block block))
+                | None -> result body `Null)
+            | _ -> result body `Null)
+        | "eth_getBlockByHash" -> (
+            match request_params body with
+            | `String text :: _ -> (
+                match Hash.of_hex text with
+                | Error _ -> result body `Null
+                | Ok hash -> (
+                    match find_by_hash chain hash with
+                    | Some block -> result body (Block.to_json (as_block block))
+                    | None -> result body `Null))
+            | _ -> result body `Null)
+        | "eth_getLogs" -> (
+            match request_params body with
+            | `Assoc fields :: _ ->
+                let from_block =
+                  match List.assoc_opt "fromBlock" fields with
+                  | Some (`String text) -> quantity text
+                  | _ -> Z.zero
+                in
+                let to_block =
+                  match List.assoc_opt "toBlock" fields with
+                  | Some (`String text) -> quantity text
+                  | _ -> from_block
+                in
+                let logs =
+                  List.concat_map
+                    (fun block ->
+                      if
+                        Z.compare block.number from_block >= 0
+                        && Z.compare block.number to_block <= 0
+                      then block.logs
+                      else [])
+                    !chain
+                in
+                result body (`List (List.map Log.to_json logs))
+            | _ -> result body (`List []))
+        | method_ -> Alcotest.failf "unexpected method %s" method_))
+
+let wait_for env count seen =
+  let rec loop () =
+    if List.length !seen >= count then ()
+    else (
+      Eio.Time.sleep env#clock 0.01;
+      loop ())
+  in
+  loop ()
+
+let run_until env ~events ~seen ~action =
+  try
+    Eio.Switch.run @@ fun sw ->
+    action sw;
+    wait_for env events seen;
+    Eio.Switch.fail sw Exit
+  with Exit -> ()
+
+let with_provider chain action =
+  Eio_mock.Backend.run_full (fun env ->
+      match Wei_eio.Provider.create (transport chain) with
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok provider -> action env provider)
+
+let numbers headers = List.map (fun header -> header.Block.number) headers
+
+let test_blocks () =
+  let chain = ref [ make_block ~number:0 ~parent:zero_hash () ] in
+  chain := !chain @ [ make_block ~number:1 ~parent:(hash_of_int 0) () ];
+  chain := !chain @ [ make_block ~number:2 ~parent:(hash_of_int 1) () ];
+  with_provider chain (fun env provider ->
+      let seen = ref [] in
+      run_until env ~events:2 ~seen ~action:(fun sw ->
+          Wei_eio.Watch.blocks ~sw ~clock:env#clock ~poll_interval_s:0.01
+            ~from:(Z.of_int 1) provider (fun header -> seen := header :: !seen));
+      Alcotest.(check (list string))
+        "blocks" [ "1"; "2" ]
+        (List.map Z.to_string (numbers (List.rev !seen))))
+
+let test_blocks_reorg () =
+  let chain = ref [ make_block ~number:0 ~parent:zero_hash () ] in
+  chain := !chain @ [ make_block ~number:1 ~parent:(hash_of_int 0) () ];
+  with_provider chain (fun env provider ->
+      let seen = ref [] in
+      (try
+         Eio.Switch.run @@ fun sw ->
+         Wei_eio.Watch.blocks ~sw ~clock:env#clock ~poll_interval_s:0.01
+           ~from:Z.zero provider (fun header -> seen := header :: !seen);
+         wait_for env 2 seen;
+         let new_one =
+           { (List.nth !chain 1) with hash = hash_of_int 11; logs = [] }
+         in
+         let new_two =
+           {
+             number = Z.of_int 2;
+             hash = hash_of_int 12;
+             parent = new_one.hash;
+             logs = [];
+           }
+         in
+         chain := [ List.hd !chain; new_one; new_two ];
+         wait_for env 4 seen;
+         Eio.Switch.fail sw Exit
+       with Exit -> ());
+      let expected_one = List.nth !chain 1 in
+      let expected_two = List.nth !chain 2 in
+      let last_two =
+        List.filteri (fun index _ -> index >= 2) (List.rev !seen)
+      in
+      Alcotest.(check (list string))
+        "replacement blocks"
+        [ Z.to_string expected_one.number; Z.to_string expected_two.number ]
+        (List.map Z.to_string (numbers last_two));
+      Alcotest.(check string)
+        "new hash"
+        (Hash.to_hex expected_two.hash)
+        (Hash.to_hex (List.nth last_two 1).Block.hash))
+
+let test_logs_reorg () =
+  let first = make_block ~number:0 ~parent:zero_hash () in
+  let log_a = make_log ~block:first 0 in
+  let chain = ref [ { first with logs = [ log_a ] } ] in
+  with_provider chain (fun env provider ->
+      let seen = ref [] in
+      let filter = Log.filter ~from_block:(Block.Number Z.zero) () in
+      (try
+         Eio.Switch.run @@ fun sw ->
+         Wei_eio.Watch.logs ~sw ~clock:env#clock ~poll_interval_s:0.01 provider
+           filter (fun change -> seen := change :: !seen);
+         wait_for env 1 seen;
+         let replacement =
+           {
+             number = Z.zero;
+             hash = hash_of_int 21;
+             parent = zero_hash;
+             logs = [];
+           }
+         in
+         let log_b = make_log ~block:replacement 0 in
+         chain := [ { replacement with logs = [ log_b ] } ];
+         wait_for env 3 seen;
+         Eio.Switch.fail sw Exit
+       with Exit -> ());
+      Alcotest.(check int) "three changes" 3 (List.length !seen);
+      let log_b = List.hd (List.hd !chain).logs in
+      match List.rev !seen with
+      | [ Log.Added a; Log.Removed removed; Log.Added b ] ->
+          Alcotest.(check string)
+            "first"
+            (Hash.to_hex log_a.block_hash)
+            (Hash.to_hex a.Log.block_hash);
+          Alcotest.(check string)
+            "removed"
+            (Hash.to_hex log_a.block_hash)
+            (Hash.to_hex removed.Log.block_hash);
+          Alcotest.(check string)
+            "second"
+            (Hash.to_hex log_b.block_hash)
+            (Hash.to_hex b.Log.block_hash)
+      | _ -> Alcotest.fail "expected Added, Removed, Added")
+
+let tests =
+  [
+    Alcotest.test_case "blocks" `Quick test_blocks;
+    Alcotest.test_case "blocks reorg" `Quick test_blocks_reorg;
+    Alcotest.test_case "logs reorg" `Quick test_logs_reorg;
+  ]
+
+let () = Alcotest.run "wei_eio_watch" [ ("watch", tests) ]

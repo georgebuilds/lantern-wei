@@ -4,3 +4,4 @@ module Transport = Transport
 module Provider = Provider
 module Nonce = Nonce
 module Wallet = Wallet
+module Watch = Watch

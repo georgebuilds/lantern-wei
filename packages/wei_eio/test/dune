@@ -29,3 +29,11 @@
  (libraries wei wei_eio zarith yojson eio eio.mock alcotest)
  (flags
   (:standard -open Wei)))
+
+(test
+ (name test_watch)
+ (modules test_watch)
+ (package wei_eio)
+ (libraries wei wei_eio zarith yojson eio eio.mock alcotest)
+ (flags
+  (:standard -open Wei)))

@@ -44,6 +44,16 @@
 - Added provider and wallet tests with a mock transport, a fake signer, and
   concurrent nonce allocation.
 
+### M3 watchers
+
+- Added `Wei_eio.Watch.blocks`, a polling block watcher with a bounded header
+  history, parent-hash reorg detection, and replacement re-emission.
+- Added `Wei_eio.Watch.logs`, a polling log watcher with `Log.Added` and
+  `Log.Removed`, reorg detection against the last processed block, bounded
+  backfills, and the `reorg_depth` limit.
+- Added deterministic fake-chain tests for normal delivery, a block reorg, and
+  a log reorg.
+
 ### M1 core primitives
 
 - Implemented the M1 core primitives in `wei`:
