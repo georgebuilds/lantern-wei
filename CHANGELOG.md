@@ -11,6 +11,14 @@
   libsecp256k1 binding, a Bigarray key overwritten by `dispose`, serialized
   signing and disposal, and a redacted printer.
 - Added `Signature.secret_key_to_bytes` as the explicit key export path.
+- Added `wei.keystore`: Ethereum keystore v3 JSON with scrypt and PBKDF2,
+  AES-128-CTR, a constant-time Keccak MAC check, bounded parsing and KDF work
+  limits, clear errors for unsupported versions and parameters, decryption to
+  a `Local_signer`, and encryption with caller-supplied IV, salt, and id.
+- Added `mirage-crypto`, `kdf`, and `eqaf` to the `wei` package dependencies.
+- Added the published `KeyStoreTests` vectors for scrypt and PBKDF2, plus
+  wrong-password, tampered MAC, tampered ciphertext, stored-address, and
+  round-trip tests.
 
 ### M4 typed bindings
 

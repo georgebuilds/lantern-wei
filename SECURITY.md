@@ -50,6 +50,14 @@ list the supported lines.
   stricter limits. Byte and hex primitives are linear in their input, so bound
   them at the application boundary. The nightly fuzz job exercises the
   decoders.
+- **Keystore integrity and wrong passwords.** `wei.keystore` verifies the
+  Keccak-256 MAC over the second half of the derived key and the ciphertext in
+  constant time before it decrypts anything. It rejects a wrong password, a
+  modified ciphertext, an unsupported version, cipher, PRF, or KDF parameter
+  set, and a decrypted key whose address does not match the stored address.
+  The parser bounds the JSON size, nesting, salt length, ciphertext length,
+  scrypt memory, scrypt parallelization, and PBKDF2 iteration count before any
+  KDF work starts.
 
 ### What `wei` does not protect against
 
@@ -86,6 +94,11 @@ Key erasure is **best effort, not a guarantee**.
   library's control. The same applies to the plaintext key that a keystore
   decrypts: it is held in the local signer's Bigarray, but the KDF output,
   AES buffers, and runtime copies are not guaranteed to be erased.
+- Keystore encryption needs an IV, a KDF salt, and an optional id. The
+  application must generate them with a CSPRNG. A reused IV with the same
+  derived key would repeat the AES-CTR keystream, and a weak password or salt
+  makes an offline password guess cheaper. Use a strong password and a
+  high-entropy salt, or keep valuable keys in a KMS instead of a file.
 - Secret keys have redacted printers and no JSON encoders, so they do not leak
   through logs by accident. This does not stop deliberate access.
   `Signature.secret_key_to_bytes` and the keystore export path exist because a

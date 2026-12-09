@@ -12,7 +12,7 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 - **M2 — merged.** ABI witnesses and codec, ABI JSON, legacy/EIP-155/EIP-2930/EIP-1559/EIP-4844-envelope/EIP-7702 transactions, 65-byte signatures, EIP-191, EIP-712, and SIWE.
 - **M3 — merged.** Typed RPC requests and codecs, Multicall3, the Eio HTTP transport with retry and fallback, the provider, the wallet nonce manager, polling block and log watchers, and the Anvil differential suite.
 - **M4 — merged.** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
-- **M5 — in progress.** The payload-based `Wei.Signer` interface and the deterministic `Wei.Local_signer`; keystore v3 and KMS helpers follow.
+- **M5 — in progress.** The payload-based `Wei.Signer` interface, the deterministic `Wei.Local_signer`, and the keystore v3 sublibrary; the KMS helpers follow.
 - **opam — not published.** There is no `opam install wei` flow yet. Build from source.
 
 ## Packages
@@ -68,9 +68,10 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 
 - `Wei.Signer` receives a payload rather than a digest: `Transaction`, `Message`, `Typed_data`, or `Authorization`, with `Signer.digest` as the canonical signing hash.
 - `Wei.Local_signer` signs with libsecp256k1's RFC 6979 deterministic nonces, holds the key in a Bigarray, serializes signing and disposal, and overwrites the buffer on `dispose`.
+- `Wei_keystore.Keystore` implements Ethereum keystore v3 with scrypt and PBKDF2, AES-128-CTR, a constant-time MAC check, bounded parsing, and decryption to a `Local_signer`. Encryption takes a caller-supplied IV, KDF salt, and id.
 - `Signature.secret_key_to_bytes` is the explicit export path for handing a key to a local signer or keystore.
 - Key erasure is best effort. The OCaml runtime and libsecp256k1 can copy key bytes; use a KMS or hardware wallet for valuable keys.
-- Keystore v3 and the KMS DER and parity helpers are the remaining M5 work.
+- The KMS DER and parity helpers are the remaining M5 work.
 
 ## Quick start
 
@@ -105,7 +106,7 @@ OCAMLPATH="$PWD/_build/install/default/lib" dune build --root overlays/wei_camav
 
 ## Security
 
-wei is unaudited. Do not use it to protect production keys or real funds. The core does not include production key management, keystores, or KMS signers. Report suspected vulnerabilities through the repository security policy at <https://github.com/georgebuilds/lantern-wei/security/policy>, not a public issue.
+wei is unaudited. Do not use it to protect production keys or real funds. The core includes local signing and keystore decryption, but no network KMS client or hardware-wallet integration. Report suspected vulnerabilities through the repository security policy at <https://github.com/georgebuilds/lantern-wei/security/policy>, not a public issue.
 
 ## Links
 

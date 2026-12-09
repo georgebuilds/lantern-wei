@@ -8,6 +8,12 @@
   `Local_signer` with RFC 6979 deterministic signing, a Bigarray key, and
   best-effort disposal. Added `Signature.secret_key_to_bytes` as the explicit
   export path.
+- Added the [keystore v3](signers.md) sublibrary: scrypt and PBKDF2 through
+  `kdf`, AES-128-CTR through `mirage-crypto`, a constant-time MAC through
+  `eqaf`, bounded parsing and KDF work limits, clear errors, decryption to a
+  `Local_signer`, and caller-supplied encryption entropy. Added the published
+  `KeyStoreTests` vectors and the wrong-password, tampering, and round-trip
+  tests.
 
 - Added [typed bindings, events, and TypeScript](bindings.md): the
   `wei-bindgen` generator with four input formats, typed calls with a

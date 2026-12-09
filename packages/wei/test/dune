@@ -1,7 +1,7 @@
 (test
  (name test_wei)
  (package wei)
- (libraries wei alcotest qcheck-core digestif zarith yojson)
+ (libraries wei wei.keystore alcotest qcheck-core digestif zarith yojson)
  (deps
   (source_tree fixtures))
  (flags

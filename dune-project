@@ -40,6 +40,12 @@
     (< 0.6.0)))
   (yojson
    (>= 2.0.0))
+  (mirage-crypto
+   (>= 1.2.0))
+  (kdf
+   (>= 1.0.0))
+  (eqaf
+   (>= 0.9))
   (alcotest
    (and
     :with-test

@@ -24,7 +24,9 @@ check() {
     sed -E 's/^[^"]*"([^"]*)".*$/\1/' | tr -s ' ,' '\n' | sed '/^$/d')
 }
 
-check wei 'unix|threads|eio|lwt|async|cohttp|httpun|tls|caqti|camavel|wei'
+# `wei.keystore` is a sublibrary of the `wei` package and requires `wei`; Dune
+# rejects a genuine library cycle, so the parent name is not forbidden here.
+check wei 'unix|threads|eio|lwt|async|cohttp|httpun|tls|caqti|camavel'
 check wei_eio 'lwt|async|camavel'
 check wei_ppx 'unix|threads|eio|lwt|async|cohttp|httpun|tls|caqti|camavel'
 
