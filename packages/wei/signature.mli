@@ -97,13 +97,17 @@ val to_compact : t -> string
     first, and the parity is flipped to match. *)
 
 val randomize : seed:string -> (unit, error) result
-(** [randomize ~seed] mixes a caller-supplied 32-byte [seed] into a fresh
-    libsecp256k1 signing context and atomically replaces the shared context.
+(** [randomize ~seed] creates a fresh per-domain signing context, mixes a
+    caller-supplied 32-byte [seed] into its blinding value, and installs it for
+    the calling domain. It also records [seed] for domains that create their
+    context later.
 
-    Call it once at startup with output from a CSPRNG. Signatures do not change:
-    the blinding value only shields scalar multiplication against side channels.
-    Signing may proceed in other domains while the swap happens, because the
-    previous context is never mutated. *)
+    Each domain owns its signing context, so concurrent signing in several
+    domains never reads one libsecp256k1 context. Call [randomize] once at
+    startup, before spawning signer domains, with output from a CSPRNG; or call
+    it in each domain. Signatures do not change: the blinding value only shields
+    scalar multiplication against side channels. Randomization in one domain
+    never mutates a context already held by another domain. *)
 
 val secret_key_of_hex : string -> (secret_key, error) result
 (** [secret_key_of_hex text] parses an optional [0x]-prefixed 32-byte key. *)

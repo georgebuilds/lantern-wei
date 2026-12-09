@@ -32,17 +32,29 @@ cases that uniform 256-bit draws almost never reach: zero, one, the maximum,
 and values around `2^128` and `2^255`. The U256 property covers checked
 `div`, `rem`, and both `mul_div` rounding modes, including overflow.
 
-## Context randomization
+## Per-domain signing contexts
 
-`Signature.randomize ~seed` clones the unrandomized base context, mixes the
-32-byte seed into the clone's blinding value, and atomically replaces the
-shared context. A context that another domain is already using is never
-mutated, so signing can proceed during the swap. The multi-domain test signs
-from four domains while one of them performs repeated swaps.
+Each domain owns its libsecp256k1 signing context through `Domain.DLS`. The
+context is created on the first binding call in that domain, so concurrent
+signing in several domains never reads one libsecp256k1 context; the library
+does not promise that a context is safe for concurrent signing.
 
-The base context is created eagerly, so no domain races a lazy initialization.
-The seed must come from a CSPRNG; the function does not draw entropy itself
-because `wei` is pure.
+`Signature.randomize ~seed` creates a fresh context for the calling domain,
+mixes the 32-byte seed into its blinding value, and installs it for that
+domain. It also records the seed for domains that create their context later.
+A context already held by another domain is never mutated, so signing can
+proceed during the change. Domains that already created an unrandomized
+context keep it; call `randomize` once at startup, before spawning signer
+domains, to seed every domain.
+
+The seed must come from a CSPRNG. The function does not draw entropy itself
+because `wei` is pure, and a context created before any seed is supplied is
+left unrandomized rather than pretending to have caller entropy.
+
+Context creation is much more expensive than a single sign, but it happens
+once per domain. The six-domain stress test signs 1,500 messages, checks
+verification and recovery for every one, and randomizes one domain's context
+repeatedly while the others sign.
 
 ## Fuzzing
 

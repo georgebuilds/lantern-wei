@@ -25,3 +25,6 @@
 - Added [SIWE messages](siwe.md): strict EIP-4361 formatting and parsing,
   EIP-191 hashing, signing, signature verification, and the canonical
   `service.org` reference vector.
+- Gave every domain its own libsecp256k1 signing context via `Domain.DLS`,
+  removing concurrent use of one context; `Signature.randomize` now seeds the
+  calling domain and future domains.

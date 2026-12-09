@@ -14,26 +14,48 @@ let string_of_buffer buffer =
   done;
   Bytes.unsafe_to_string text
 
-(* Create the context eagerly. [Lazy.force] is not safe when several domains
-   make the first call: the losers raise [CamlinternalLazy.Undefined]. This
-   module is initialized in the main domain before any worker domain starts.
+(* Each domain owns its signing context. libsecp256k1 does not promise that
+   concurrent signing calls may share a context, and [Domain.DLS] guarantees
+   that two domains never see the same value. A fresh context is created on the
+   first binding call in a domain; it is never shared with another domain.
 
-   Randomization builds a fresh context from the unrandomized base and swaps it
-   in atomically. The base is only read (the C clone takes a const pointer), and
-   a context that a caller already holds is never mutated, so signing in one
-   domain can overlap with randomization in another. *)
-let base_context = S.Context.create [ S.Context.Verify; S.Context.Sign ]
-let shared_context = Atomic.make base_context
-let context () = Atomic.get shared_context
+   Context creation is much more expensive than a sign or verify, but it
+   happens once per domain. Cloning a shared base would save that setup; a
+   fresh context avoids relying on concurrent const cloning from the shared
+   base.
+
+   [default_seed] carries a caller-supplied seed to domains that create their
+   context later. [randomize] replaces the calling domain's context
+   immediately and records the seed for future domains. It never mutates a
+   context that another domain is using, so signing in one domain can overlap
+   with randomization in another. A domain that created its context before a
+   seed was supplied keeps its unrandomized context; call [randomize] once at
+   startup, before spawning signer domains, to seed every domain. *)
+let default_seed : string option Atomic.t = Atomic.make None
+
+let create_context () =
+  let context = S.Context.create [ S.Context.Verify; S.Context.Sign ] in
+  (match Atomic.get default_seed with
+  | None -> ()
+  | Some seed -> (
+      match S.Context.randomize context (buffer_of_string seed) with
+      | true -> ()
+      | false -> ()
+      | exception Invalid_argument _ -> ()));
+  context
+
+let domain_context_key = Domain.DLS.new_key create_context
+let context () = Domain.DLS.get domain_context_key
 
 let randomize ~seed =
   if String.length seed <> 32 then
     Error "randomization seed must be exactly 32 bytes"
   else
-    let fresh = S.Context.clone base_context in
+    let fresh = S.Context.create [ S.Context.Verify; S.Context.Sign ] in
     match S.Context.randomize fresh (buffer_of_string seed) with
     | true ->
-        Atomic.set shared_context fresh;
+        Atomic.set default_seed (Some seed);
+        Domain.DLS.set domain_context_key fresh;
         Ok ()
     | false -> Error "libsecp256k1 rejected the randomization seed"
     | exception Invalid_argument message -> Error message
