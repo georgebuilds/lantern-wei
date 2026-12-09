@@ -108,6 +108,8 @@
    (>= 1.3.0))
   (zarith
    (>= 1.13))
+  (ppxlib
+   (>= 0.33.0))
   (alcotest
    (and
     :with-test

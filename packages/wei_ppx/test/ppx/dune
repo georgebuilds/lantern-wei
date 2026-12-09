@@ -1,0 +1,10 @@
+(library
+ (name ppx_test)
+ (modules test_ppx)
+ (libraries wei)
+ (flags
+  (:standard -w -70))
+ (preprocess
+  (pps wei_ppx.ppx))
+ (preprocessor_deps
+  (file abi/erc20.json)))

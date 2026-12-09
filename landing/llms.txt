@@ -11,16 +11,16 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 - **M1 — merged.** Core primitives are on `main`.
 - **M2 — merged.** ABI witnesses and codec, ABI JSON, legacy/EIP-155/EIP-2930/EIP-1559/EIP-4844-envelope/EIP-7702 transactions, 65-byte signatures, EIP-191, EIP-712, and SIWE.
 - **M3 — merged.** Typed RPC requests and codecs, Multicall3, the Eio HTTP transport with retry and fallback, the provider, the wallet nonce manager, polling block and log watchers, and the Anvil differential suite.
-- **M4 — in review.** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
+- **M4 — merged.** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
 - **opam — not published.** There is no `opam install wei` flow yet. Build from source.
 
 ## Packages
 
 | Package | Role | Boundary | State |
 | --- | --- | --- | --- |
-| `wei` | Primitives, ABI, transactions, RPC codecs, signing, typed calls, and events | Pure. No IO, no Eio, Lwt, Async, HTTP, TLS, ppxlib, or Camavel. | M3 merged; M4 core in review |
-| `wei_eio` | Eio transports, provider, wallet, and watchers | May use Eio, HTTP, and TLS. No Lwt or Async. | M3 merged; M4 typed calls in review |
-| `wei_ppx` | `wei-bindgen` OCaml and TypeScript generation, plus the optional ppx | Build time only. No network IO, no Eio or Lwt. | M4 in review |
+| `wei` | Primitives, ABI, transactions, RPC codecs, signing, typed calls, and events | Pure. No IO, no Eio, Lwt, Async, HTTP, TLS, ppxlib, or Camavel. | M4 merged |
+| `wei_eio` | Eio transports, provider, wallet, and watchers | May use Eio, HTTP, and TLS. No Lwt or Async. | M4 merged |
+| `wei_ppx` | `wei-bindgen` OCaml and TypeScript generation, plus the optional ppx | Build time only. No network IO, no Eio or Lwt. | M4 merged |
 | `wei_camavel` | Optional Camavel overlay | The only package that may depend on Camavel. | Placeholder; targets OCaml 5.5 |
 
 Dependencies point one way: `wei_camavel` uses `wei_eio`, and both `wei_eio` and `wei_ppx` use `wei`. CI enforces the boundaries.
@@ -55,7 +55,7 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 - Polling block and log watchers with parent-hash reorg detection and `Log.Removed`.
 - Anvil differential suite and a CI job that installs Foundry.
 
-## M4 typed bindings (in review)
+## M4 typed bindings (merged)
 
 - `Wei.Call` and `Wei.Contract` with a mutability index: view and pure calls can be read, nonpayable and payable calls can be written, and misuse is a compile error.
 - `wei-bindgen ocaml` accepts a plain ABI array, Foundry and Hardhat artifacts, and solc standard JSON, and writes typed calls, event modules, and `decode_error`.
