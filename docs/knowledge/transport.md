@@ -31,6 +31,10 @@ A transport error is `{ endpoint; reason }`. The endpoint is a caller-supplied
 label, never a URL, because RPC URLs often contain API keys. The default label
 for `http` is the URI host, so the path and query never leak.
 
+`Transport.endpoints` exposes the underlying endpoints. A retry wrapper is
+transparent and a fallback is flattened. `Provider.create` uses it to require
+that every endpoint reports the same chain id at startup.
+
 ## HTTP and TLS
 
 `cohttp-eio` sends one POST per call. Each call uses a scoped switch, so the

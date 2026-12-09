@@ -248,9 +248,25 @@ let test_wait_for_receipt_timeout () =
               Alcotest.failf "unexpected error: %a" Wei.Error.pp error
           | Ok _ -> Alcotest.fail "a receipt timeout should fail"))
 
+let test_all_endpoints_chain_id () =
+  let first = mock (fun body -> result body (`String "0x1")) in
+  let second = mock (fun body -> result body (`String "0x2")) in
+  let transport = Wei_eio.Transport.fallback [ first; second ] in
+  (match Wei_eio.Provider.create ~chain_id:Z.one transport with
+  | Error (Wei.Error.Decode _) -> ()
+  | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+  | Ok _ -> Alcotest.fail "a mixed chain id should fail");
+  let same = mock (fun body -> result body (`String "0x1")) in
+  let transport = Wei_eio.Transport.fallback [ first; same ] in
+  match Wei_eio.Provider.create ~chain_id:Z.one transport with
+  | Ok _ -> ()
+  | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+
 let tests =
   [
     Alcotest.test_case "chain id" `Quick test_chain_id;
+    Alcotest.test_case "all endpoint chain ids" `Quick
+      test_all_endpoints_chain_id;
     Alcotest.test_case "balance" `Quick test_balance;
     Alcotest.test_case "read block" `Quick test_read_block;
     Alcotest.test_case "multicall" `Quick test_multicall;

@@ -1,6 +1,11 @@
 module Error = Wei.Error
 
-type t = { name : string; send : string -> (string, Error.transport) result }
+type t = {
+  name : string;
+  send : string -> (string, Error.transport) result;
+  children : t list option;
+}
+
 type https = Tls.Config.client
 
 let ensure_rng () =
@@ -133,7 +138,7 @@ let http ~net ~clock ?https ?(headers = []) ?timeout_s
             | Ok result -> result
             | Error `Timeout -> endpoint_error Timeout))
   in
-  { name; send }
+  { name; send; children = None }
 
 let of_fun ~name send =
   {
@@ -143,6 +148,7 @@ let of_fun ~name send =
         match send body with
         | Ok body -> Ok body
         | Error reason -> Error { endpoint = name; reason });
+    children = None;
   }
 
 let name transport = transport.name
@@ -193,7 +199,7 @@ let retry ~clock ?(policy = default_policy) transport =
     in
     attempt 1
   in
-  { name = transport.name; send }
+  { name = transport.name; send; children = Some [ transport ] }
 
 let fallback ?(rank = true) transports =
   let order = Atomic.make transports in
@@ -215,4 +221,9 @@ let fallback ?(rank = true) transports =
     in
     loop current
   in
-  { name; send }
+  { name; send; children = Some transports }
+
+let rec endpoints transport =
+  match transport.children with
+  | None -> [ transport ]
+  | Some children -> List.concat_map endpoints children
