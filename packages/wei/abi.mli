@@ -226,6 +226,15 @@ val decode : ?limits:limits -> 'a ty -> string -> ('a, error) result
     bytes, non-canonical offsets, non-zero padding, and out-of-range integers.
     Raises [Invalid_argument] when a limit is negative. *)
 
+val decode_tuple : ?limits:limits -> 'a ty -> string -> ('a, error) result
+(** [decode_tuple ?limits ty input] decodes the contents of a tuple or struct
+    witness without the outer offset that a single dynamic value carries.
+
+    Function outputs, event data, and custom error payloads are encoded as the
+    tuple of their values. Use this function for a multi-value tuple; for one
+    value, {!decode} is the right entry point. Raises [Invalid_argument] when
+    [ty] is not a record witness or a limit is negative. *)
+
 (** One event parameter, with its Solidity name and indexed flag. *)
 type event_param =
   | Event_param : { name : string; indexed : bool; ty : 'a ty } -> event_param

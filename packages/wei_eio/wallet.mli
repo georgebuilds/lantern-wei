@@ -18,7 +18,7 @@ type signer = {
 
 type t
 
-val create : ?nonces:Nonce.t -> Provider.t -> signer -> t
+val create : ?nonces:Nonce.t -> Provider_core.t -> signer -> t
 (** [create ?nonces provider signer] uses a fresh nonce manager unless one is
     supplied. Share one {!Nonce.t} between wallets that use the same provider
     and process. *)
@@ -31,13 +31,38 @@ val nonce : t -> (U256.t, Error.t) result
 
 val write :
   t ->
+  ?gas:U256.t ->
+  ?gas_price:U256.t ->
+  ([< `Nonpayable | `Payable ], 'a) Call.t ->
+  (Hash.t, Error.t) result
+(** [write wallet ?gas ?gas_price call] reserves a nonce, estimates the gas when
+    it is not supplied, reads [eth_gasPrice] when it is not supplied, builds a
+    legacy EIP-155 transaction, signs it, and submits it. The value is zero.
+
+    The call must be `` `Nonpayable `` or `` `Payable ``; a view or pure call is
+    a compile error. Use {!write_payable} to send ether. *)
+
+val write_payable :
+  t ->
+  value:U256.t ->
+  ?gas:U256.t ->
+  ?gas_price:U256.t ->
+  ([ `Payable ], 'a) Call.t ->
+  (Hash.t, Error.t) result
+(** [write_payable wallet ~value ?gas ?gas_price call] is {!write} with a
+    non-zero value allowed. The call must be `` `Payable ``, so a non-payable
+    function is a compile error. *)
+
+val write_builder :
+  t ->
   build:(nonce:U256.t -> (Transaction.unsigned, Error.t) result) ->
   (Transaction.signed * Hash.t, Error.t) result
-(** [write wallet ~build] reserves the next nonce, calls [build ~nonce], signs
-    the transaction, and submits its raw encoding. The result is the signed
-    transaction and the hash reported by the node.
+(** [write_builder wallet ~build] reserves the next nonce, calls [build ~nonce],
+    signs the transaction, and submits its raw encoding. The result is the
+    signed transaction and the hash reported by the node.
 
-    The build function is called again with a new nonce after a nonce error, so
-    it must be cheap and side-effect free. The nonce is not consumed when the
-    builder, the signer, or the node fails. A resubmission that the node reports
-    as already known is treated as success. *)
+    This is the low-level escape hatch for transaction types that a typed call
+    does not build. The build function is called again with a new nonce after a
+    nonce error, so it must be cheap and side-effect free. The nonce is not
+    consumed when the builder, the signer, or the node fails. A resubmission
+    that the node reports as already known is treated as success. *)

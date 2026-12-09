@@ -49,18 +49,20 @@ let provider =
   |> Result.get_ok
 
 let balance =
-  Wei_eio.Provider.read provider
-    (Wei.Rpc.Balance { address; block = Wei.Block.Latest })
+  Wei_eio.Provider.read provider (Erc20.balance_of token owner)
 ```
 
 `Provider.create` checks `eth_chainId` before the provider is returned.
-`Provider.multicall` runs a `Wei.Multicall.t` through `eth_call`, and
-`Provider.wait_for_receipt` polls for a receipt with an optional confirmation
-count.
+`Provider.read` takes a typed `Wei.Call.t`; `Provider.request_at` is the raw
+`Rpc.request` variant with a block tag. `Provider.multicall` runs a
+`Wei.Multicall.t` through `eth_call`, and `Provider.wait_for_receipt` polls
+for a receipt with an optional confirmation count.
 
 `Wei_eio.Nonce` keeps one mutex and one next nonce per address. `Wei_eio.Wallet`
-uses it to reserve a nonce, build, sign, and submit a transaction. The signer is
-a caller-provided record, so the wallet does not own key material in M3.
+uses it to reserve a nonce, build, sign, and submit a transaction. `Wallet.write`
+takes a typed nonpayable or payable call and `Wallet.write_payable` requires a
+value; `Wallet.write_builder` keeps the low-level transaction escape hatch. The
+signer is a caller-provided record, so the wallet does not own key material.
 Several processes sharing one key need external coordination; the local mutex
 cannot see another process's sends.
 

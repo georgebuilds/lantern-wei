@@ -307,6 +307,27 @@ let test_encode_call () =
    ^ "0000000000000000000000000000000000000000000000000000000000000001")
     (Hex.encode calldata)
 
+let test_decode_tuple () =
+  let pair =
+    Abi.tuple "Pair"
+      Abi.(
+        Cons
+          ( field "" bytes (fun (value, _) -> value),
+            Cons (field "" uint256 (fun (_, count) -> count), Nil) ))
+      (fun value count -> (value, count))
+  in
+  let data =
+    Abi.encode_args Abi.[ bytes; uint256 ] "hello" (u256 "5") |> Result.get_ok
+  in
+  (match Abi.decode_tuple pair data with
+  | Error error -> Alcotest.failf "decode_tuple: %a" Abi.pp_error error
+  | Ok (value, count) ->
+      Alcotest.(check string) "tuple bytes" "hello" value;
+      Alcotest.(check string) "tuple uint" "5" (U256.to_string count));
+  Alcotest.check_raises "a non-tuple witness is rejected"
+    (Invalid_argument "Abi.decode_tuple: not a record witness") (fun () ->
+      ignore (Abi.decode_tuple Abi.uint256 ""))
+
 (* Round-trip properties. *)
 
 type packed = Pack : 'a Abi.ty * 'a -> packed
@@ -424,6 +445,7 @@ let tests =
     Alcotest.test_case "events" `Quick test_events;
     Alcotest.test_case "reverts" `Quick test_reverts;
     Alcotest.test_case "encode_call" `Quick test_encode_call;
+    Alcotest.test_case "decode_tuple" `Quick test_decode_tuple;
     qcheck "roundtrip property" roundtrip_property;
     qcheck "selector property" selector_property;
   ]

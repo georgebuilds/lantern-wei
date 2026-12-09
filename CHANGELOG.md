@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### M4 typed bindings
+
+- Added `Wei.Call` and `Wei.Contract`: typed calls with a target, selector,
+  deferred encoder, return decoder, and a mutability index. `Wei_eio.Provider.read`
+  accepts only view and pure calls; `Wallet.write` accepts only nonpayable and
+  payable calls; `Wallet.write_payable` accepts only payable calls. `Wei_eio`
+  now exposes `Provider_core` so the wallet's provider type is nameable, and
+  `Wallet.write_builder` keeps the low-level transaction escape hatch.
+- Added `Wei.Event` with topic checks, indexed value and hash decoding,
+  non-indexed data decoding, and filter topic construction.
+- Added `Wei.Abi.decode_tuple` for function outputs, event data, and custom
+  error payloads that contain several values.
+- Added the `wei-bindgen` generator with `ocaml` and `typescript` subcommands.
+  It accepts a plain ABI array, Foundry and Hardhat artifacts, and solc
+  standard JSON. The OCaml output covers typed calls, event modules with
+  `filter` and `decode`, generated error types with `decode_error`, overload
+  suffixing, reserved-word renaming, anonymous positional fields, and runtime
+  tuple and fixed-array length checks.
+- Added binding corpora for ERC-20, ERC-721, ERC-1155, Uniswap V3 pool and
+  router, Multicall3, ProxyAdmin, TransparentUpgradeableProxy, and an event
+  and error ABI.
+- Added cram compile-fail tests for the four rejected programs in the plan and
+  an Anvil end-to-end test that reads a generated ERC-20 balance, writes a
+  transfer, filters and decodes a log, and decodes a custom revert.
+
 ### M3 RPC core
 
 - Added `Wei.Rpc`, a typed request GADT with pure encoders and decoders for

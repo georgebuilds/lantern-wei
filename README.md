@@ -5,14 +5,16 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M3 complete.** The `wei` package implements Keccak-256, hex,
+> **Status: M4 in progress.** The `wei` package implements Keccak-256, hex,
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
 > requests with pure codecs, and Multicall3. `wei_eio` provides the Eio HTTP
 > transport with retry, fallback, and system TLS, the provider, the nonce
 > manager, the write pipeline behind a caller-provided signer, and polling
-> block and log watchers with reorg detection. Typed bindings (M4), WebSocket
+> block and log watchers with reorg detection. `wei_ppx` provides the
+> `wei-bindgen` generator for typed OCaml bindings. The TypeScript emitter and
+> the optional ppx follow in the next M4 pull requests. WebSocket
 > (M3b), keystore and KMS signers (M5), and the Camavel overlay (M6) are later
 > milestones. Nothing is published on opam yet.
 
@@ -22,7 +24,7 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 | --- | --- | --- | --- |
 | `wei` | [`packages/wei`](packages/wei) | Primitives, ABI, transactions, RPC codecs, and signing | Pure: it does not perform IO or depend on Eio |
 | `wei_eio` | [`packages/wei_eio`](packages/wei_eio) | HTTP transports, provider, nonce manager, and watchers | Eio only: it does not depend on Lwt |
-| `wei_ppx` | [`packages/wei_ppx`](packages/wei_ppx) | Typed contract bindings from ABI JSON or solc artifacts | Build time: it does not perform network IO |
+| `wei_ppx` | [`packages/wei_ppx`](packages/wei_ppx) | `wei-bindgen` typed OCaml bindings | Build time: it does not perform network IO |
 | `wei_camavel` | [`overlays/wei_camavel`](overlays/wei_camavel) | Optional [Camavel](https://github.com/georgebuilds/camavel) integration | The only package that may depend on Camavel |
 
 Dependencies point in one direction: `wei_camavel` uses `wei_eio`, and both
@@ -64,6 +66,10 @@ The `wei` package currently exports:
   method-specific payloads.
 - `Wei.Error`: transport, JSON-RPC, revert, decode, encode, and signer errors,
   with endpoint labels that never carry a URL.
+- `Wei.Call` and `Wei.Contract`: typed contract calls with a mutability index,
+  and the target-address handle used by generated bindings.
+- `Wei.Event`: topic checks, indexed value and hash decoding, non-indexed data
+  decoding with `Abi.decode_tuple`, and event filter construction.
 - `Wei.Multicall`: an applicative Multicall3 encoder and decoder with
   `aggregate3`, `aggregate3Value`, per-call outcomes, and revert
   classification.
@@ -71,15 +77,22 @@ The `wei` package currently exports:
   transport-only fallback, retry with jitter and `Retry-After`, and `of_fun`
   mocks.
 - `Wei_eio.Provider`: chain id checks, typed requests, block-tag reads,
-  Multicall3, and receipt polling.
+  typed `Provider.read` calls, Multicall3, receipt polling, and the
+  `Provider.write` helpers that delegate to `Wallet`.
 - `Wei_eio.Nonce` and `Wei_eio.Wallet`: per-address nonce management and a
-  write pipeline with a caller-provided signer.
+  write pipeline with a caller-provided signer. `Wallet.write` takes a typed
+  nonpayable or payable call; `Wallet.write_payable` requires a value;
+  `Wallet.write_builder` is the low-level escape hatch.
 - `Wei_eio.Watch`: polling block and log watchers with parent-hash reorg
   detection and `Log.Added` and `Log.Removed` events.
+- `wei-bindgen`: the `ocaml` subcommand generates typed calls, event modules,
+  and `decode_error`.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of
-`ethereum/tests` with their licenses.
+`ethereum/tests` with their licenses. The binding corpus uses pinned
+OpenZeppelin and Uniswap artifacts with their licenses, listed in
+`packages/wei_ppx/test/abi/README.md`.
 
 ## Security and fuzzing
 
@@ -137,7 +150,8 @@ knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
 ```
 
 The Anvil differential suite runs when `anvil` is on `PATH` or `ANVIL_BIN` is
-set. Without either, it prints a skip notice and exits successfully:
+set. Without either, it prints a skip notice and exits successfully. The suite
+also exercises generated bindings end to end, so it needs the corpus build:
 
 ```sh
 PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe

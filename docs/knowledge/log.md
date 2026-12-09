@@ -2,6 +2,19 @@
 
 ## 2026-12-09
 
+- Added [typed bindings, events, and TypeScript](bindings.md): the
+  `wei-bindgen` generator with four input formats, typed calls with a
+  mutability index, generated event filters and decoders, generated custom
+  error decoding, the viem TypeScript emitter, and the optional
+  `%wei.contract` ppx.
+- Added `Wei.Call`, `Wei.Contract`, `Wei.Event`, and `Abi.decode_tuple`.
+- Added generated-binding coverage for ERC-20, ERC-721, ERC-1155, a Uniswap V3
+  pool and router, Multicall3, a proxy admin, a transparent proxy, and a small
+  event/error ABI.
+- Added cram compile-fail tests for the four rejected programs in the plan, a
+  viem type-check CI job, and an Anvil end-to-end test that reads a balance,
+  writes a transfer, filters and decodes a log, and decodes a custom revert.
+
 - Added the [Anvil differential suite](differential.md), a Foundry CI job, and
   the new Eio, HTTP, TLS, and URI lower bounds in the oldest-dependencies job.
 - Added [polling watchers](watchers.md): block delivery, parent-hash reorg
@@ -54,3 +67,4 @@
 - Gave every domain its own libsecp256k1 signing context via `Domain.DLS`,
   removing concurrent use of one context; `Signature.randomize` now seeds the
   calling domain and future domains.
+

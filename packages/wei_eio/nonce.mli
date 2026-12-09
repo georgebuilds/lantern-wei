@@ -19,7 +19,7 @@ val create : unit -> t
 
 val with_nonce :
   t ->
-  Provider.t ->
+  Provider_core.t ->
   Address.t ->
   (nonce:U256.t -> ('a, Error.t) result) ->
   ('a, Error.t) result
@@ -29,7 +29,7 @@ val with_nonce :
     once. The callback must be idempotent with respect to the nonce it receives;
     it is called again with a new nonce after a resync. *)
 
-val resync : t -> Provider.t -> Address.t -> (U256.t, Error.t) result
+val resync : t -> Provider_core.t -> Address.t -> (U256.t, Error.t) result
 (** [resync manager provider address] reads the pending nonce and makes it the
     next nonce. *)
 

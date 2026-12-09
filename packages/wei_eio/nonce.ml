@@ -36,7 +36,8 @@ let is_nonce_error = function
 
 let pending_nonce provider address =
   match
-    Provider.request provider (Rpc.Nonce { address; block = Block.Pending })
+    Provider_core.request provider
+      (Rpc.Nonce { address; block = Block.Pending })
   with
   | Error _ as error -> error
   | Ok value -> (

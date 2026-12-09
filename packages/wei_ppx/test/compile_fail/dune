@@ -1,0 +1,13 @@
+(executable
+ (name check_rejections)
+ (libraries wei wei_eio wei_ppx))
+
+(cram
+ (deps
+  check_rejections.exe
+  abi/erc20.json
+  rejections/read_transfer.ml
+  rejections/write_view.ml
+  rejections/write_payable_transfer.ml
+  rejections/swapped_args.ml
+  rejections/valid_usage.ml))

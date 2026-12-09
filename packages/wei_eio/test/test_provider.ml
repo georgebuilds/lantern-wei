@@ -116,7 +116,7 @@ let test_read_block () =
   | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
   | Ok provider -> (
       match
-        Wei_eio.Provider.read ~block:Block.Finalized provider
+        Wei_eio.Provider.request_at ~block:Block.Finalized provider
           (Rpc.Balance
              {
                address = address ("0x" ^ String.make 40 'a');

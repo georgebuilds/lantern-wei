@@ -1,0 +1,66 @@
+[
+  {
+    "type": "function",
+    "name": "set",
+    "inputs": [
+      {
+        "name": "key",
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "type": "bytes"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "event",
+    "name": "DataStored",
+    "inputs": [
+      {
+        "name": "key",
+        "type": "string",
+        "indexed": true
+      },
+      {
+        "name": "value",
+        "type": "bytes",
+        "indexed": false
+      },
+      {
+        "name": "count",
+        "type": "uint256",
+        "indexed": false
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "Anon",
+    "inputs": [
+      {
+        "name": "key",
+        "type": "string",
+        "indexed": true
+      }
+    ],
+    "anonymous": true
+  },
+  {
+    "type": "error",
+    "name": "NotAllowed",
+    "inputs": [
+      {
+        "name": "account",
+        "type": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "Empty"
+  }
+]

@@ -2,3 +2,12 @@
 ; compiler than the standalone packages do.
 
 (dirs packages)
+
+; The standalone packages do not emit Melange output. The shared lantern CI
+; command still names @melange, so the alias tracks the ordinary build instead
+; of failing as an undefined alias.
+
+(alias
+ (name melange)
+ (deps
+  (alias all)))

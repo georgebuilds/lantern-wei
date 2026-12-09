@@ -16,7 +16,8 @@ typed requests from `Wei.Rpc`, so no JSON is assembled by hand.
 ```ocaml
 Provider.create : ?chain_id:Z.t -> Transport.t -> (t, Error.t) result
 Provider.request : t -> 'a Rpc.request -> ('a, Error.t) result
-Provider.read : t -> ?block:Block.tag -> 'a Rpc.request -> ('a, Error.t) result
+Provider.request_at : t -> ?block:Block.tag -> 'a Rpc.request -> ('a, Error.t) result
+Provider.read : t -> ?block:Block.tag -> ([< `View | `Pure ], 'a) Call.t -> ('a, Error.t) result
 Provider.multicall : t -> ?block:Block.tag -> 'a Multicall.t -> ('a, Error.t) result
 Provider.wait_for_receipt : t -> clock:_ Eio.Time.clock -> ... -> Hash.t -> (Receipt.t, Error.t) result
 ```

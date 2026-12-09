@@ -1,0 +1,5 @@
+(test
+ (name test_generator)
+ (modules test_generator)
+ (package wei_ppx)
+ (libraries wei wei_ppx zarith alcotest))
