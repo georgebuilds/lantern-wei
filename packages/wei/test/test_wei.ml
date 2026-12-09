@@ -10,6 +10,8 @@ let () =
       ("abi", Test_abi.tests);
       ("abi_json", Test_abi_json.tests);
       ("transaction", Test_transaction.tests);
+      ("multicall", Test_multicall.tests);
+      ("rpc", Test_rpc.tests);
       ("message", Test_message.tests);
       ("typed_data", Test_typed_data.tests);
       ("siwe", Test_siwe.tests);

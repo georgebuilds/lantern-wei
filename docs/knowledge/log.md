@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- Added the [RPC types and Multicall](rpc.md): typed request GADT, block, log,
+  receipt, fee-history, and transaction codecs, the shared error taxonomy,
+  recorded JSON fixtures, and the Multicall3 applicative with `aggregate3` and
+  `aggregate3Value`.
 - Applied the M2 idiom review follow-up: SIWE duplicate optional fields report
   `Duplicate_field`; decimal parsing in `U256`/`I256` is capped at 78 digits;
   `Typed_data.of_json` enforces `max_depth` on structs; the provably safe

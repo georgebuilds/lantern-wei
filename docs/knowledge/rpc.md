@@ -1,0 +1,109 @@
+---
+type: "architecture"
+title: "RPC Types and Multicall"
+description: "Pure JSON-RPC request values, response codecs, and the Multicall3 applicative."
+tags: ["architecture", "rpc", "multicall", "m3"]
+status: "stable"
+---
+
+# RPC Types and Multicall
+
+`Wei.Rpc`, `Wei.Block`, `Wei.Log`, `Wei.Receipt`, `Wei.Error`, and
+`Wei.Multicall` are the pure half of the M3 provider. They do not perform IO,
+read the clock, or draw entropy. `wei_eio` moves the encoded bytes, so every
+codec is tested from recorded JSON with no network.
+
+## Request values
+
+`Rpc.request` is a GADT whose index is the decoded result type. A request value
+carries the method name, the parameter list, and the decoder:
+
+```ocaml
+type _ request =
+  | Chain_id : Z.t request
+  | Balance : { address : Address.t; block : Block.tag } -> U256.t request
+  | Call : { call : Call.t; block : Block.tag } -> string request
+  | ...
+```
+
+`Rpc.encode ~id` produces the JSON-RPC object and `Rpc.decode` consumes the
+`result` member. `Rpc.decode_response` checks the id and maps an error object to
+`Error.Rpc`, or to `Error.Reverted` when `eth_call` or `eth_estimateGas`
+returns revert data that `Abi.decode_revert` recognizes.
+
+Covered methods: `eth_chainId`, `eth_blockNumber`, `eth_getBalance`,
+`eth_getTransactionCount`, `eth_gasPrice`, `eth_feeHistory`, `eth_call`,
+`eth_estimateGas`, `eth_sendRawTransaction`, `eth_getTransactionByHash`,
+`eth_getTransactionReceipt`, `eth_getLogs`, `eth_getBlockByNumber`, and
+`eth_getBlockByHash`.
+
+`Rpc.at_block` replaces the block tag of a state read. It affects only the
+requests that have a block parameter; other requests are returned unchanged.
+
+## Errors
+
+`Error.t` keeps five primary cases: transport, JSON-RPC, revert, decode, and
+signer. Request argument encoding adds a sixth `Encode` case so that a bad call
+value does not masquerade as a response decoding failure.
+
+A transport error carries an endpoint label, never a URL, because RPC URLs
+often contain API keys. `Error.is_retryable` is true for timeouts, connection
+failures, HTTP 408, 429, and 5xx, and JSON-RPC rate-limit errors. A revert is an
+answer, not a transient fault.
+
+## Blocks, logs, and receipts
+
+- `Block.tag` is a closed variant of the five named tags plus a concrete number.
+- A block value is a header plus transaction hashes. Full transaction objects
+  are not decoded in M3; `eth_getBlockByNumber` and `eth_getBlockByHash` are
+  requested with `false`.
+- A log carries its block and transaction attribution. A filter models each
+  topic position as `Any`, `One`, or `Any_of`; the address list is an OR.
+- A receipt keeps the status as `Success`, `Failure`, or `Unknown` so that a
+  pre-Byzantium post-state root is not silently treated as success.
+
+Decoders require the standard fields and tolerate unknown ones. That follows
+the forward-compatibility rule in the plan: a new node field must not break an
+older client.
+
+## Multicall3
+
+`Multicall.t` is an applicative tree. `let+` and `and+` combine calls with
+different result types into one `aggregate3` request. A call carries the target,
+the ABI witness for its result, the function name and parameters, and a function
+that applies the curried ABI encoder:
+
+```ocaml
+let+ balance =
+  Multicall.call ~target:usdc ~name:"balanceOf" ~returns:Abi.uint256
+    Abi.[ address ] (fun encode -> encode owner)
+and+ supply =
+  Multicall.call ~target:usdc ~name:"totalSupply" ~returns:Abi.uint256
+    Abi.[] Fun.id
+in
+(balance, supply)
+```
+
+The `apply` function is necessary because `Abi.encode_call` returns a curried
+function whose type is the parameter list's first index. A single existential
+argument cannot be applied to that function inside `Multicall`; passing the
+continuation keeps the types aligned and lets zero-argument calls use `Fun.id`.
+
+- `aggregate3` is used when no call carries a value.
+- `aggregate3Value` is used when any call carries a value; calls without one
+  encode zero.
+- `outcomes` decodes the raw `(bool, bytes)[]` so a caller can inspect every
+  sub-call.
+- `decode` returns the first failed or undecodable sub-call as `Call_failed` or
+  `Decode`. `allow_failure` defaults to true; it controls whether the
+  Multicall3 contract continues after a failure.
+- `total_value` sums the values and returns `Value_overflow` instead of raising.
+
+## Testing
+
+`packages/wei/test/fixtures/rpc` holds recorded JSON for a block, receipt, log
+array, fee history, and transaction. `test_rpc.ml` checks request encoding,
+response decoding, the revert classification, and the block tag codec.
+`test_multicall.ml` checks both selectors, `aggregate3` and `aggregate3Value`
+encoding, the applicative decode, per-call failure, result counts, and value
+overflow.

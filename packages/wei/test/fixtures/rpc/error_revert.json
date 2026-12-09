@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "error": {
+    "code": 3,
+    "message": "execution reverted",
+    "data": "0xdeadbeef0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}

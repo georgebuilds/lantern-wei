@@ -26,3 +26,4 @@ x-knopher:
 - [Transactions and Signatures](transactions.md)
 - [EIP-191 and EIP-712 Messages](messages.md)
 - [SIWE Messages](siwe.md)
+- [RPC Types and Multicall](rpc.md)
