@@ -1,0 +1,133 @@
+(* Transaction vectors generated with ethers 6.17.0 from the fixed keys below.
+   scripts/generate-transaction-vectors.mjs reproduces them. They are
+   independent of this library and cover every envelope type. *)
+
+type transaction = {
+  name : string;
+  raw : string;
+  hash : string;
+  sender : string;
+  chain_id : string option;
+  signing_hash : string;
+}
+
+let transactions =
+  [
+    {
+      name = "legacy_pre155";
+      raw =
+        "0xf86507843b9aca0082520894000000000000000000000000000000000000dead823039801ca08422f279378cea514ca974a55fdf9332c18b11c1e991a181b77f8815dd675670a07e9461ea42553cd6f211818b1d7a006a05b755f65774f44ec6992a4f5e32be8e";
+      hash =
+        "0x3094634376c98066d4f2e00728ee105048dd63d014dc6b8173e5175aff7ebe60";
+      sender = "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
+      chain_id = None;
+      signing_hash =
+        "0x82c8d7e3b2451aba3561637f47c6e20f523acaf26ba9837907ff7016f3f29bc7";
+    };
+    {
+      name = "legacy_eip155";
+      raw =
+        "0xf86507843b9aca0082520894000000000000000000000000000000000000dead8230398026a05d88a9b252d88993b86d0dac44874d14bb30112d4466a9049de81ed521317f9fa0669f765a362c54bfb0ad35e58c0fdf69045e25e42d414b41fdf7b5398a6349a1";
+      hash =
+        "0x9786f0bca2b5d86a78369d4435f90967bac4d92bdaa979fd20fae7f229c8b8bf";
+      sender = "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
+      chain_id = Some "1";
+      signing_hash =
+        "0x94ddb02a2a36f0b454f40da003843bf28a96cd1563a7cf6506c02152b8270123";
+    };
+    {
+      name = "legacy_create";
+      raw =
+        "0xf859808477359400830186a080808560016001558401546d72a0c3c467be52a1891f7f719b0be34d7229b91bf3a8a57aa1e2bc2c8e15c30c6e7ca039e292a1cccfacb7c6ac5864ea498b96a425aac7f0ef475293af500fbb5e10b7";
+      hash =
+        "0x9246b0376880be0c462c0f8d43f01648fd27a54a73a6c72b368bd7b10c8cba11";
+      sender = "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
+      chain_id = Some "11155111";
+      signing_hash =
+        "0x0845d36328b40b0700ef2c57af96f2974055a627be939e0565cf4b9b364fc002";
+    };
+    {
+      name = "eip2930_access";
+      raw =
+        "0x01f8c501038459682f0082c35094000000000000000000000000000000000000beef8084deadbeeff85bf85994000000000000000000000000000000000000cafef842a00000000000000000000000000000000000000000000000000000000000000001a0000000000000000000000000000000000000000000000000000000000000000201a081b131e17542d809a0be036fa7cac094fed588e2aa2eff769fd3f954cd945464a015767023c2c5d5b5b519c20ad3b7c6df03089e4da0f141aa50dc0560e5561e6f";
+      hash =
+        "0x778cef79867a8c23956affdbb184a3149aff1e39da1e253ddeb5799df749ef9c";
+      sender = "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
+      chain_id = Some "1";
+      signing_hash =
+        "0x0a50e1bc61652b17862a19f011f3a0fb638dbc68dbc052eb6586fe8fab40a720";
+    };
+    {
+      name = "eip1559_create";
+      raw =
+        "0x02f8590109843b9aca0084b2d05e0083030d40802a821234c080a0cae4e2347e16d032e9232251327f240efc6d6b51f1bb00838cdfe54e386b145fa06e828024128067beef0e0a19253a719e9a84a9ae8b50f82a007ab7ba8dbc9a58";
+      hash =
+        "0xb866254c1235034cdfb38b2f919808e4e4271fe295f671d71888eecc6b4463d7";
+      sender = "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
+      chain_id = Some "1";
+      signing_hash =
+        "0xa0336d7508b56b7877934feac7229023a0ba3b1ad6f36716588d360a43c22c72";
+    };
+    {
+      name = "eip4844_two_blobs";
+      raw =
+        "0x03f8b5010b843b9aca0084ee6b2800830186a094000000000000000000000000000000000000dead8080c085012a05f200f842a00100000000000000000000000000000000000000000000000000000000000001a0010000000000000000000000000000000000000000000000000000000000000201a0145383c78de71a10b8b7a2cf92a4b49dfe3988be20973e7d7ca93f8f4c7884bca002753c03d72e99ca0ea4a5304f5cc0aebf2207ecadf01f99885cf2a381d61339";
+      hash =
+        "0x0bd2312e7563dba9992edcbbe206be00adf9244ee36c8cc51c2e303fb38e6144";
+      sender = "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
+      chain_id = Some "1";
+      signing_hash =
+        "0x01478110782007224b915b39209a4386647ead7dcd52495da3e58b7cec5e6c2f";
+    };
+    {
+      name = "eip7702_two_authorizations";
+      raw =
+        "0x04f90126010d843b9aca0085012a05f200830493e094000000000000000000000000000000000000dead8080c0f8b8f85a0194000000000000000000000000000000000000beef8080a0fae32119a4a981ff3e208577ada0a065d66036871e13976033fb6ecaee799edca04d29caf852ed83e03b660e514e3e900ce916cfd3edc0465f27a1559a308d2adff85a8094000000000000000000000000000000000000cafe0501a0c4d1e8534c065615c7f0de8df54e2a29dc2dfa09792269e10304a7a891644971a011bab8ca9a3d5c426bcd22e3930fba94e36aee8201f2f5bb0e0b3ec149d9086b01a08b055eb88d7cda6bd739724bcbd3328cc3efebfdeb5c4e4cc9479df0a24c9dfea009ece27022cd24d98c9c323a500a0d6c6770034dab335f6a0e62639558d4286c";
+      hash =
+        "0x18988fe52ac3f4f9367a75048a9483782aaa4355e1b39f043a45572df395c849";
+      sender = "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
+      chain_id = Some "1";
+      signing_hash =
+        "0x2e1cb4ae41e2d2d8506581c44b55f39c342900a2bfd3b664a34ee5dbe0615494";
+    };
+  ]
+
+type authorization_vector = {
+  name : string;
+  chain_id : string;
+  address : string;
+  nonce : string;
+  hash : string;
+  signer : string;
+  r : string;
+  s : string;
+  y_parity : int;
+}
+
+let authorizations =
+  [
+    {
+      name = "authorization_chain1";
+      chain_id = "1";
+      address = "0x000000000000000000000000000000000000beef";
+      nonce = "0";
+      hash =
+        "0x24370217caa8d5c117cc47e4dc3e9b0e36a30f8fefb890d27fd91bb558f1f6ea";
+      signer = "0x2e988a386a799f506693793c6a5af6b54dfaabfb";
+      r = "0xfae32119a4a981ff3e208577ada0a065d66036871e13976033fb6ecaee799edc";
+      s = "0x4d29caf852ed83e03b660e514e3e900ce916cfd3edc0465f27a1559a308d2adf";
+      y_parity = 0;
+    };
+    {
+      name = "authorization_chain0";
+      chain_id = "0";
+      address = "0x000000000000000000000000000000000000cafe";
+      nonce = "5";
+      hash =
+        "0x1fb069c35f76a28042cc63495c676112a0dce72d5bfe54a55af8ebd708f4d404";
+      signer = "0x2e988a386a799f506693793c6a5af6b54dfaabfb";
+      r = "0xc4d1e8534c065615c7f0de8df54e2a29dc2dfa09792269e10304a7a891644971";
+      s = "0x11bab8ca9a3d5c426bcd22e3930fba94e36aee8201f2f5bb0e0b3ec149d9086b";
+      y_parity = 1;
+    };
+  ]

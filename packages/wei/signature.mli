@@ -34,6 +34,9 @@ type error =
   | Invalid_public_key  (** The public key is not a valid curve point. *)
   | Invalid_secret_key  (** The secret key is not a valid scalar. *)
   | Invalid_seed  (** A context randomization seed is not exactly 32 bytes. *)
+  | Invalid_v of int
+      (** The [v] byte of a 65-byte signature is not 0, 1, 27, or 28. *)
+  | Invalid_length of int  (** A 65-byte signature has the wrong length. *)
   | Recovery_failed  (** The recovery id does not produce a curve point. *)
 
 val of_r_s : r:U256.t -> s:U256.t -> parity:parity -> (t, error) result
@@ -69,6 +72,20 @@ val of_der : string -> (components, error) result
 
 val to_der : components -> string
 (** [to_der components] is the strict DER encoding. *)
+
+val of_bytes : string -> (t, error) result
+(** [of_bytes bytes] parses the 65-byte [r || s || v] format used by [eth_sign]
+    and [personal_sign].
+
+    [v] must be [0] or [1] (the parity used by typed data and some wallets) or
+    [27] or [28] (the legacy convention). Any other value is rejected. A high
+    [s] is accepted, because old wallets produced such message signatures and
+    EIP-2 applies to transactions. Unlike {!verify}, this function does not
+    enforce low [s]. *)
+
+val to_bytes : t -> string
+(** [to_bytes signature] is the 65-byte [r || s || v] format with [v = 27] or
+    [28]. A high [s] is normalized first and the parity is flipped to match. *)
 
 val of_compact : string -> (t, error) result
 (** [of_compact bytes] parses a 64-byte

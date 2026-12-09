@@ -296,6 +296,61 @@ let test_randomize () =
   | Error Signature.Invalid_seed -> ()
   | _ -> Alcotest.fail "short randomization seed accepted"
 
+let test_65_byte () =
+  let signature = Signature.sign (secret private_key) digest in
+  let bytes = Signature.to_bytes signature in
+  Alcotest.(check int) "length" 65 (String.length bytes);
+  let v = Char.code bytes.[64] in
+  Alcotest.(check bool) "v is 27 or 28" true (v = 27 || v = 28);
+  (match Signature.of_bytes bytes with
+  | Ok parsed ->
+      Alcotest.(check bool) "roundtrip" true (equal_signature signature parsed)
+  | Error error ->
+      Alcotest.failf "65-byte parse failed: %a" Signature.pp_error error);
+  let with_v value = String.sub bytes 0 64 ^ String.make 1 (Char.chr value) in
+  List.iter
+    (fun value ->
+      match Signature.of_bytes (with_v value) with
+      | Ok parsed ->
+          let expected =
+            if value = 0 || value = 27 then Signature.Even else Signature.Odd
+          in
+          Alcotest.(check string)
+            "parity" (parity_name expected)
+            (parity_name (Signature.parity parsed))
+      | Error error ->
+          Alcotest.failf "v = %d was rejected: %a" value Signature.pp_error
+            error)
+    [ 0; 1; 27; 28 ];
+  List.iter
+    (fun value ->
+      match Signature.of_bytes (with_v value) with
+      | Error (Signature.Invalid_v _) -> ()
+      | _ -> Alcotest.failf "v = %d was accepted" value)
+    [ 2; 26; 29; 35; 255 ];
+  (match Signature.of_bytes (String.sub bytes 0 64) with
+  | Error (Signature.Invalid_length 64) -> ()
+  | _ -> Alcotest.fail "64-byte signature was accepted");
+  let high_s =
+    U256.of_z (Z.sub order (U256.to_z (Signature.s signature))) |> Result.get_ok
+  in
+  let high =
+    Signature.of_r_s ~r:(Signature.r signature) ~s:high_s ~parity:Signature.Even
+    |> Result.get_ok
+  in
+  let high_bytes = Signature.to_bytes high in
+  match Signature.of_bytes high_bytes with
+  | Ok parsed ->
+      Alcotest.(check bool)
+        "to_bytes normalizes high s" true
+        (Signature.is_low_s parsed);
+      Alcotest.(check bool)
+        "normalized signature matches" true
+        (equal_signature (Signature.normalize_low_s high) parsed)
+  | Error error ->
+      Alcotest.failf "normalized 65-byte parse failed: %a" Signature.pp_error
+        error
+
 let qcheck name test = Qcheck_support.run name test
 
 let tests =
@@ -308,5 +363,6 @@ let tests =
     Alcotest.test_case "scalar bounds" `Quick test_bounds;
     Alcotest.test_case "compressed public key" `Quick test_compressed_public_key;
     Alcotest.test_case "context randomization" `Quick test_randomize;
+    Alcotest.test_case "65-byte format" `Quick test_65_byte;
     qcheck "recovery property" recovery_property;
   ]

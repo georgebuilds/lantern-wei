@@ -12,6 +12,8 @@ type error =
   | Invalid_public_key
   | Invalid_secret_key
   | Invalid_seed
+  | Invalid_v of int
+  | Invalid_length of int
   | Recovery_failed
 
 let pp_error ppf = function
@@ -23,6 +25,11 @@ let pp_error ppf = function
   | Invalid_secret_key -> Format.pp_print_string ppf "invalid secret key"
   | Invalid_seed ->
       Format.pp_print_string ppf "blindness seed must be exactly 32 bytes"
+  | Invalid_v v ->
+      Format.fprintf ppf
+        "signature v must be 0, 1, 27, or 28 for the 65-byte format, got %d" v
+  | Invalid_length length ->
+      Format.fprintf ppf "expected a 65-byte signature, got %d bytes" length
   | Recovery_failed -> Format.pp_print_string ppf "signature recovery failed"
 
 let order =
@@ -83,6 +90,30 @@ let of_compact bytes =
     | Error _ -> Error Invalid_compact
     | Ok signature ->
         if is_low_s signature then Ok signature else Error Invalid_compact
+
+let of_bytes bytes =
+  if String.length bytes <> 65 then Error (Invalid_length (String.length bytes))
+  else
+    let r = U256.of_be_bytes (String.sub bytes 0 32) |> Result.get_ok in
+    let s = U256.of_be_bytes (String.sub bytes 32 32) |> Result.get_ok in
+    let v = Char.code bytes.[64] in
+    match v with
+    | 0 | 27 -> (
+        match of_r_s ~r ~s ~parity:Even with
+        | Ok signature -> Ok signature
+        | Error _ as error -> error)
+    | 1 | 28 -> (
+        match of_r_s ~r ~s ~parity:Odd with
+        | Ok signature -> Ok signature
+        | Error _ as error -> error)
+    | _ -> Error (Invalid_v v)
+
+let to_bytes signature =
+  let signature = normalize_low_s signature in
+  let v = match signature.parity with Even -> 27 | Odd -> 28 in
+  U256.to_be_bytes signature.r
+  ^ U256.to_be_bytes signature.s
+  ^ String.make 1 (Char.chr v)
 
 let to_compact signature =
   let signature = normalize_low_s signature in

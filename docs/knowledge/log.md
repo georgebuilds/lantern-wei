@@ -15,3 +15,7 @@
 - Added [ABI JSON and contract descriptions](abi-json.md): bounded parsing of
   functions, events, errors, constructors, fallback, and receive entries;
   canonicalization of aliases, tuples, and arrays; and independent fixtures.
+- Added [transactions and signatures](transactions.md): legacy, EIP-155,
+  EIP-2930, EIP-1559, EIP-4844 envelopes, EIP-7702 authorizations, strict
+  decoding, the 65-byte signature format, and `ethereum/tests`
+  `TransactionTests` conformance.

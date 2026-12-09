@@ -9,5 +9,6 @@ let () =
       ("rlp", Test_rlp.tests);
       ("abi", Test_abi.tests);
       ("abi_json", Test_abi_json.tests);
+      ("transaction", Test_transaction.tests);
       ("signature", Test_signature.tests);
     ]
