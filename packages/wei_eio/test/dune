@@ -38,6 +38,14 @@
  (flags
   (:standard -open Wei)))
 
+(test
+ (name test_signature)
+ (modules test_signature)
+ (package wei_eio)
+ (libraries wei wei_eio yojson eio eio.mock alcotest)
+ (flags
+  (:standard -open Wei)))
+
 (rule
  (targets test_token.ml test_token.mli)
  (action

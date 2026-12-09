@@ -72,6 +72,11 @@ verification, wrong signers, and each malformed shape.
 ## Out of scope
 
 - Storing and consuming nonces, and checking the time window against a clock.
-- Comparing the domain, URI, or chain ID with server configuration.
-- EIP-1271 smart-account verification, which needs IO.
-- Session creation, CSRF protection, and rate limits: M6 and Camavel.
+  `Wei_eio.Siwe` checks a message against an explicitly supplied expectation,
+  and `Wei_camavel.Siwe` owns the session nonce and the clock.
+- Comparing the domain, URI, or chain ID with server configuration in the pure
+  core. `Wei_eio.Siwe` performs those checks.
+- EIP-1271 smart-account verification. `Wei_eio.Eip1271` makes the provider
+  call; `Wei_camavel.Siwe` uses it after recovery fails.
+- Session creation, CSRF protection, and rate limits: these belong to Camavel
+  and `wei_camavel`.

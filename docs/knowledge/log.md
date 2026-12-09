@@ -8,6 +8,11 @@
   `WEI_CHAIN_ID`, `WEI_SIWE_DOMAIN`, and keystore-file signer configuration.
   The overlay is a separate Dune project, pinned against Camavel commit
   `65a58d7`, and is not published to opam.
+- Added [Sign-In with Ethereum](camavel-overlay.md) to the overlay:
+  single-use session nonces, `POST /siwe/nonce`, `POST /siwe/verify`, Camavel
+  CSRF and rate limits, EIP-4361 field and time checks, EIP-1271 contract
+  wallets through `Wei_eio.Eip1271`, wallet linking to existing accounts, and
+  session regeneration. Added `Wei_eio.Siwe` for the pure challenge checks.
 - Added the [signers](signers.md) interface and local key signer:
   `Signer.payload`, the canonical `Signer.digest` for transactions, EIP-191
   messages, EIP-712 typed data, and EIP-7702 authorizations, and

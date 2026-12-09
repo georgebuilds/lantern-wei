@@ -99,6 +99,11 @@ The `wei` package currently exports:
   `Wallet.write_builder` is the low-level escape hatch.
 - `Wei_eio.Watch`: polling block and log watchers with parent-hash reorg
   detection and `Log.Added` and `Log.Removed` events.
+- `Wei_eio.Siwe`: EIP-4361 challenge verification with domain, URI, chain,
+  nonce, and time-window checks, key recovery, and an injected EIP-1271
+  fallback.
+- `Wei_eio.Eip1271`: a provider-backed `isValidSignature(bytes32,bytes)` call
+  that accepts only the EIP-1271 magic value and treats a revert as false.
 - `wei-bindgen`: the `ocaml` subcommand generates typed calls, event modules,
   and `decode_error`; the `typescript` subcommand emits a viem-ready `const`
   ABI with an optional address map and a stale-output `--check` mode.
@@ -109,6 +114,9 @@ The `wei` package currently exports:
 - `Wei_camavel.Config`: `WEI_RPC_URLS`, `WEI_CHAIN_ID`, `WEI_SIWE_DOMAIN`, and
   keystore-file signer configuration, with a startup chain-id check and
   redacted endpoint printers.
+- `Wei_camavel.Siwe`: `POST /siwe/nonce` and `POST /siwe/verify`, single-use
+  session nonces, Camavel CSRF and rate limits, EIP-4361 field and time checks,
+  EIP-1271 contract wallets, linked-wallet login, and session regeneration.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of

@@ -59,6 +59,37 @@ reports the endpoint count and never a URL. `Config.transport` labels endpoints
 `Config.provider` passes the expected chain id to `Wei_eio.Provider.create`, so
 a mismatch fails once at startup.
 
+## Sign-In with Ethereum
+
+`Wei_camavel.Siwe` implements the EIP-4361 server flow:
+
+1. `POST /siwe/nonce` stores a 128-bit random nonce and its creation time in the
+   Camavel session under `_wei_camavel.siwe.pending`.
+2. The browser signs the canonical message that names that nonce.
+3. `POST /siwe/verify` consumes the pending state before any check, so a replay
+   cannot try again. It verifies the domain, URI, chain id, nonce, issued-at,
+   expiration, and not-before fields, then the signature.
+
+Ordinary signatures go through `Wei.Siwe.verify`. A recovery mismatch or an
+unparseable signature falls back to `Wei_eio.Eip1271.verify`, which calls
+`isValidSignature(bytes32,bytes)` and accepts only the `0x1626ba7e` magic
+value. Both routes use `Camavel_http.Csrf.Enforce`; the handler checks the
+session token against `Config.allowed_origins`, and Camavel rate limits run as
+route middleware (30 nonces and 20 verifications per minute per client IP by
+default).
+
+On success the session ID and CSRF secret rotate and the principal is set. An
+authenticated session links the wallet to its existing account. An
+unauthenticated session logs in only when `accounts.find_principal` already
+owns the wallet; an unlinked wallet is rejected. Wallet-only registration waits
+for a Camavel principal model that makes the email optional. Placeholder emails
+are deliberately not invented.
+
+The application supplies `accounts`, because only it knows its tables and
+transaction boundaries. The `Wei_eio` module takes the pending nonce time and
+the current time as values, so the overlay owns the clock and the network stays
+injected.
+
 ## Build
 
 Camavel is pinned to commit `65a58d7b90b96c7f2791a5d08667b85ac281cc79` for the

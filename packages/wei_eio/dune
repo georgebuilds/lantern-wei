@@ -7,9 +7,11 @@
   eio
   cohttp-eio
   http
+  ptime
   tls
   tls-eio
   ca-certs
+  eqaf
   domain-name
   mirage-crypto-rng
   mirage-crypto-rng.unix

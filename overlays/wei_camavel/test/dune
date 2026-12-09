@@ -23,3 +23,19 @@
   yojson
   uri
   zarith))
+
+(test
+ (name test_siwe)
+ (libraries
+  wei_camavel
+  wei
+  wei_eio
+  camavel
+  camavel_shared
+  camavel_http
+  camavel_test
+  alcotest
+  eio
+  ptime
+  yojson
+  zarith))

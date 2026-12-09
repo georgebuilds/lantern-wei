@@ -24,3 +24,9 @@ module Wallet = Wallet
 
 module Watch = Watch
 (** Polling block and log watchers with reorg detection. *)
+
+module Eip1271 = Eip1271
+(** EIP-1271 smart-account signature verification. *)
+
+module Siwe = Siwe
+(** EIP-4361 challenge verification for a server session. *)

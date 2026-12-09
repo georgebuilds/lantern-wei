@@ -15,6 +15,13 @@
   `WEI_SIWE_DOMAIN` required in production, and an optional
   `WEI_SIGNER_KEYSTORE` and `WEI_SIGNER_PASSWORD_FILE` pair. Raw private-key
   environment variables are rejected.
+- Added `Wei_camavel.Siwe`: `POST /siwe/nonce` and `POST /siwe/verify` with a
+  single-use session nonce, Camavel CSRF and per-IP rate limits, EIP-4361
+  domain, URI, chain, nonce, and time-window checks, key recovery, EIP-1271
+  contract-wallet verification, wallet linking to an existing account, and
+  session regeneration. Wallet-only registration is not implemented.
+- Added `Wei_eio.Siwe` challenge verification and `Wei_eio.Eip1271` provider
+  calls for `isValidSignature(bytes32,bytes)`.
 - Added a CI overlay job that pins Camavel at commit
   `65a58d7b90b96c7f2791a5d08667b85ac281cc79` and builds and tests the overlay
   against the installed `wei` packages.

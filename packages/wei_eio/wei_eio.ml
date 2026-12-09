@@ -6,3 +6,5 @@ module Provider = Provider
 module Nonce = Nonce
 module Wallet = Wallet
 module Watch = Watch
+module Eip1271 = Eip1271
+module Siwe = Siwe
