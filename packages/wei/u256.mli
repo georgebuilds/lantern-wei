@@ -28,9 +28,9 @@ val of_int : int -> (t, [ `Out_of_range ]) result
 
 val of_string : string -> (t, [ `Invalid | `Out_of_range ]) result
 (** [of_string text] parses a decimal integer or a [0x]- or [0X]-prefixed
-    64-bit-word-sized hexadecimal value. Hexadecimal leading zeroes are
-    accepted, and a hexadecimal input longer than 66 characters is rejected
-    without building a number. Negative hexadecimal input is rejected. *)
+    256-bit hexadecimal value. Hexadecimal leading zeroes are accepted, and a
+    hexadecimal input longer than 66 characters is rejected without building a
+    number. Negative hexadecimal input is rejected. *)
 
 val to_z : t -> Z.t
 (** [to_z number] is the arbitrary-precision view. *)

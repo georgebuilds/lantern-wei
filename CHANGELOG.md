@@ -13,8 +13,7 @@
     EIP-2098 compaction, and strict DER import and export.
 - Added `digestif`, `zarith`, and `secp256k1` dependencies, plus Alcotest and
   QCheck for tests.
-- Added CI steps that build a pinned libsecp256k1 with the modules the binding
-  needs, check formatting, and build the documentation.
+- Added CI steps that check formatting and build the documentation.
 - Added the [M1 core primitives](docs/knowledge/core-primitives.md) design note.
 
 ### Fixed after review
