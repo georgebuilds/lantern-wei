@@ -1,21 +1,24 @@
 ---
 type: "architecture"
-title: "Polling Watchers"
-description: "Block and log polling with parent-hash reorg detection and Removed events."
-tags: ["architecture", "watchers", "reorg", "m3"]
+title: "Polling and WebSocket Watchers"
+description: "Polling watchers with parent-hash reorg detection, optional WebSocket wake-ups, reconnect backfill, and Removed events."
+tags: ["architecture", "watchers", "reorg", "websocket", "m3"]
 status: "stable"
 ---
 
-# Polling Watchers
+# Polling and WebSocket Watchers
 
-`Wei_eio.Watch` implements the polling foundation for subscriptions. WebSocket
-is deferred to M3b: a WebSocket subscription can drop events during a
-reconnect, so a correct consumer needs an `eth_getLogs` backfill anyway.
+`Wei_eio.Watch` implements the polling foundation for block and log streams.
+A WebSocket subscription is an optional optimization: a subscription can drop
+events during a reconnect, so every reconnect backfills through the same
+polling path. The polling watcher remains the source of truth for canonical
+blocks, orphaned logs, and `Removed` events.
 
 ## Blocks
 
 ```ocaml
-Watch.blocks ~sw ~clock ~poll_interval_s ~from provider (fun header -> ...)
+Watch.blocks ~sw ~clock ~poll_interval_s ~from ~websocket provider
+  (fun header -> ...)
 ```
 
 Without `from`, the watcher starts at the block after the current head and
@@ -32,7 +35,8 @@ events. A reorg deeper than `reorg_depth` (default 64) restarts from
 ## Logs
 
 ```ocaml
-Watch.logs ~sw ~clock ~reorg_depth ~max_blocks_per_poll provider filter
+Watch.logs ~sw ~clock ~reorg_depth ~max_blocks_per_poll ~websocket provider
+  filter
   (function
     | Log.Added log -> ...
     | Log.Removed log -> ...)
@@ -56,16 +60,48 @@ requests. The watcher fetches a header for each block in the range so a reorg
 can be located precisely; the cost is one `eth_getBlockByNumber` per block,
 which is bounded by the same limit.
 
+## WebSocket subscriptions
+
+```ocaml
+let websocket =
+  Watch.websocket ~net ~clock (Uri.of_string "wss://node.example/ws")
+
+Watch.logs ~sw ~clock ~websocket provider filter on_change
+```
+
+`Watch.websocket` validates the URI, defaults to the transport's TLS setup for
+`wss`, and rejects an IP-literal host for the same certificate reason as HTTPS.
+The optional `backoff` record controls `initial_delay_s`, `max_delay_s`, and
+`jitter_s`.
+
+`Watch.blocks` subscribes to `newHeads`; `Watch.logs` subscribes to `logs` with
+the address and topic filters. A notification wakes the poller immediately, so
+the event is delivered without waiting for the next poll interval. The
+subscription payload is not trusted for canonicality: the poller fetches the
+header and `eth_getLogs` range and applies the same parent-hash and history
+checks.
+
+A dropped connection reconnects with exponential backoff and deterministic
+jitter. After a reconnect, the watcher rewinds its cursor to the last seen
+block, re-fetches the log range, and suppresses a change that it already
+emitted for the same block hash and log index. `Removed` still comes from the
+polling watcher's parent-hash check, not from a node notification. If the
+subscription transport cannot connect, the polling watcher continues normally;
+the WebSocket fiber keeps retrying in the background until the switch is
+cancelled.
+
 ## Errors and cancellation
 
 A provider error is retried on the next poll; the watcher does not stop. The
 watcher runs in a fiber on `sw`, so cancelling the switch stops it. A
 `Receipt_timeout`-like separate stop condition is not needed: the switch is the
-lifetime.
+lifetime. A WebSocket transport error only ends the subscription fiber; the
+polling fiber keeps running. On a graceful stop the subscriber sends
+`eth_unsubscribe` and a close frame before closing the socket.
 
 ## Tests
 
-`test_watch.ml` builds a mutable fake chain and covers:
+`test_watch.ml` builds a mutable fake chain with `Eio_mock.Backend` and covers:
 
 - normal block delivery;
 - a parent-hash reorg that replaces blocks 1 and 2, with the replacement
@@ -73,4 +109,14 @@ lifetime.
 - a log reorg that emits `Added`, then `Removed` for the orphaned log and
   `Added` for the canonical replacement.
 
-The tests use `Eio_mock.Backend` so the poll clock is deterministic.
+`test_subscriptions.ml` runs an in-process fake WebSocket server and covers:
+
+- a subscription notification waking the poller before the poll interval;
+- a connection kill mid-stream and three logs added during the outage, all
+  delivered exactly once after the reconnect;
+- a reconnect overlap that is deduplicated to one `Added`;
+- a reorg during the outage that emits `Removed` for the orphan and `Added` for
+  the replacement;
+- polling that keeps working when the subscription transport cannot connect;
+- a `newHeads` subscription waking the block watcher;
+- `eth_unsubscribe` on a graceful stop.

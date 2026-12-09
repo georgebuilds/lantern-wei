@@ -45,6 +45,24 @@
  (libraries wei_eio_ws base64 digestif eio eio_main uri alcotest))
 
 (test
+ (name test_subscriptions)
+ (modules test_subscriptions)
+ (package wei_eio)
+ (libraries
+  wei
+  wei_eio
+  zarith
+  yojson
+  base64
+  digestif
+  eio
+  eio_main
+  uri
+  alcotest)
+ (flags
+  (:standard -open Wei)))
+
+(test
  (name test_signature)
  (modules test_signature)
  (package wei_eio)

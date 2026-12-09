@@ -1,6 +1,6 @@
 # wei
 
-> Pure Ethereum core for OCaml: exact integers, EIP-55 addresses, Keccak, RLP, secp256k1, typed ABI, transactions, EIP-191/712, SIWE, RPC codecs, Multicall3, generated contract bindings, and payload-based signers. The Eio transport, provider, wallet, nonce manager, watchers, and the binding generator are implemented.
+> Pure Ethereum core for OCaml: exact integers, EIP-55 addresses, Keccak, RLP, secp256k1, typed ABI, transactions, EIP-191/712, SIWE, RPC codecs, Multicall3, subscription codecs, generated contract bindings, and payload-based signers. The Eio transport, provider, wallet, nonce manager, polling and WebSocket watchers, and the binding generator are implemented.
 
 wei is a standalone Ethereum client library for OCaml backends and the first package family under the `lantern` umbrella. The repository and Pages project are named `lantern-wei`; the package family is `wei`.
 
@@ -11,6 +11,7 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 - **M1 — merged.** Core primitives are on `main`.
 - **M2 — merged.** ABI witnesses and codec, ABI JSON, legacy/EIP-155/EIP-2930/EIP-1559/EIP-4844-envelope/EIP-7702 transactions, 65-byte signatures, EIP-191, EIP-712, and SIWE.
 - **M3 — merged.** Typed RPC requests and codecs, Multicall3, the Eio HTTP transport with retry and fallback, the provider, the wallet nonce manager, polling block and log watchers, and the Anvil differential suite.
+- **M3b — merged.** A private RFC 6455 client with masked frames from `Mirage_crypto_rng`, fragmentation, control frames, close, and size limits; `newHeads` and `logs` subscription codecs; and optional reconnecting WebSocket subscriptions in `Watch.blocks` and `Watch.logs`. A reconnect backfills through polling and deduplicates the overlap; polling remains the source of truth.
 - **M4 — merged.** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
 - **M5 — merged.** The payload-based `Wei.Signer` interface, the deterministic `Wei.Local_signer`, the keystore v3 sublibrary, and the `Wei.Kms` DER and parity helpers.
 - **M6 — complete.** The optional `wei_camavel` overlay has contract codecs, startup configuration, Sign-In with Ethereum, and a reorg-aware event indexer with PostgreSQL and SQLite cursors. A sample application test logs in with a linked wallet and survives an indexer restart and reorganization.
@@ -20,8 +21,8 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 
 | Package | Role | Boundary | State |
 | --- | --- | --- | --- |
-| `wei` | Primitives, ABI, transactions, RPC codecs, signing, typed calls, and events | Pure. No IO, no Eio, Lwt, Async, HTTP, TLS, ppxlib, or Camavel. | M5 merged |
-| `wei_eio` | Eio transports, provider, wallet, and watchers | May use Eio, HTTP, and TLS. No Lwt or Async. | M4 merged |
+| `wei` | Primitives, ABI, transactions, RPC and subscription codecs, signing, typed calls, and events | Pure. No IO, no Eio, Lwt, Async, HTTP, TLS, ppxlib, or Camavel. | M6 merged |
+| `wei_eio` | Eio transports, provider, wallet, and polling and WebSocket watchers | May use Eio, HTTP, and TLS. No Lwt or Async. | M3b complete |
 | `wei_ppx` | `wei-bindgen` OCaml and TypeScript generation, plus the optional ppx | Build time only. No network IO, no Eio or Lwt. | M4 merged |
 | `wei_camavel` | Optional Camavel overlay | The only package that may depend on Camavel. | M6 complete; targets OCaml 5.5 |
 
@@ -48,7 +49,7 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 - EIP-712 typed data.
 - SIWE (EIP-4361).
 
-## M3 (in review)
+## M3 (merged)
 
 - Typed JSON-RPC request values with pure, recorded-JSON codecs for chain, state, fee, call, transaction, receipt, log, and block methods.
 - Multicall3 `aggregate3` and `aggregate3Value` with an applicative API and per-call outcomes.
@@ -56,6 +57,15 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 - Chain-checked provider, receipt polling, per-address nonce manager, and a write pipeline behind a caller-provided signer.
 - Polling block and log watchers with parent-hash reorg detection and `Log.Removed`.
 - Anvil differential suite and a CI job that installs Foundry.
+
+## M3b WebSocket (merged)
+
+- A private RFC 6455 client in `wei_eio` with the opening handshake, masked text and binary frames, fragmentation with interleaved control frames, ping and pong, close with a reason, UTF-8 validation, and bounded frames and messages.
+- Client masks and the handshake key come from `Mirage_crypto_rng`, not `Random`. The `httpun-ws-eio` path is not used.
+- `wss://` shares the transport TLS setup through a private helper, including system certificates and the IP-literal rejection rule.
+- `Wei.Subscription` and `Wei.Rpc` provide `eth_subscribe`, `eth_unsubscribe`, and `eth_subscription` notification codecs for `newHeads` and `logs`.
+- `Watch.blocks` and `Watch.logs` accept an optional `~websocket` endpoint. Notifications wake the poller; a reconnect backfills from the last seen block and deduplicates the overlap. `Removed` still comes from the polling parent-hash check.
+- Fault, deduplication, reorg-during-outage, failed-subscription, and unsubscribe tests run against an in-process fake server.
 
 ## M4 typed bindings (merged)
 

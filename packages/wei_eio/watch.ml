@@ -4,13 +4,53 @@ let default_poll_interval_s = 1.0
 let default_reorg_depth = 64
 let default_max_blocks_per_poll = 100
 
+type backoff = {
+  initial_delay_s : float;
+  max_delay_s : float;
+  jitter_s : float;
+}
+
+let default_backoff =
+  { initial_delay_s = 0.5; max_delay_s = 30.0; jitter_s = 0.25 }
+
+type websocket = Ws_subscription.websocket
+
+let websocket ~net ~clock ?(https : Transport.https option) ?headers ?timeout_s
+    ?max_message_bytes ?(backoff = default_backoff) uri =
+  Ws_subscription.websocket ~net ~clock ?https ?headers ?timeout_s
+    ?max_message_bytes
+    ~backoff:
+      {
+        Ws_subscription.initial_delay_s = backoff.initial_delay_s;
+        max_delay_s = backoff.max_delay_s;
+        jitter_s = backoff.jitter_s;
+      }
+    uri
+
+let subscription_wakeup ~sw ~clock ?websocket ~kind ~reconnects () =
+  match websocket with
+  | None -> None
+  | Some websocket ->
+      let wakeup = Eio.Stream.create 1 in
+      Ws_subscription.run ~sw ~clock websocket kind
+        ~notify:(fun () -> Eio.Stream.add wakeup ())
+        ~reconnects;
+      Some wakeup
+
+let wait ~clock ~poll_interval_s wakeup =
+  match wakeup with
+  | None -> Eio.Time.sleep clock poll_interval_s
+  | Some wakeup ->
+      Eio.Fiber.first
+        (fun () -> Eio.Time.sleep clock poll_interval_s)
+        (fun () -> Eio.Stream.take wakeup)
+      |> ignore
+
 let check_positive_float name value =
   if value <= 0. then invalid_arg ("Watch." ^ name ^ " must be positive")
 
 let check_positive_int name value =
   if value <= 0 then invalid_arg ("Watch." ^ name ^ " must be positive")
-
-let sleep clock seconds = Eio.Time.sleep clock seconds
 
 let fetch_by_number provider number =
   match
@@ -51,13 +91,19 @@ let prune history threshold =
   List.iter (Hashtbl.remove history) stale
 
 let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
-    ?(reorg_depth = default_reorg_depth) ?from provider on_block =
+    ?(reorg_depth = default_reorg_depth) ?from ?websocket provider on_block =
   check_positive_float "poll_interval_s" poll_interval_s;
   check_positive_int "reorg_depth" reorg_depth;
   (match from with
   | Some number when Z.sign number < 0 ->
       invalid_arg "Watch.blocks: from must not be negative"
   | _ -> ());
+  let reconnects = Atomic.make 0 in
+  let wakeup =
+    subscription_wakeup ~sw ~clock ?websocket ~kind:Subscription.New_heads
+      ~reconnects ()
+  in
+  let wait () = wait ~clock ~poll_interval_s wakeup in
   let history = Hashtbl.create (reorg_depth * 2) in
   let remember (header : Block.header) =
     Hashtbl.replace history header.number header;
@@ -78,16 +124,16 @@ let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
   let rec loop (next : Z.t) (last : Block.header option) =
     match Provider.request provider Rpc.Block_number with
     | Error _ ->
-        sleep clock poll_interval_s;
+        wait ();
         loop next last
     | Ok head -> (
         if Z.compare next head > 0 then (
-          sleep clock poll_interval_s;
+          wait ();
           loop next last)
         else
           match fetch_by_number provider next with
           | Error _ ->
-              sleep clock poll_interval_s;
+              wait ();
               loop next last
           | Ok header -> (
               match last with
@@ -140,8 +186,8 @@ let resolve_number provider = function
 
 let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
     ?(reorg_depth = default_reorg_depth)
-    ?(max_blocks_per_poll = default_max_blocks_per_poll) provider filter
-    on_change =
+    ?(max_blocks_per_poll = default_max_blocks_per_poll) ?websocket provider
+    filter on_change =
   check_positive_float "poll_interval_s" poll_interval_s;
   check_positive_int "reorg_depth" reorg_depth;
   check_positive_int "max_blocks_per_poll" max_blocks_per_poll;
@@ -150,10 +196,52 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
       invalid_arg
         "Watch.logs: a block_hash filter is a single block, not a stream"
   | None -> ());
+  let reconnects = Atomic.make 0 in
+  let wakeup = ref None in
+  let wait () = wait ~clock ~poll_interval_s !wakeup in
   let history = Hashtbl.create (reorg_depth * 2) in
+  let emitted = Hashtbl.create (reorg_depth * 4) in
+  let log_key (log : Log.t) = (log.block_hash, log.log_index) in
+  let emit change =
+    match change with
+    | Log.Added log ->
+        if not (Hashtbl.mem emitted (0, log_key log)) then (
+          Hashtbl.replace emitted (0, log_key log) log.block_number;
+          Hashtbl.remove emitted (1, log_key log);
+          on_change change)
+    | Log.Removed log ->
+        if not (Hashtbl.mem emitted (1, log_key log)) then (
+          Hashtbl.replace emitted (1, log_key log) log.block_number;
+          Hashtbl.remove emitted (0, log_key log);
+          on_change change)
+  in
+  let prune_emitted threshold =
+    let stale =
+      Hashtbl.fold
+        (fun key number acc ->
+          if Z.compare number threshold <= 0 then key :: acc else acc)
+        emitted []
+    in
+    List.iter (Hashtbl.remove emitted) stale
+  in
+  let last_reconnect = ref 0 in
+  let rewind next (last : Block.header option) =
+    match websocket with
+    | None -> next
+    | Some _ ->
+        let generation = Atomic.get reconnects in
+        if generation = !last_reconnect then next
+        else (
+          last_reconnect := generation;
+          match last with
+          | Some header -> Z.min next header.number
+          | None -> next)
+  in
   let remember number (header : Block.header) (logs : Log.t list) =
     Hashtbl.replace history number (header, logs);
-    prune history (Z.sub number (Z.of_int reorg_depth))
+    let threshold = Z.sub number (Z.of_int reorg_depth) in
+    prune history threshold;
+    prune_emitted threshold
   in
   let rec ancestor (header : Block.header) depth =
     if depth <= 0 then None
@@ -182,7 +270,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
     in
     List.iter
       (fun ((header : Block.header), logs) ->
-        List.iter (fun log -> on_change (Log.Removed log)) (List.rev logs);
+        List.iter (fun log -> emit (Log.Removed log)) (List.rev logs);
         Hashtbl.remove history header.number)
       entries
   in
@@ -208,9 +296,10 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         | Error _ -> None)
   in
   let rec loop (next : Z.t) (last : Block.header option) =
+    let next = rewind next last in
     match Provider.request provider Rpc.Block_number with
     | Error _ ->
-        sleep clock poll_interval_s;
+        wait ();
         loop next last
     | Ok head -> (
         let reorg =
@@ -230,12 +319,12 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         in
         match reorg with
         | `Unknown ->
-            sleep clock poll_interval_s;
+            wait ();
             loop next last
         | `Reorg current -> (
             match fetch_by_number provider current.number with
             | Error _ ->
-                sleep clock poll_interval_s;
+                wait ();
                 loop next last
             | Ok current -> loop (handle_reorg current) None)
         | `Ok -> (
@@ -249,7 +338,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
             in
             if after_limit then ()
             else if Z.compare next to_ > 0 then (
-              sleep clock poll_interval_s;
+              wait ();
               loop next last)
             else
               let last_of_poll =
@@ -266,7 +355,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
               in
               match Provider.request provider (Rpc.Logs request_filter) with
               | Error _ ->
-                  sleep clock poll_interval_s;
+                  wait ();
                   loop next last
               | Ok logs -> (
                   let logs_by_block = Hashtbl.create 16 in
@@ -280,7 +369,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                       Hashtbl.replace logs_by_block log.block_number
                         (log :: existing))
                     logs;
-                  let rec emit number last =
+                  let rec emit_block number last =
                     if Z.compare number to_ > 0 then last
                     else
                       match fetch_by_number provider number with
@@ -294,19 +383,18 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                           in
                           List.iter
                             (fun log ->
-                              if log.Log.removed then
-                                on_change (Log.Removed log)
-                              else on_change (Log.Added log))
+                              if log.Log.removed then emit (Log.Removed log)
+                              else emit (Log.Added log))
                             block_logs;
                           remember number header block_logs;
-                          emit (Z.add number Z.one) (Some header)
+                          emit_block (Z.add number Z.one) (Some header)
                   in
-                  let last = emit next last in
+                  let last = emit_block next last in
                   match last with
                   | Some header when Z.compare header.number next >= 0 ->
                       loop (Z.add header.number Z.one) last
                   | _ ->
-                      sleep clock poll_interval_s;
+                      wait ();
                       loop next last)))
   in
   let start =
@@ -331,10 +419,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
   | Some number when Z.sign number < 0 ->
       invalid_arg "Watch.logs: to_block must not be negative"
   | _ -> ());
-  if Z.sign start < 0 then
-    invalid_arg "Watch.logs: from_block must not be negative";
-  (match limit with
-  | Some number when Z.sign number < 0 ->
-      invalid_arg "Watch.logs: to_block must not be negative"
-  | _ -> ());
+  wakeup :=
+    subscription_wakeup ~sw ~clock ?websocket ~kind:(Subscription.Logs filter)
+      ~reconnects ();
   Eio.Fiber.fork ~sw (fun () -> loop start None)

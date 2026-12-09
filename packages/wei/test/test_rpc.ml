@@ -150,6 +150,7 @@ let test_transaction_fixture () =
 
 let test_request_encoding () =
   let owner = address "0x4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a" in
+  let contract = address "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c" in
   let call =
     Rpc.Call.make
       ~to_:(address "0x4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b")
@@ -234,6 +235,25 @@ let test_request_encoding () =
           request 1 "eth_getTransactionReceipt"
             [ `String ("0x" ^ String.make 64 'a') ] );
       Pack (Rpc.Logs (Log.filter ()), request 1 "eth_getLogs" [ `Assoc [] ]);
+      Pack
+        ( Rpc.Subscribe Subscription.New_heads,
+          request 1 "eth_subscribe" [ `String "newHeads" ] );
+      Pack
+        ( Rpc.Subscribe (Subscription.Logs (Log.filter ~address:[ contract ] ())),
+          request 1 "eth_subscribe"
+            [
+              `String "logs";
+              `Assoc
+                [
+                  ( "address",
+                    `List
+                      [ `String "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c" ]
+                  );
+                ];
+            ] );
+      Pack
+        ( Rpc.Unsubscribe "0xabc",
+          request 1 "eth_unsubscribe" [ `String "0xabc" ] );
       Pack
         ( Rpc.Block_by_number { number = Block.Number (Z.of_int 16) },
           request 1 "eth_getBlockByNumber" [ `String "0x10"; `Bool false ] );
@@ -361,6 +381,110 @@ let test_high_s_authorization () =
   | Error _ -> ()
   | Ok _ -> Alcotest.fail "a high-s authorization was accepted"
 
+let test_subscription_codecs () =
+  let response =
+    `Assoc
+      [
+        ("jsonrpc", `String "2.0"); ("id", `Int 1); ("result", `String "0xabc");
+      ]
+  in
+  (match
+     Rpc.decode_response ~id:1 (Rpc.Subscribe Subscription.New_heads) response
+   with
+  | Ok "0xabc" -> ()
+  | Ok _ -> Alcotest.fail "the subscription id was not decoded"
+  | Error error -> Alcotest.failf "subscribe response: %a" Error.pp error);
+  (match
+     Rpc.decode_response ~id:1 (Rpc.Subscribe Subscription.New_heads)
+       (`Assoc
+          [
+            ("jsonrpc", `String "2.0");
+            ("id", `Int 1);
+            ("result", `String "not-hex");
+          ])
+   with
+  | Error (Error.Decode _) -> ()
+  | Error error -> Alcotest.failf "unexpected error: %a" Error.pp error
+  | Ok _ -> Alcotest.fail "a non-hex subscription id was accepted");
+  match
+    Rpc.decode_response ~id:2 (Rpc.Unsubscribe "0xabc")
+      (`Assoc
+         [ ("jsonrpc", `String "2.0"); ("id", `Int 2); ("result", `Bool true) ])
+  with
+  | Ok true -> ()
+  | Ok false -> Alcotest.fail "a true unsubscribe response decoded as false"
+  | Error error -> Alcotest.failf "unsubscribe response: %a" Error.pp error
+
+let test_subscription_notification () =
+  let header_notification =
+    `Assoc
+      [
+        ("jsonrpc", `String "2.0");
+        ("method", `String "eth_subscription");
+        ( "params",
+          `Assoc
+            [ ("subscription", `String "0xabc"); ("result", json "block.json") ]
+        );
+      ]
+  in
+  (match
+     Subscription.notification_of_json Subscription.New_heads
+       header_notification
+   with
+  | Ok { subscription = "0xabc"; event = Subscription.Header header } ->
+      Alcotest.(check string)
+        "header number" "0x134fd86"
+        (Hex.encode_quantity header.Block.number)
+  | Ok _ -> Alcotest.fail "the newHeads notification was not decoded"
+  | Error reason -> Alcotest.failf "newHeads notification: %s" reason);
+  let log =
+    match json "logs.json" with
+    | `List (log :: _) -> log
+    | _ -> Alcotest.fail "the log fixture is not a non-empty array"
+  in
+  let log_notification =
+    `Assoc
+      [
+        ("jsonrpc", `String "2.0");
+        ("method", `String "eth_subscription");
+        ("params", `Assoc [ ("subscription", `String "0xdef"); ("result", log) ]);
+      ]
+  in
+  match
+    Subscription.notification_of_json
+      (Subscription.Logs (Log.filter ()))
+      log_notification
+  with
+  | Ok { subscription = "0xdef"; event = Subscription.Log decoded } -> (
+      match Log.of_json log with
+      | Ok expected ->
+          Alcotest.(check bool) "log" true (Log.equal expected decoded)
+      | Error reason -> Alcotest.failf "log fixture: %s" reason)
+  | Ok _ -> Alcotest.fail "the logs notification was not decoded"
+  | Error reason -> Alcotest.failf "logs notification: %s" reason
+
+let test_subscription_params () =
+  let contract = address "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c" in
+  let topic = hash ("0x" ^ String.make 64 'c') in
+  let filter =
+    Log.filter
+      ~from_block:(Block.Number (Z.of_int 4))
+      ~to_block:Block.Latest ~address:[ contract ] ~topics:[ Log.One topic ] ()
+  in
+  match Subscription.params (Subscription.Logs filter) with
+  | [ `String "logs"; `Assoc fields ] ->
+      Alcotest.(check bool)
+        "fromBlock is dropped" false
+        (List.mem_assoc "fromBlock" fields);
+      Alcotest.(check bool)
+        "toBlock is dropped" false
+        (List.mem_assoc "toBlock" fields);
+      Alcotest.(check bool)
+        "address kept" true
+        (List.mem_assoc "address" fields);
+      Alcotest.(check bool) "topics kept" true (List.mem_assoc "topics" fields)
+  | _ -> Alcotest.fail "the logs subscription parameters are malformed"
+
 let tests =
   [
     Alcotest.test_case "tags" `Quick test_tag_roundtrip;
@@ -376,4 +500,8 @@ let tests =
     Alcotest.test_case "filter encoding" `Quick test_filter_encoding;
     Alcotest.test_case "response decoding" `Quick test_decode_response;
     Alcotest.test_case "at_block" `Quick test_at_block;
+    Alcotest.test_case "subscription codecs" `Quick test_subscription_codecs;
+    Alcotest.test_case "subscription notification" `Quick
+      test_subscription_notification;
+    Alcotest.test_case "subscription params" `Quick test_subscription_params;
   ]

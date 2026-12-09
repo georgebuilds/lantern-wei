@@ -74,9 +74,26 @@ cannot see another process's sends.
 `Wei_eio.Watch.logs` polls `eth_getLogs` and emits `Log.Added` and
 `Log.Removed`; it keeps a bounded history so an orphaned log is reported once.
 
-The private `wei_eio_ws` library contains the RFC 6455 client that the M3b
-subscription watchers use. It is not public API; polling remains the source of
-truth.
+Both watchers accept an optional `~websocket` endpoint:
+
+```ocaml
+let websocket =
+  Wei_eio.Watch.websocket ~net:env#net ~clock:env#clock
+    (Uri.of_string "wss://node.example/ws")
+
+Wei_eio.Watch.logs ~sw ~clock ~websocket provider filter on_change
+```
+
+The client subscribes to `newHeads` or `logs` and wakes the poller when a
+notification arrives. It reconnects with exponential backoff, backfills from the
+last seen block, and suppresses a change that was already emitted for the same
+block hash and log index. Polling still decides which blocks and logs are
+canonical, so a subscription cannot weaken the reorg guarantees. If the
+subscription transport fails, polling continues; the client retries in the
+background.
+
+The private `wei_eio_ws` library contains the RFC 6455 client. It is not public
+API.
 
 ## Anvil differential suite
 

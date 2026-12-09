@@ -150,6 +150,10 @@ type _ request =
   | Receipt_by_hash : Hash.t -> Receipt.t option request
       (** [eth_getTransactionReceipt]. *)
   | Logs : Log.filter -> Log.t list request  (** [eth_getLogs]. *)
+  | Subscribe : Subscription.kind -> string request
+      (** [eth_subscribe]. The result is the subscription id. *)
+  | Unsubscribe : string -> bool request
+      (** [eth_unsubscribe]. The result is the node's acknowledgement. *)
   | Block_by_number : { number : Block.tag } -> Block.t option request
       (** [eth_getBlockByNumber] with transaction hashes. *)
   | Block_by_hash : { hash : Hash.t } -> Block.t option request

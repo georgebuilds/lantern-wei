@@ -11,6 +11,19 @@
   setup, including the IP-literal rejection rule.
 - Moved the TLS trust-store and flow helpers into the private `ws_tls` module
   so the HTTP transport and the WebSocket client cannot drift.
+- Added `Wei.Subscription` and the `Rpc.Subscribe` and `Rpc.Unsubscribe`
+  requests for `newHeads` and `logs`, with the `eth_subscription` notification
+  decoder.
+- Made `Transport.https` a transparent alias for `Tls.Config.client`, so
+  `Watch.websocket` accepts the same TLS configuration as `Transport.http`.
+- Added optional `~websocket` endpoints to `Watch.blocks` and `Watch.logs`.
+  A notification wakes the poller. A dropped connection reconnects with
+  exponential backoff and jitter, backfills from the last seen block, and
+  deduplicates the overlap by block hash and log index. `Removed` still comes
+  from the polling parent-hash check, and polling continues when the
+  subscription transport fails.
+- Added an in-process fake WebSocket server and fault, deduplication,
+  reorg-during-outage, failed-subscription, `newHeads`, and unsubscribe tests.
 
 ### M6 Camavel overlay
 

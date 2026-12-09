@@ -55,6 +55,21 @@ A `wss` URI whose host is an IP literal is rejected for the same reason as
 HTTPS: the current `tls-eio` interface cannot verify a certificate against an
 IP address, so accepting one would skip name validation.
 
+## Subscriptions
+
+`Wei_eio.Watch` uses the client for an optional `newHeads` or `logs`
+subscription. The private `Ws_subscription` module owns the connection, sends
+`eth_subscribe`, matches the subscription id, and calls the watcher's wake
+function for each notification. It sends `eth_unsubscribe` and a close frame on
+a graceful stop. A dropped connection is retried with exponential backoff and
+jitter.
+
+The subscription is only a low-latency signal. The polling watcher fetches the
+header and `eth_getLogs` range, keeps its parent-hash history, and decides which
+logs are canonical. After a reconnect it rewinds to the last seen block and
+deduplicates the overlap by block hash and log index. `Removed` always comes
+from the polling path.
+
 ## Tests
 
 `test_ws.ml` runs against an in-process Eio server that speaks raw RFC 6455.
@@ -69,6 +84,12 @@ It covers:
 - 32 masks from identical frames, which must not repeat and must not be zero;
 - `wss` IP-literal rejection.
 
+`test_subscriptions.ml` runs an in-process fake WebSocket server and a fake
+chain. It covers a notification waking the poller, a connection kill with logs
+added during the outage, reconnect overlap deduplication, a reorg during the
+outage, a failed subscription transport that leaves polling intact, a
+`newHeads` wake-up, and `eth_unsubscribe` on a stop.
+
 ## Extraction decision
 
 The client stays inside `wei_eio` for M3b. The plan's section 12.6 looked for a
@@ -79,6 +100,6 @@ consumer (the watchers) and its tests, so it does not yet meet the cadence,
 dependency, audience, and stability criteria in section 12.4.
 
 Revisit extraction when a second independent consumer needs a WebSocket client,
-or when the client needs a release while `wei_eio` does not. The public API is
-then the `Ws` module, and the package name should remain `wei_eio`'s private
-implementation until that point.
+or when the client needs a release while `wei_eio` does not. The extraction
+unit is `Ws` together with `Ws_subscription`; the public watcher API would stay
+in `wei_eio` until the new package has its own stable release.

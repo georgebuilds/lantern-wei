@@ -503,6 +503,8 @@ type _ request =
   | Transaction_by_hash : Hash.t -> Transaction.t option request
   | Receipt_by_hash : Hash.t -> Receipt.t option request
   | Logs : Log.filter -> Log.t list request
+  | Subscribe : Subscription.kind -> string request
+  | Unsubscribe : string -> bool request
   | Block_by_number : { number : Block.tag } -> Block.t option request
   | Block_by_hash : { hash : Hash.t } -> Block.t option request
 
@@ -519,6 +521,8 @@ let method_ : type a. a request -> string = function
   | Transaction_by_hash _ -> "eth_getTransactionByHash"
   | Receipt_by_hash _ -> "eth_getTransactionReceipt"
   | Logs _ -> "eth_getLogs"
+  | Subscribe _ -> "eth_subscribe"
+  | Unsubscribe _ -> "eth_unsubscribe"
   | Block_by_number _ -> "eth_getBlockByNumber"
   | Block_by_hash _ -> "eth_getBlockByHash"
 
@@ -547,6 +551,8 @@ let params : type a. a request -> Yojson.Safe.t list = function
   | Transaction_by_hash hash -> [ hash_json hash ]
   | Receipt_by_hash hash -> [ hash_json hash ]
   | Logs filter -> [ Log.filter_to_json filter ]
+  | Subscribe kind -> Subscription.params kind
+  | Unsubscribe id -> [ `String id ]
   | Block_by_number { number } -> [ tag_json number; `Bool false ]
   | Block_by_hash { hash } -> [ hash_json hash; `Bool false ]
 
@@ -565,6 +571,20 @@ let lift method_ = function
   | Ok value -> Ok value
   | Error reason -> decode_error method_ reason
 
+let is_hex_char = function
+  | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+  | _ -> false
+
+let subscription_id path = function
+  | `String id
+    when String.length id > 2
+         && Char.equal id.[0] '0'
+         && Char.equal id.[1] 'x'
+         && String.for_all is_hex_char (String.sub id 2 (String.length id - 2))
+    ->
+      Ok id
+  | _ -> Error (path ^ " must be a 0x-prefixed hexadecimal string")
+
 let decode : type a. a request -> Yojson.Safe.t -> (a, Error.t) result =
  fun request json ->
   let method_ = method_ request in
@@ -581,6 +601,8 @@ let decode : type a. a request -> Yojson.Safe.t -> (a, Error.t) result =
   | Transaction_by_hash _ -> lift method_ (Json.option Transaction.of_json json)
   | Receipt_by_hash _ -> lift method_ (Json.option Receipt.of_json json)
   | Logs _ -> lift method_ (Json.list "result" Log.of_json json)
+  | Subscribe _ -> lift method_ (subscription_id "result" json)
+  | Unsubscribe _ -> lift method_ (Json.bool "result" json)
   | Block_by_number _ -> lift method_ (Json.option Block.of_json json)
   | Block_by_hash _ -> lift method_ (Json.option Block.of_json json)
 
@@ -691,5 +713,7 @@ let at_block : type a. Block.tag -> a request -> a request =
   | Transaction_by_hash hash -> Transaction_by_hash hash
   | Receipt_by_hash hash -> Receipt_by_hash hash
   | Logs filter -> Logs filter
+  | Subscribe kind -> Subscribe kind
+  | Unsubscribe id -> Unsubscribe id
   | Block_by_number record -> Block_by_number record
   | Block_by_hash record -> Block_by_hash record
