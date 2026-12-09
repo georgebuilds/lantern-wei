@@ -299,6 +299,20 @@ let test_errors () =
   | Error (Typed_data.Invalid_type _) -> ()
   | _ -> Alcotest.fail "invalid integer width was accepted"
 
+let test_custom_builtin_prefix () =
+  let json =
+    {|{"types":{
+        "EIP712Domain":[],
+        "uintBox":[{"name":"value","type":"uint256"}],
+        "A":[{"name":"box","type":"uintBox"}]},
+      "primaryType":"A","domain":{},"message":{"box":{"value":"1"}}}|}
+  in
+  match Typed_data.of_string json with
+  | Ok _ -> ()
+  | Error error ->
+      Alcotest.failf "custom type with a builtin prefix failed: %a"
+        Typed_data.pp_error error
+
 let test_empty_domain () =
   let domain =
     {
@@ -319,5 +333,6 @@ let tests =
     Alcotest.test_case "Mail dynamic" `Quick test_mail_dynamic;
     Alcotest.test_case "complex dynamic" `Quick test_complex_dynamic;
     Alcotest.test_case "errors" `Quick test_errors;
+    Alcotest.test_case "custom builtin prefix" `Quick test_custom_builtin_prefix;
     Alcotest.test_case "empty domain" `Quick test_empty_domain;
   ]

@@ -441,15 +441,15 @@ let parse_type ~env ~path ~max_array_length text =
     match builtin base_text with
     | Some canonical -> Builtin canonical
     | None ->
-        if
+        if List.exists (fun def -> def.dynamic_def_name = base_text) env then
+          Custom base_text
+        else if
           starts_with "uint" base_text
           || starts_with "int" base_text
           || starts_with "bytes" base_text
         then invalid (Invalid_type base_text)
         else if not (is_identifier base_text) then
           invalid (Invalid_type base_text)
-        else if List.exists (fun def -> def.dynamic_def_name = base_text) env
-        then Custom base_text
         else invalid (Unknown_type base_text)
   in
   let canonical =
