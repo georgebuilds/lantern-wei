@@ -67,7 +67,7 @@ let contract =
   Cmdliner.Arg.(
     value & opt (some string) None & info [ "contract" ] ~docv:"CONTRACT" ~doc)
 
-let name =
+let module_name =
   let doc =
     "The generated module and file base name, for example $(b,erc20). It \
      defaults to the artifact contract name or the input file name."
@@ -81,8 +81,8 @@ let out_dir =
 
 let ocaml_command =
   let doc = "Generate typed OCaml contract bindings." in
-  let run path contract name out_dir =
-    match generate_ocaml ~contract ~name ~out_dir path with
+  let run path contract module_name out_dir =
+    match generate_ocaml ~contract ~name:module_name ~out_dir path with
     | Ok () -> Cmdliner.Cmd.Exit.ok
     | Error message ->
         Printf.eprintf "wei-bindgen: %s\n%!" message;
@@ -90,7 +90,7 @@ let ocaml_command =
   in
   Cmdliner.Cmd.v
     (Cmdliner.Cmd.info "ocaml" ~doc)
-    Cmdliner.Term.(const run $ input $ contract $ name $ out_dir)
+    Cmdliner.Term.(const run $ input $ contract $ module_name $ out_dir)
 
 let command =
   Cmdliner.Cmd.group
