@@ -5,10 +5,11 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M1 core primitives.** The `wei` package now implements Keccak-256,
-> hex, hashes, EIP-55 addresses, U256 and I256, units, RLP, and secp256k1
-> signatures. The ABI, transaction, provider, and binding layers are still
-> planned. Nothing is published on opam yet.
+> **Status: M2 ABI layer.** The `wei` package implements Keccak-256, hex,
+> hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures,
+> and a typed ABI codec. Transactions, messages, and SIWE are in progress.
+> The provider and binding layers are still planned. Nothing is published on
+> opam yet.
 
 ## Packages
 
@@ -38,6 +39,8 @@ The `wei` package currently exports:
 - `Wei.Rlp`: canonical RLP, with bounded decoding.
 - `Wei.Signature`: deterministic low-s signing, verification, recovery,
   EIP-2098 compaction, and DER import and export.
+- `Wei.Abi`: typed ABI witnesses, strict head/tail encoding and decoding,
+  canonical type strings, selectors, event topics, and revert classification.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP
 conformance fixtures are a pinned subset of `ethereum/tests` with its license.
