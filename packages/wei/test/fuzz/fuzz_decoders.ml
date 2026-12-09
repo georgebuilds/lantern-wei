@@ -132,6 +132,16 @@ let decoders =
     ("i256.of_be_bytes", fun input -> ignore (Wei.I256.of_be_bytes input));
     ("units.parse", fun input -> ignore (Wei.Units.parse input));
     ("rlp.decode", check_canonical_rlp);
+    ("abi.uint256", fun input -> ignore (Wei.Abi.decode Wei.Abi.uint256 input));
+    ("abi.string", fun input -> ignore (Wei.Abi.decode Wei.Abi.string input));
+    ( "abi.array.uint256",
+      fun input -> ignore (Wei.Abi.decode (Wei.Abi.Array Wei.Abi.uint256) input)
+    );
+    ( "abi.tuple",
+      fun input ->
+        ignore
+          (Wei.Abi.decode (Wei.Abi.tuple2 Wei.Abi.string Wei.Abi.uint256) input)
+    );
     ("signature.of_der", fun input -> ignore (Wei.Signature.of_der input));
     ( "signature.of_compact",
       fun input -> ignore (Wei.Signature.of_compact input) );

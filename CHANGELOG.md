@@ -48,3 +48,6 @@
   of key erasure.
 - Add a nightly decoder fuzzing workflow with a fixed time budget and a
   reproducible seed.
+- Add typed ABI witnesses and codec in `Wei.Abi`, with strict canonical
+  decoding, limits, selectors, event topics, revert classification, and the
+  `ethereum/tests` ABITests vectors.

@@ -9,3 +9,6 @@
   default RLP item limit, reproducible QCheck properties, atomic context
   randomization, the security policy, nightly decoder fuzzing, and the
   clean-switch closure fix.
+- Added the [typed ABI codec](abi.md): GADT witnesses, strict head/tail
+  encoding and decoding, canonical type strings, selectors, events, and
+  standard revert decoding, with `ethereum/tests` ABITests vectors.
