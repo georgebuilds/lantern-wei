@@ -3,6 +3,8 @@
 `wei` is a standalone Ethereum client library for OCaml backends. It is the
 first package family under the `lantern` umbrella.
 
+Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
+
 > **Status: M1 core primitives.** The `wei` package now implements Keccak-256,
 > hex, hashes, EIP-55 addresses, U256 and I256, units, RLP, and secp256k1
 > signatures. The ABI, transaction, provider, and binding layers are still
