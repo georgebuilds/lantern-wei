@@ -89,19 +89,23 @@ let find_by_number chain number =
 let find_by_hash chain hash =
   List.find_opt (fun block -> Hash.equal block.hash hash) !chain
 
-let transport chain =
+let transport ?(on_block_request = fun () -> ()) ?head chain =
   Wei_eio.Transport.of_fun ~name:"chain" (fun body ->
       Ok
         (match request_method body with
         | "eth_chainId" -> result body (`String "0x1")
         | "eth_blockNumber" ->
             let head =
-              match !chain with
-              | [] -> Z.zero
-              | blocks -> (List.hd (List.rev blocks)).number
+              match head with
+              | Some head -> head ()
+              | None -> (
+                  match !chain with
+                  | [] -> Z.zero
+                  | blocks -> (List.hd (List.rev blocks)).number)
             in
             result body (`String (Hex.encode_quantity head))
         | "eth_getBlockByNumber" -> (
+            on_block_request ();
             match request_params body with
             | `String tag :: _ -> (
                 let number =
@@ -168,12 +172,13 @@ let run_until env ~events ~seen ~action =
     Eio.Switch.fail sw Exit
   with Exit -> ()
 
-let with_provider chain action =
+let with_transport transport action =
   Eio_mock.Backend.run_full (fun env ->
-      match Wei_eio.Provider.create (transport chain) with
+      match Wei_eio.Provider.create transport with
       | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
       | Ok provider -> action env provider)
 
+let with_provider chain = with_transport (transport chain)
 let numbers headers = List.map (fun header -> header.Block.number) headers
 
 let test_blocks () =
@@ -271,11 +276,42 @@ let test_logs_reorg () =
             (Hash.to_hex b.Log.block_hash)
       | _ -> Alcotest.fail "expected Added, Removed, Added")
 
+let test_logs_retry_delay () =
+  let first = make_block ~number:0 ~parent:zero_hash () in
+  let log = make_log ~block:first 0 in
+  let chain = ref [ { first with logs = [ log ] } ] in
+  let calls = ref 0 in
+  let transport =
+    transport
+      ~head:(fun () -> Z.one)
+      ~on_block_request:(fun () ->
+        incr calls;
+        Eio.Fiber.yield ())
+      chain
+  in
+  with_transport transport (fun env provider ->
+      let seen = ref [] in
+      let filter = Log.filter ~from_block:(Block.Number Z.zero) () in
+      try
+        Eio.Switch.run @@ fun sw ->
+        Wei_eio.Watch.logs ~sw ~clock:env#clock ~poll_interval_s:0.05 provider
+          filter (fun change -> seen := change :: !seen);
+        wait_for env 1 seen;
+        let before = !calls in
+        Eio.Time.sleep env#clock 0.2;
+        let after = !calls in
+        Alcotest.(check bool)
+          "failed block fetches are retried after the poll interval" true
+          (after - before < 20);
+        Eio.Switch.fail sw Exit
+      with Exit -> ())
+
 let tests =
   [
     Alcotest.test_case "blocks" `Quick test_blocks;
     Alcotest.test_case "blocks reorg" `Quick test_blocks_reorg;
     Alcotest.test_case "logs reorg" `Quick test_logs_reorg;
+    Alcotest.test_case "logs retry delay" `Quick test_logs_retry_delay;
   ]
 
 let () = Alcotest.run "wei_eio_watch" [ ("watch", tests) ]

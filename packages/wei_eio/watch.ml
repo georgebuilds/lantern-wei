@@ -303,8 +303,9 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                   in
                   let last = emit next last in
                   match last with
-                  | Some header -> loop (Z.add header.number Z.one) last
-                  | None ->
+                  | Some header when Z.compare header.number next >= 0 ->
+                      loop (Z.add header.number Z.one) last
+                  | _ ->
                       sleep clock poll_interval_s;
                       loop next last)))
   in
