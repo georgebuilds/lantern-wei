@@ -60,7 +60,7 @@ let test_ether () =
 let format_roundtrip =
   QCheck.Test.make ~name:"units format roundtrip" ~count:100 QCheck.int
     (fun value ->
-      let value = abs value mod 1_000_000_000 in
+      let value = Int.abs (value mod 1_000_000_000) in
       let amount = U256.of_int value |> Result.get_ok in
       let text = Units.format ~decimals:9 amount in
       match Units.parse ~decimals:9 text with

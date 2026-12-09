@@ -79,7 +79,7 @@ let data_roundtrip =
 let quantity_roundtrip =
   QCheck.Test.make ~name:"hex quantity roundtrip" ~count:200 QCheck.int
     (fun number ->
-      let number = Z.of_int (abs number) in
+      let number = Z.abs (Z.of_int number) in
       Z.equal number
         (Hex.encode_quantity number |> Hex.decode_quantity |> check_result))
 
