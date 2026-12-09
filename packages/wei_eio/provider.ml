@@ -1,0 +1,161 @@
+open Wei
+module Error = Wei.Error
+
+type t = { transport : Transport.t; next_id : int Atomic.t; chain_id : Z.t }
+
+let lowercase_contains text needle =
+  let text = String.lowercase_ascii text in
+  let needle = String.lowercase_ascii needle in
+  let text_length = String.length text
+  and needle_length = String.length needle in
+  let rec search index =
+    if index + needle_length > text_length then false
+    else if String.sub text index needle_length = needle then true
+    else search (index + 1)
+  in
+  needle_length = 0 || search 0
+
+let already_known message =
+  lowercase_contains message "already known"
+  || lowercase_contains message "known transaction"
+  || lowercase_contains message "alreadyknown"
+
+let request : type a. t -> a Rpc.request -> (a, Error.t) result =
+ fun provider request ->
+  let id = Atomic.fetch_and_add provider.next_id 1 in
+  let envelope = Rpc.encode ~id request |> Yojson.Safe.to_string in
+  match Transport.send provider.transport envelope with
+  | Error transport -> Error (Error.Transport transport)
+  | Ok body -> (
+      match Yojson.Safe.from_string body with
+      | exception Yojson.Json_error message ->
+          Error
+            (Error.Transport
+               {
+                 endpoint = Transport.name provider.transport;
+                 reason = Malformed_response message;
+               })
+      | json -> (
+          match request with
+          | Rpc.Send_raw_transaction raw -> (
+              match Rpc.decode_response ~id request json with
+              | Ok _ as result -> result
+              | Error (Error.Rpc { message; _ }) when already_known message ->
+                  Ok (Keccak.hash raw)
+              | Error _ as error -> error)
+          | _ -> Rpc.decode_response ~id request json))
+
+let read provider ?block rpc_request =
+  match block with
+  | None -> request provider rpc_request
+  | Some block -> request provider (Rpc.at_block block rpc_request)
+
+let multicall provider ?block batch =
+  match Multicall.calldata batch with
+  | Error error ->
+      Error
+        (Error.Encode
+           {
+             method_ = "eth_call";
+             reason = Format.asprintf "%a" Multicall.pp_error error;
+           })
+  | Ok data -> (
+      let value =
+        match Multicall.total_value batch with
+        | Ok value when not (U256.equal value U256.zero) -> Some value
+        | Ok _ -> None
+        | Error _ -> None
+      in
+      let call = Rpc.Call.make ~to_:Multicall.address ~data ?value () in
+      match read provider ?block (Rpc.Call { call; block = Block.Latest }) with
+      | Error _ as error -> error
+      | Ok return_data -> (
+          match Multicall.decode batch return_data with
+          | Ok _ as result -> result
+          | Error (Multicall.Call_failed failure) ->
+              Error (Error.Reverted failure.revert)
+          | Error (Multicall.Encode _ as error) ->
+              Error
+                (Error.Encode
+                   {
+                     method_ = "eth_call";
+                     reason = Format.asprintf "%a" Multicall.pp_error error;
+                   })
+          | Error error ->
+              Error
+                (Error.Decode
+                   {
+                     method_ = "eth_call";
+                     reason = Format.asprintf "%a" Multicall.pp_error error;
+                   })))
+
+exception Receipt_timeout
+
+let timeout_error provider =
+  Error
+    (Error.Transport
+       { endpoint = Transport.name provider.transport; reason = Timeout })
+
+let wait_for_receipt provider ~clock ?(confirmations = 1)
+    ?(poll_interval_s = 1.0) ?timeout_s hash =
+  if confirmations < 1 then
+    invalid_arg "Provider.wait_for_receipt: confirmations must be positive";
+  if poll_interval_s <= 0. then
+    invalid_arg "Provider.wait_for_receipt: poll_interval_s must be positive";
+  let deadline =
+    Option.map (fun seconds -> Eio.Time.now clock +. seconds) timeout_s
+  in
+  let wait () =
+    match deadline with
+    | None -> Eio.Time.sleep clock poll_interval_s
+    | Some deadline ->
+        let now = Eio.Time.now clock in
+        if now >= deadline then raise Receipt_timeout;
+        Eio.Time.sleep clock (Float.min poll_interval_s (deadline -. now))
+  in
+  let rec loop () =
+    match request provider (Rpc.Receipt_by_hash hash) with
+    | Error error when Error.is_retryable error ->
+        wait ();
+        loop ()
+    | Error _ as error -> error
+    | Ok None ->
+        wait ();
+        loop ()
+    | Ok (Some receipt) -> (
+        if confirmations <= 1 then Ok receipt
+        else
+          match request provider Rpc.Block_number with
+          | Error error when Error.is_retryable error ->
+              wait ();
+              loop ()
+          | Error _ as error -> error
+          | Ok head ->
+              let target =
+                Z.add receipt.block_number (Z.of_int (confirmations - 1))
+              in
+              if Z.compare head target >= 0 then Ok receipt
+              else (
+                wait ();
+                loop ()))
+  in
+  try loop () with Receipt_timeout -> timeout_error provider
+
+let create ?chain_id transport =
+  let provider = { transport; next_id = Atomic.make 1; chain_id = Z.zero } in
+  match request provider Rpc.Chain_id with
+  | Error _ as error -> error
+  | Ok actual -> (
+      match chain_id with
+      | Some expected when not (Z.equal expected actual) ->
+          Error
+            (Error.Decode
+               {
+                 method_ = "eth_chainId";
+                 reason =
+                   Format.asprintf "expected chain id %s, got %s"
+                     (Z.to_string expected) (Z.to_string actual);
+               })
+      | _ -> Ok { provider with chain_id = actual })
+
+let chain_id provider = provider.chain_id

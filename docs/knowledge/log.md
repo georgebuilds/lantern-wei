@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- Added [provider, nonce manager, and wallet](provider.md): chain-checked
+  provider, typed requests, Multicall over `eth_call`, receipt polling with
+  confirmations, a per-address nonce manager with resync, and the write
+  pipeline behind a caller-provided signer.
 - Added [Eio transports](transport.md): cohttp-eio HTTP, tls-eio with system
   certificates, endpoint labels that never carry a URL, transport-only
   fallback with health ranking, and exponential retry with jitter and

@@ -3,6 +3,7 @@
  (public_name wei_eio)
  (libraries
   wei
+  zarith
   eio
   cohttp-eio
   http
