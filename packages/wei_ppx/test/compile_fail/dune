@@ -3,6 +3,7 @@
  (libraries wei wei_eio wei_ppx))
 
 (cram
+ (package wei_ppx)
  (deps
   check_rejections.exe
   abi/erc20.json
