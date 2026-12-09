@@ -250,6 +250,63 @@ let test_deterministic () =
   Alcotest.(check string) "the implementation is stable" first_ml second_ml;
   Alcotest.(check string) "the interface is stable" first_mli second_mli
 
+let test_typescript_output () =
+  let source = load_ok plain_abi in
+  match
+    Wei_ppx.Typescript.generate
+      (Wei_ppx.Typescript.default_options "erc20")
+      source
+  with
+  | Error error ->
+      Alcotest.failf "typescript: %s" (Wei_ppx.Bindgen_error.message error)
+  | Ok output ->
+      Alcotest.(check bool)
+        "the ABI const is emitted" true
+        (contains output "export const erc20Abi = [");
+      Alcotest.(check bool)
+        "the ABI is a const" true
+        (contains output "] as const;");
+      Alcotest.(check bool)
+        "there is no address map by default" false
+        (contains output "erc20Address")
+
+let test_typescript_addresses () =
+  let source = load_ok plain_abi in
+  let address =
+    match Wei.Address.of_string ("0x" ^ String.make 40 '1') with
+    | Ok address -> address
+    | Error error -> Alcotest.failf "address: %a" Wei.Address.pp_error error
+  in
+  match
+    Wei_ppx.Typescript.generate
+      { Wei_ppx.Typescript.name = "erc20"; addresses = [ (Z.one, address) ] }
+      source
+  with
+  | Error error ->
+      Alcotest.failf "typescript: %s" (Wei_ppx.Bindgen_error.message error)
+  | Ok output ->
+      Alcotest.(check bool)
+        "the address map is emitted" true
+        (contains output "export const erc20Address = {");
+      Alcotest.(check bool)
+        "the chain id is a key" true
+        (contains output "  1: \"0x")
+
+let test_typescript_bad_name () =
+  let source = load_ok plain_abi in
+  match
+    Wei_ppx.Typescript.generate
+      (Wei_ppx.Typescript.default_options "bad-name")
+      source
+  with
+  | Ok _ -> Alcotest.fail "an invalid TypeScript identifier should be rejected"
+  | Error error ->
+      Alcotest.(check bool)
+        "the identifier error is reported" true
+        (contains
+           (Wei_ppx.Bindgen_error.message error)
+           "not a valid identifier")
+
 let tests =
   [
     Alcotest.test_case "plain array" `Quick test_plain_array;
@@ -269,6 +326,9 @@ let tests =
     Alcotest.test_case "tuple record" `Quick test_tuple_record;
     Alcotest.test_case "function type" `Quick test_function_type;
     Alcotest.test_case "deterministic" `Quick test_deterministic;
+    Alcotest.test_case "typescript output" `Quick test_typescript_output;
+    Alcotest.test_case "typescript addresses" `Quick test_typescript_addresses;
+    Alcotest.test_case "typescript bad name" `Quick test_typescript_bad_name;
   ]
 
 let () = Alcotest.run "wei_ppx_generator" [ ("generator", tests) ]

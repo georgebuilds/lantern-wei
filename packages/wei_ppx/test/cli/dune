@@ -1,0 +1,14 @@
+(rule
+ (targets wei-bindgen.exe)
+ (action
+  (copy %{exe:../../bin/wei_bindgen.exe} wei-bindgen.exe)))
+
+(rule
+ (targets erc20.json)
+ (deps ../abi/erc20.json)
+ (action
+  (copy %{dep:../abi/erc20.json} erc20.json)))
+
+(cram
+ (package wei_ppx)
+ (deps wei-bindgen.exe erc20.json))

@@ -1,0 +1,12 @@
+{
+  "name": "wei-bindgen-viem-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "sh ./check.sh"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "viem": "2.58.10"
+  }
+}

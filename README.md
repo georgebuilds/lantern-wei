@@ -5,7 +5,7 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M4 in progress.** The `wei` package implements Keccak-256, hex,
+> **Status: M4 complete.** The `wei` package implements Keccak-256, hex,
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
@@ -13,8 +13,8 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 > transport with retry, fallback, and system TLS, the provider, the nonce
 > manager, the write pipeline behind a caller-provided signer, and polling
 > block and log watchers with reorg detection. `wei_ppx` provides the
-> `wei-bindgen` generator for typed OCaml bindings. The TypeScript emitter and
-> the optional ppx follow in the next M4 pull requests. WebSocket
+> `wei-bindgen` generator for typed OCaml bindings and viem-ready TypeScript,
+> with an optional `%wei.contract` ppx. WebSocket
 > (M3b), keystore and KMS signers (M5), and the Camavel overlay (M6) are later
 > milestones. Nothing is published on opam yet.
 
@@ -24,7 +24,7 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 | --- | --- | --- | --- |
 | `wei` | [`packages/wei`](packages/wei) | Primitives, ABI, transactions, RPC codecs, and signing | Pure: it does not perform IO or depend on Eio |
 | `wei_eio` | [`packages/wei_eio`](packages/wei_eio) | HTTP transports, provider, nonce manager, and watchers | Eio only: it does not depend on Lwt |
-| `wei_ppx` | [`packages/wei_ppx`](packages/wei_ppx) | `wei-bindgen` typed OCaml bindings | Build time: it does not perform network IO |
+| `wei_ppx` | [`packages/wei_ppx`](packages/wei_ppx) | `wei-bindgen`, the TypeScript emitter, and the optional `%wei.contract` ppx | Build time: it does not perform network IO |
 | `wei_camavel` | [`overlays/wei_camavel`](overlays/wei_camavel) | Optional [Camavel](https://github.com/georgebuilds/camavel) integration | The only package that may depend on Camavel |
 
 Dependencies point in one direction: `wei_camavel` uses `wei_eio`, and both
@@ -86,7 +86,10 @@ The `wei` package currently exports:
 - `Wei_eio.Watch`: polling block and log watchers with parent-hash reorg
   detection and `Log.Added` and `Log.Removed` events.
 - `wei-bindgen`: the `ocaml` subcommand generates typed calls, event modules,
-  and `decode_error`.
+  and `decode_error`; the `typescript` subcommand emits a viem-ready `const`
+  ABI with an optional address map and a stale-output `--check` mode.
+- `%wei.contract "abi/erc20.json"`: the optional ppx from the `wei_ppx.ppx`
+  sublibrary, with `(preprocessor_deps)` for rebuilds.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of
@@ -151,11 +154,17 @@ knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
 
 The Anvil differential suite runs when `anvil` is on `PATH` or `ANVIL_BIN` is
 set. Without either, it prints a skip notice and exits successfully. The suite
-also exercises generated bindings end to end, including a balance read, a
-signed transfer, a log filter and decode, and a custom revert:
+also exercises generated bindings end to end, so it needs the corpus build:
 
 ```sh
 PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe
+```
+
+The TypeScript check needs Node and the pinned viem dependency:
+
+```sh
+npm ci --prefix packages/wei_ppx/test/typescript
+npm run check --prefix packages/wei_ppx/test/typescript
 ```
 
 `./scripts/check-opam-closure.sh` is meaningful in a switch that contains only

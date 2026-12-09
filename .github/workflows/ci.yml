@@ -163,6 +163,33 @@ jobs:
       - name: Run the Anvil differential suite
         run: opam exec -- dune exec packages/wei_eio/test/test_anvil.exe
 
+  typescript:
+    name: TypeScript ABI against viem
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.5"
+          opam-pin: false
+
+      - name: Install OCaml dependencies
+        run: opam install . --deps-only --with-test --yes
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: packages/wei_ppx/test/typescript/package-lock.json
+
+      - name: Install the TypeScript checker
+        run: npm ci --prefix packages/wei_ppx/test/typescript
+
+      - name: Check the emitted ABI and type-check it against viem
+        run: opam exec -- npm run check --prefix packages/wei_ppx/test/typescript
+
   knowledge:
     name: Knowledge bundle
     runs-on: ubuntu-24.04
