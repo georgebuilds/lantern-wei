@@ -209,12 +209,79 @@ let test_i256_arithmetic () =
     (I256.div I256.max_value I256.one);
   check_i256 "0" (I256.rem I256.max_value I256.max_value)
 
+let u256_of_z z = U256.of_z z |> Result.get_ok
+let i256_of_z z = I256.of_z z |> Result.get_ok
+let z_two_128 = Z.shift_left Z.one 128
+let z_two_255 = Z.shift_left Z.one 255
+
+let weighted choices =
+  QCheck.Gen.oneof
+    (List.concat_map
+       (fun (weight, generator) -> List.init weight (fun _ -> generator))
+       choices)
+
+(* Full-width values plus the boundaries that uniform 256-bit draws almost
+   never reach: zero, one, the maximum, values just below and above [2^128]
+   and [2^255], and values just below the maximum. *)
+let u256_generator =
+  let open QCheck.Gen in
+  weighted
+    [
+      (2, return U256.zero);
+      (2, return U256.one);
+      (2, return U256.max_value);
+      ( 2,
+        map
+          (fun n -> U256.sub U256.max_value (u256_of_z (Z.of_int n)))
+          (int_range 0 3) );
+      (2, return (u256_of_z z_two_255));
+      (2, return (u256_of_z (Z.pred z_two_255)));
+      (2, return (u256_of_z (Z.succ z_two_255)));
+      ( 2,
+        map (fun n -> u256_of_z (Z.sub z_two_128 (Z.of_int n))) (int_range 0 3)
+      );
+      ( 2,
+        map (fun n -> u256_of_z (Z.add z_two_128 (Z.of_int n))) (int_range 0 3)
+      );
+      (2, map (fun n -> u256_of_z (Z.of_int n)) (int_range 0 1000));
+      ( 6,
+        map
+          (fun bytes -> U256.of_be_bytes bytes |> Result.get_ok)
+          (string_size (return 32)) );
+    ]
+
+let i256_generator =
+  let open QCheck.Gen in
+  weighted
+    [
+      (2, return I256.zero);
+      (2, return I256.one);
+      (2, return I256.min_value);
+      (2, return I256.max_value);
+      (2, return (i256_of_z (Z.of_int (-1))));
+      (2, return (i256_of_z (Z.succ (I256.to_z I256.min_value))));
+      (2, return (i256_of_z (Z.pred (I256.to_z I256.max_value))));
+      (2, return (i256_of_z (Z.neg z_two_128)));
+      (2, map (fun n -> i256_of_z (Z.of_int (-n))) (int_range 1 1000));
+      (2, map (fun n -> i256_of_z (Z.of_int n)) (int_range (-1000) 1000));
+      ( 6,
+        map
+          (fun bytes -> I256.of_be_bytes bytes |> Result.get_ok)
+          (string_size (return 32)) );
+    ]
+
+let u256_arbitrary =
+  QCheck.make
+    ~print:(fun value -> Format.asprintf "%a" U256.pp value)
+    u256_generator
+
+let i256_arbitrary =
+  QCheck.make
+    ~print:(fun value -> Format.asprintf "%a" I256.pp value)
+    i256_generator
+
 let u256_z_property =
-  let bytes32 = QCheck.make (QCheck.Gen.string_size (QCheck.Gen.return 32)) in
-  let u256_arbitrary =
-    QCheck.map (fun bytes -> U256.of_be_bytes bytes |> Result.get_ok) bytes32
-  in
-  QCheck.Test.make ~name:"U256 agrees with Z at full width" ~count:200
+  QCheck.Test.make ~name:"U256 agrees with Z at full width" ~count:400
     (QCheck.pair u256_arbitrary u256_arbitrary) (fun (left, right) ->
       let left_z = U256.to_z left in
       let right_z = U256.to_z right in
@@ -239,14 +306,35 @@ let u256_z_property =
       && Z.equal mul_wrap (Z.erem (Z.mul left_z right_z) two_256)
       && checked U256.add = expected Z.add
       && checked U256.sub = expected Z.sub
-      && checked U256.mul = expected Z.mul)
+      && checked U256.mul = expected Z.mul
+      && (Z.equal right_z Z.zero
+         ||
+         let product = Z.mul left_z right_z in
+         let down = Z.div product right_z in
+         let up =
+           if Z.equal (Z.rem product right_z) Z.zero then down else Z.succ down
+         in
+         Z.equal (U256.to_z (U256.div left right)) (Z.div left_z right_z)
+         && Z.equal (U256.to_z (U256.rem left right)) (Z.rem left_z right_z)
+         && (if Z.compare down (U256.to_z U256.max_value) > 0 then
+               match U256.mul_div left right right ~rounding:`Down with
+               | _ -> false
+               | exception U256.Overflow -> true
+             else
+               Z.equal
+                 (U256.to_z (U256.mul_div left right right ~rounding:`Down))
+                 down)
+         &&
+         if Z.compare up (U256.to_z U256.max_value) > 0 then
+           match U256.mul_div left right right ~rounding:`Up with
+           | _ -> false
+           | exception U256.Overflow -> true
+         else
+           Z.equal (U256.to_z (U256.mul_div left right right ~rounding:`Up)) up
+         ))
 
 let i256_z_property =
-  let bytes32 = QCheck.make (QCheck.Gen.string_size (QCheck.Gen.return 32)) in
-  let i256_arbitrary =
-    QCheck.map (fun bytes -> I256.of_be_bytes bytes |> Result.get_ok) bytes32
-  in
-  QCheck.Test.make ~name:"I256 agrees with Z at full width" ~count:200
+  QCheck.Test.make ~name:"I256 agrees with Z at full width" ~count:400
     (QCheck.pair i256_arbitrary i256_arbitrary) (fun (left, right) ->
       let left_z = I256.to_z left in
       let right_z = I256.to_z right in
@@ -283,8 +371,10 @@ let i256_z_property =
              && Z.equal right_z (Z.of_int (-1))))
 
 let u256_bytes_property =
-  QCheck.Test.make ~name:"U256 bytes roundtrip" ~count:100
-    (QCheck.make (QCheck.Gen.string_size (QCheck.Gen.return 32)))
+  QCheck.Test.make ~name:"U256 bytes roundtrip" ~count:200
+    (QCheck.make
+       ~print:(fun bytes -> Hex.encode bytes)
+       (QCheck.Gen.string_size (QCheck.Gen.return 32)))
     (fun bytes ->
       U256.of_be_bytes bytes
       |> Result.fold
@@ -292,17 +382,17 @@ let u256_bytes_property =
            ~error:(fun _ -> false))
 
 let i256_bytes_property =
-  QCheck.Test.make ~name:"I256 bytes roundtrip" ~count:100
-    (QCheck.make (QCheck.Gen.string_size (QCheck.Gen.return 32)))
+  QCheck.Test.make ~name:"I256 bytes roundtrip" ~count:200
+    (QCheck.make
+       ~print:(fun bytes -> Hex.encode bytes)
+       (QCheck.Gen.string_size (QCheck.Gen.return 32)))
     (fun bytes ->
       I256.of_be_bytes bytes
       |> Result.fold
            ~ok:(fun value -> String.equal bytes (I256.to_be_bytes value))
            ~error:(fun _ -> false))
 
-let qcheck name test =
-  Alcotest.test_case name `Quick (fun () ->
-      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
+let qcheck name test = Qcheck_support.run name test
 
 let tests =
   [

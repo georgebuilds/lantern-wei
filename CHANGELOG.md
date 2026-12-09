@@ -32,3 +32,19 @@
 - Add RLP `max_items`, reject `max_size = 0` single bytes, and add the missing
   EIP-1014, CREATE nonce, scalar bound, and full-width arithmetic tests.
 - Add the clean-switch closure and oldest-allowed-dependency CI jobs.
+
+### Pre-M2 hardening
+
+- Raise the default RLP `max_items` from 4,096 to 65,536 and pin the default
+  with a test.
+- Print the QCheck seed, accept `WEI_QCHECK_SEED`, add printers, generate
+  full-width and boundary values, and cover `div`, `rem`, and `mul_div`.
+- Add `Signature.randomize`, which builds a fresh randomized context from a
+  caller seed and swaps it atomically; extend the multi-domain test to swap
+  contexts while other domains sign.
+- Install `./wei.opam` in the clean-switch closure job so it survives the M3
+  Eio package.
+- Add `SECURITY.md` with the threat model, the unaudited status, and the limits
+  of key erasure.
+- Add a nightly decoder fuzzing workflow with a fixed time budget and a
+  reproducible seed.

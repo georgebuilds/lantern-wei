@@ -42,6 +42,20 @@ The `wei` package currently exports:
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP
 conformance fixtures are a pinned subset of `ethereum/tests` with its license.
 
+## Security and fuzzing
+
+The library is **unaudited**. Read [SECURITY.md](SECURITY.md) for the threat
+model, the limits of key erasure, and reporting instructions. Use a hardware
+wallet or a KMS for valuable keys, and run against a testnet first.
+
+QCheck properties print their seed and accept `WEI_QCHECK_SEED` to replay a
+failure. A nightly workflow fuzzes the public decoders with a fixed CPU-time
+budget; `WEI_FUZZ_SEED` and `WEI_FUZZ_SECONDS` reproduce a local run:
+
+```sh
+WEI_FUZZ_SEED=42 WEI_FUZZ_SECONDS=60 dune exec packages/wei/test/fuzz/fuzz_decoders.exe
+```
+
 ## Dependencies
 
 `wei` uses `digestif` for Keccak, `zarith` for arithmetic, and the

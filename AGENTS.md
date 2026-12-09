@@ -5,7 +5,7 @@ The [knowledge bundle](docs/knowledge/index.md) holds the design decisions. Upda
 ## Checks
 
 ```sh
-dune build @all @install @fmt
+dune build @all @install @fmt @check
 dune build @doc
 dune runtest
 ./scripts/check-package-boundaries.sh

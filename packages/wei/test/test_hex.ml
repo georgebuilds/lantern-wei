@@ -79,13 +79,11 @@ let data_roundtrip =
 let quantity_roundtrip =
   QCheck.Test.make ~name:"hex quantity roundtrip" ~count:200 QCheck.int
     (fun number ->
-      let number = Z.of_int (abs number) in
+      let number = Z.abs (Z.of_int number) in
       Z.equal number
         (Hex.encode_quantity number |> Hex.decode_quantity |> check_result))
 
-let qcheck name test =
-  Alcotest.test_case name `Quick (fun () ->
-      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
+let qcheck name test = Qcheck_support.run name test
 
 let tests =
   [

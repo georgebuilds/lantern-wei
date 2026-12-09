@@ -5,3 +5,7 @@
 - Added the repository structure and the [package boundaries](package-boundaries.md).
 - Implemented the [M1 core primitives](core-primitives.md): hex, Keccak, hashes,
   addresses, U256 and I256, units, RLP, and secp256k1 signatures.
+- Applied the [pre-M2 hardening](hardening.md) from the M1 re-review: a higher
+  default RLP item limit, reproducible QCheck properties, atomic context
+  randomization, the security policy, nightly decoder fuzzing, and the
+  clean-switch closure fix.

@@ -54,7 +54,7 @@ remains a differential-test oracle and a collaboration target.
   zeroes, single bytes below `0x80` written with a length prefix, and trailing
   bytes. Decoding takes optional `max_depth`, `max_size`, and `max_items`
   limits and checks them before copying a payload. `max_items` bounds the list
-  overhead that a byte limit alone does not cover.
+  overhead that a byte limit alone does not cover; its default is 65,536.
 
 ## Arithmetic and units
 
@@ -73,7 +73,9 @@ are zero.
 - The libsecp256k1 context is created eagerly at module initialization.
   `Lazy.force` is not safe when several domains make the first call, and a
   dedicated multi-domain test covers signing, verification, and recovery from
-  four domains.
+  four domains. `Signature.randomize` clones the base context, mixes a 32-byte
+  caller seed into the clone, and swaps it in atomically; see
+  [pre-M2 hardening](hardening.md).
 - Signing is deterministic RFC 6979 through libsecp256k1 and always produces a
   low-s signature.
 - `Signature.t` carries the recovery parity separately from `r` and `s`.

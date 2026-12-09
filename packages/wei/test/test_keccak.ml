@@ -35,9 +35,7 @@ let length_property =
   QCheck.Test.make ~name:"keccak output is 32 bytes" ~count:100 QCheck.string
     (fun input -> String.length (Keccak.hash input |> Hash.to_bytes) = 32)
 
-let qcheck name test =
-  Alcotest.test_case name `Quick (fun () ->
-      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
+let qcheck name test = Qcheck_support.run name test
 
 let tests =
   [
