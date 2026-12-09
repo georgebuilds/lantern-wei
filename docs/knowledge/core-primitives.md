@@ -83,12 +83,12 @@ are zero.
 
 ## Signatures
 
-- The libsecp256k1 context is created eagerly at module initialization.
-  `Lazy.force` is not safe when several domains make the first call, and a
+- The libsecp256k1 context is created lazily on the first binding call in each
+  domain through `Domain.DLS`, so a context is never shared between domains; a
   dedicated multi-domain test covers signing, verification, and recovery from
-  several domains. Each domain owns its context through `Domain.DLS`;
-  `Signature.randomize` seeds the calling domain and records the seed for
-  domains created later. See [pre-M2 hardening](hardening.md).
+  several domains. `Signature.randomize` seeds the calling domain and records
+  the seed for domains created later. See
+  [pre-M2 hardening](hardening.md).
 - Signing is deterministic RFC 6979 through libsecp256k1 and always produces a
   low-s signature.
 - `Signature.t` carries the recovery parity separately from `r` and `s`.

@@ -57,9 +57,13 @@ default is 16 MiB, matching the ABI decoder's default input bound.
 | --- | --- |
 | Timeout, connection failure | yes |
 | HTTP 408, 429, 5xx | yes |
-| JSON-RPC rate-limit code or message | yes |
+| JSON-RPC rate-limit code or message | no; returned to the caller |
 | HTTP 4xx other than 408 and 429 | no |
 | Revert, decode, encode, signer | no |
+
+`retry` wraps the byte transport, so it cannot see a JSON-RPC error returned in
+an HTTP 200 body. `Provider.wait_for_receipt` treats a rate-limit JSON-RPC error
+as retryable; other provider requests return it.
 
 The delay for attempt `n` is `min(base * 2^(n-1), max) + jitter`. The jitter is
 derived from the endpoint label and attempt number, so a test is reproducible
