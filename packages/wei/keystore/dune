@@ -1,0 +1,4 @@
+(library
+ (name wei_keystore)
+ (public_name wei.keystore)
+ (libraries wei zarith mirage-crypto kdf.scrypt kdf.pbkdf yojson eqaf))

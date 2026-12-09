@@ -9,15 +9,15 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
-> requests with pure codecs, Multicall3, and the payload-based signer interface
-> with a local key signer. `wei_eio` provides the Eio HTTP transport with
-> retry, fallback, and system TLS, the provider, the nonce manager, the write
-> pipeline behind a caller-provided signer, and polling block and log watchers
-> with reorg detection. `wei_ppx` provides the `wei-bindgen` generator for
-> typed OCaml bindings and viem-ready TypeScript, with an optional
-> `%wei.contract` ppx. The keystore and KMS helpers are the remaining M5 work.
-> WebSocket (M3b) and the Camavel overlay (M6) are later milestones. Nothing
-> is published on opam yet.
+> requests with pure codecs, Multicall3, the payload-based signer interface
+> with a local key signer, and Ethereum keystore v3 in the `wei.keystore`
+> sublibrary. `wei_eio` provides the Eio HTTP transport with retry, fallback,
+> and system TLS, the provider, the nonce manager, the write pipeline behind a
+> caller-provided signer, and polling block and log watchers with reorg
+> detection. `wei_ppx` provides the `wei-bindgen` generator for typed OCaml
+> bindings and viem-ready TypeScript, with an optional `%wei.contract` ppx. The
+> KMS helpers are the remaining M5 work. WebSocket (M3b) and the Camavel
+> overlay (M6) are later milestones. Nothing is published on opam yet.
 
 ## Packages
 
@@ -52,6 +52,9 @@ The `wei` package currently exports:
   digest for each payload.
 - `Wei.Local_signer`: a deterministic local secp256k1 signer. The key is held
   in a Bigarray and overwritten by `dispose`; erasure remains best effort.
+- `Wei_keystore.Keystore`: Ethereum keystore v3 JSON with scrypt and PBKDF2,
+  AES-128-CTR, a constant-time MAC check, bounded parsing, and decryption to a
+  `Local_signer`.
 - `Wei.Abi`: typed ABI witnesses, strict head/tail encoding and decoding,
   canonical type strings, selectors, event topics, and revert classification.
 - `Wei.Abi_json`: bounded contract ABI JSON parsing, canonical signatures, and
@@ -127,8 +130,10 @@ WEI_FUZZ_SEED=42 WEI_FUZZ_SECONDS=60 dune exec packages/wei/test/fuzz/fuzz_decod
 ## Dependencies
 
 `wei` uses `digestif` for Keccak, `zarith` for arithmetic, `yojson` for ABI
-JSON and EIP-712 JSON, and the
+JSON, EIP-712 JSON, and keystore JSON, and the
 [`secp256k1`](https://github.com/dakk/secp256k1-ml) opam binding for signatures.
+The `wei.keystore` sublibrary also uses `mirage-crypto` for AES-128-CTR,
+`kdf` for scrypt and PBKDF2, and `eqaf` for the constant-time MAC comparison.
 The binding needs a system `libsecp256k1` built with the recovery, extrakeys,
 and schnorr-sig modules. Ubuntu 24.04's `libsecp256k1-dev` 0.2.0 includes those
 headers and works, as does Homebrew's current release. `conf-secp256k1` does

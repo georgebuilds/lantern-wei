@@ -59,6 +59,38 @@ diagnostics, and the printer never prints key bytes.
 `Signature.secret_key_to_bytes` is the deliberate export path. It returns a
 fresh immutable string, so the caller becomes responsible for its lifetime.
 
+## Keystore v3
+
+`wei.keystore` is a sublibrary with one module, `Wei_keystore.Keystore`. It
+implements the Ethereum keystore v3 JSON format: `address`, `ciphertext`,
+`cipherparams.iv`, `kdf` and `kdfparams` for scrypt or PBKDF2, `mac`, and
+`version`. The optional `Crypto` spelling and an optional `0x` prefix on hex
+fields are accepted. Unknown fields are ignored.
+
+The derived key is 32 bytes. The first 16 bytes are the AES-128-CTR key, and
+the MAC is `keccak256(derived[16..32] || ciphertext)`. The MAC check uses
+`Eqaf.equal`, so a wrong password and a modified ciphertext take the same time
+and return the same error. A stored address, when present, must match the
+address derived from the decrypted key.
+
+`kdf` supplies scrypt and PBKDF2. `scrypt-kdf` is not used: its mirage-crypto
+range predates 1.0. Parsing is bounded by default limits for JSON size and
+depth, ciphertext and salt length, scrypt memory and parallelism, and PBKDF2
+iterations. Unsupported versions, ciphers, KDFs, PRFs, and parameter values
+return distinct errors before any KDF work starts.
+
+Encryption is pure. The caller supplies the IV, the KDF salt, and the optional
+id, so the library never draws entropy. Decryption returns a
+`Local_signer.t`; the plaintext key lives in its Bigarray and `dispose`
+overwrites that buffer. KDF output, AES buffers, and runtime copies remain
+best-effort, as described above.
+
+The test fixture is the published `KeyStoreTests` `basic_tests.json` for both
+KDFs, pinned at an `ethereum/tests` commit with its MIT license. The tests also
+cover a wrong password, a tampered MAC, a tampered ciphertext, a wrong stored
+address, unsupported versions and parameters, and scrypt and PBKDF2
+encrypt/decrypt round trips.
+
 ## Memory hygiene is best effort
 
 The OCaml runtime can copy strings, and libsecp256k1 copies key material into
@@ -78,3 +110,12 @@ process.
 - deterministic signatures that match `Signature.sign`;
 - wrong-key rejection and invalid key bytes;
 - disposal and the redacted printer.
+
+`packages/wei/test/test_keystore.ml` covers:
+
+- the published `KeyStoreTests` vectors for scrypt and PBKDF2, including the
+  stored address in the MyCrypto case and a rewrite through `to_string`;
+- a wrong password, a tampered MAC, a tampered ciphertext, and a wrong stored
+  address;
+- unsupported version, cipher, KDF, PRF, and KDF parameter values;
+- scrypt and PBKDF2 encrypt/decrypt round trips and the parser limits.
