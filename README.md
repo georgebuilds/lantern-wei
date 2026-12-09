@@ -41,6 +41,8 @@ The `wei` package currently exports:
   EIP-2098 compaction, and DER import and export.
 - `Wei.Abi`: typed ABI witnesses, strict head/tail encoding and decoding,
   canonical type strings, selectors, event topics, and revert classification.
+- `Wei.Abi_json`: bounded contract ABI JSON parsing, canonical signatures, and
+  selectors for functions, events, and custom errors.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP
 conformance fixtures are a pinned subset of `ethereum/tests` with its license.

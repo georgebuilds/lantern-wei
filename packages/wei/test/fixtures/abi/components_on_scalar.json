@@ -1,0 +1,15 @@
+[
+  {
+    "type": "function",
+    "name": "broken",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      {
+        "name": "value",
+        "type": "uint256",
+        "components": [{ "name": "x", "type": "bool" }]
+      }
+    ],
+    "outputs": []
+  }
+]

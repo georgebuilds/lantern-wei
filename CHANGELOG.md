@@ -51,3 +51,6 @@
 - Add typed ABI witnesses and codec in `Wei.Abi`, with strict canonical
   decoding, limits, selectors, event topics, revert classification, and the
   `ethereum/tests` ABITests vectors.
+- Add `Wei.Abi_json` with bounded parsing of every ABI entry kind,
+  canonicalization of aliases, tuples, and arrays, and independent contract
+  fixtures.

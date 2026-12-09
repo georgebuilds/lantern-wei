@@ -1,0 +1,9 @@
+[
+  {
+    "type": "function",
+    "name": "broken",
+    "stateMutability": "nonpayable",
+    "inputs": [{ "name": "value", "type": "tuple" }],
+    "outputs": []
+  }
+]

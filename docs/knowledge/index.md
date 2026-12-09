@@ -22,3 +22,4 @@ x-knopher:
 - [M1 Core Primitives](core-primitives.md)
 - [Pre-M2 Hardening](hardening.md)
 - [Typed ABI Codec](abi.md)
+- [ABI JSON and Contract Descriptions](abi-json.md)

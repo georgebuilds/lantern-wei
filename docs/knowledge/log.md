@@ -12,3 +12,6 @@
 - Added the [typed ABI codec](abi.md): GADT witnesses, strict head/tail
   encoding and decoding, canonical type strings, selectors, events, and
   standard revert decoding, with `ethereum/tests` ABITests vectors.
+- Added [ABI JSON and contract descriptions](abi-json.md): bounded parsing of
+  functions, events, errors, constructors, fallback, and receive entries;
+  canonicalization of aliases, tuples, and arrays; and independent fixtures.
