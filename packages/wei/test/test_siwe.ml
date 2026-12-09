@@ -232,7 +232,27 @@ let test_errors () =
       lines
     |> String.concat "\n"
   in
-  check (Siwe.Out_of_order "Request ID") duplicate;
+  check (Siwe.Duplicate_field "Request ID") duplicate;
+  let duplicate_earlier =
+    List.concat_map
+      (fun line ->
+        if String.equal line "Request ID: req-1" then
+          [ line; "Expiration Time: 2026-01-02T05:04:05Z" ]
+        else [ line ])
+      lines
+    |> String.concat "\n"
+  in
+  check (Siwe.Duplicate_field "Expiration Time") duplicate_earlier;
+  let duplicate_resources =
+    List.concat_map
+      (fun line ->
+        if String.equal line "Request ID: req-1" then
+          [ line; "Resources:"; "- https://example.com/a"; "Resources:" ]
+        else [ line ])
+      lines
+    |> String.concat "\n"
+  in
+  check (Siwe.Duplicate_field "Resources") duplicate_resources;
   check Siwe.Invalid_first_line
     (String.map
        (fun character -> if character = '\n' then '\r' else character)

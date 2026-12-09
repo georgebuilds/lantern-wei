@@ -320,6 +320,44 @@ let test_custom_builtin_prefix () =
       Alcotest.failf "custom type with a builtin prefix failed: %a"
         Typed_data.pp_error error
 
+let deep_struct_json levels =
+  let type_entry index =
+    let next =
+      if index + 1 = levels then "uint256" else "S" ^ string_of_int (index + 1)
+    in
+    ( "S" ^ string_of_int index,
+      `List [ `Assoc [ ("name", `String "next"); ("type", `String next) ] ] )
+  in
+  let rec message index =
+    if index + 1 = levels then `Assoc [ ("next", `Int 1) ]
+    else `Assoc [ ("next", message (index + 1)) ]
+  in
+  `Assoc
+    [
+      ( "types",
+        `Assoc (("EIP712Domain", `List []) :: List.init levels type_entry) );
+      ("primaryType", `String "S0");
+      ("domain", `Assoc []);
+      ("message", message 0);
+    ]
+
+let test_depth_limits () =
+  let json = deep_struct_json 10 in
+  let limits max_depth = { Typed_data.default_limits with max_depth } in
+  (match Typed_data.of_json ~limits:(limits 2) json with
+  | Error Typed_data.Too_deep -> ()
+  | _ -> Alcotest.fail "of_json accepted a deep struct chain");
+  (match
+     Typed_data.of_string ~limits:(limits 2) (Yojson.Safe.to_string json)
+   with
+  | Error Typed_data.Too_deep -> ()
+  | _ -> Alcotest.fail "of_string accepted a deep struct chain");
+  match Typed_data.of_json json with
+  | Ok _ -> ()
+  | Error error ->
+      Alcotest.failf "deep struct chain failed at default limits: %a"
+        Typed_data.pp_error error
+
 let test_empty_domain () =
   let domain =
     {
@@ -341,5 +379,6 @@ let tests =
     Alcotest.test_case "complex dynamic" `Quick test_complex_dynamic;
     Alcotest.test_case "errors" `Quick test_errors;
     Alcotest.test_case "custom builtin prefix" `Quick test_custom_builtin_prefix;
+    Alcotest.test_case "depth limits" `Quick test_depth_limits;
     Alcotest.test_case "empty domain" `Quick test_empty_domain;
   ]

@@ -167,7 +167,7 @@ let rec map_result f = function
 let two_64 = Z.shift_left Z.one 64
 let zero = U256.zero
 let one = U256.one
-let int_to_u256 value = U256.of_int value |> Result.get_ok
+let int_to_u256 value = Internal.ok (U256.of_int value)
 
 let minimal_bytes (value : U256.t) =
   let z = U256.to_z value in
@@ -502,7 +502,7 @@ let decode_uint what value =
   else if length > 0 && bytes.[0] = '\000' then Error (Invalid_integer what)
   else
     let padded = String.make (32 - length) '\000' ^ bytes in
-    Ok (U256.of_be_bytes padded |> Result.get_ok)
+    Ok (Internal.ok (U256.of_be_bytes padded))
 
 let decode_uint64 what value =
   let* number = decode_uint what value in
@@ -515,7 +515,7 @@ let decode_address what value =
   match bytes with
   | "" -> Ok None
   | bytes when String.length bytes = 20 ->
-      Ok (Some (Address.of_bytes bytes |> Result.get_ok))
+      Ok (Some (Internal.ok (Address.of_bytes bytes)))
   | _ -> Error (Invalid_address what)
 
 let decode_access_list value =
@@ -538,7 +538,7 @@ let decode_access_list value =
               (fun key ->
                 let* bytes = expect_string "storage key" key in
                 if String.length bytes <> 32 then Error Invalid_storage_key
-                else Ok (Hash.of_bytes bytes |> Result.get_ok))
+                else Ok (Internal.ok (Hash.of_bytes bytes)))
               keys
           in
           Ok { address; storage_keys }
@@ -599,7 +599,7 @@ let decode_blob_hashes value =
         let* bytes = expect_string "blob versioned hash" value in
         if String.length bytes <> 32 then
           Error (Invalid_blob_hash_length (String.length bytes))
-        else Ok (Hash.of_bytes bytes |> Result.get_ok))
+        else Ok (Internal.ok (Hash.of_bytes bytes)))
       values
   in
   if hashes = [] then Error Empty_blob_hashes
@@ -643,7 +643,7 @@ let decode_legacy value =
           in
           let chain_id = Z.div adjusted (Z.of_int 2) in
           if Z.equal chain_id Z.zero then Error Invalid_chain_id
-          else Ok (Some (U256.of_z chain_id |> Result.get_ok), parity)
+          else Ok (Some (Internal.ok (U256.of_z chain_id)), parity)
         else Error (Invalid_v v)
       in
       let* signature = decode_signature parity r s in

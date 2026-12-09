@@ -19,6 +19,13 @@ type of the OCaml value that it encodes. The same value produces the canonical
 type string, the function selector, the head/tail encoding, and the decoder.
 There is no parallel untyped representation that can drift from the typed one.
 
+A witness is trusted as a type description but validated before use. The
+public constructors can build an invalid witness such as `Uint 7` or
+`Fixed_bytes 0`, and `encode` and `decode` reject it with `Invalid_bits` or
+`Invalid_fixed_bytes` rather than raising. A raw `Record` must have matching
+getters and a curried constructor that describe the same fields in the same
+order; `record`, `tuple`, and the tuple helpers preserve that invariant.
+
 The scalar mapping follows viem's threshold:
 
 | Solidity | OCaml |
@@ -49,11 +56,19 @@ let calldata =
 ```
 
 The curried encoder returns `(string, error) result`; an invalid runtime value
-does not escape as an exception. Argument slots are accumulated in a
-`Dynarray` and copied once into the final encoding.
+does not escape as an exception. Argument slots are accumulated in reverse and
+copied once into the final encoding.
 
 Argument offsets are relative to the start of the argument block, after the
 four-byte selector, which is what EIP-2718 call data expects.
+
+The `[]` and `(::)` constructors are deliberately redefined as `params`
+constructors, so `Abi.[ address; uint256 ]` reads as a parameter list. The
+cost is that opening `Abi` shadows ordinary list literals in that scope: a
+bare `[a; b]` or `x :: rest` builds `params`, not `list`. Use the sugar
+deliberately and qualify list code that shares the scope. The sugar stays:
+distinct `Nil`/`Cons` constructors would be a breaking change, so that change
+is reserved for a later milestone, not this release.
 
 ## Strict decoding
 

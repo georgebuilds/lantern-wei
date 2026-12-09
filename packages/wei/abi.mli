@@ -6,10 +6,18 @@
 
     Decoding is strict. Dynamic offsets must be canonical, padding bytes must be
     zero, integers must fit their declared width, and every byte of the input
-    must belong to the decoded value. Errors are returned, not raised, except
-    for an invalid witness such as [Uint 7]. *)
+    must belong to the decoded value. Every failure is returned as [Error],
+    including an invalid witness such as [Uint 7] or [Fixed_bytes 0]. Only
+    negative limits and internal misuse, such as [static_size] on a dynamic
+    type, raise [Invalid_argument]. *)
 
 (** A typed ABI value witness. The index is the OCaml representation.
+
+    A witness is trusted as a type description, so the public constructors can
+    build an invalid one, but encoding and decoding validate it: {!encode} and
+    {!decode} return {!Invalid_bits} or {!Invalid_fixed_bytes} instead of
+    raising. Build witnesses with the values in this module and with {!record},
+    {!tuple}, or the tuple helpers.
 
     [Uint bits] and [Int bits] accept widths from 8 to 256 in steps of 8 and
     produce {!U256.t} and {!I256.t}. [Uint_small bits] and [Int_small bits]
@@ -18,7 +26,9 @@
 
     [Record] describes a Solidity struct or tuple. {!record} and {!tuple} build
     one from named fields, a getter for each field, and a curried constructor.
-    Arrays and tuples nest to the depth allowed by the decoder limits. *)
+    The getters and the constructor must describe the same fields in the same
+    order; the raw [Record] constructor does not check that agreement. Arrays
+    and tuples nest to the depth allowed by the decoder limits. *)
 type _ ty =
   | Address : Address.t ty  (** A 20-byte address. *)
   | Bool : bool ty  (** A Solidity [bool]. *)
@@ -42,8 +52,9 @@ type _ ty =
       record_make : 'k;
     }
       -> 'r ty
-      (** A struct or tuple. Build it with {!record}, {!tuple}, or the tuple
-          helpers rather than by hand. *)
+      (** A struct or tuple. [record_fields] and [record_make] must describe the
+          same fields in the same order. Build it with {!record}, {!tuple}, or
+          the tuple helpers rather than by hand. *)
 
 and ('r, 'a) field = {
   field_name : string;
@@ -129,7 +140,14 @@ val is_dynamic : 'a ty -> bool
     are dynamic. *)
 
 (** The parameter list of a function. The first index is the curried OCaml
-    function type that the arguments produce, and the second is the result. *)
+    function type that the arguments produce, and the second is the result.
+
+    Warning: the two constructors below reuse the empty-list and cons names, so
+    inside a scope with [open Abi] an ordinary list literal is parsed as a
+    [params] value and shadows [list]. Use the sugar deliberately, and qualify
+    ordinary list expressions that share the scope. The sugar is kept in this
+    release; distinct [Nil] and [Cons] constructors would be a breaking change
+    and are reserved for a later milestone. *)
 type ('k, 'r) params =
   | [] : ('r, 'r) params  (** No arguments. *)
   | ( :: ) : 'a ty * ('k, 'r) params -> ('a -> 'k, 'r) params
@@ -172,7 +190,8 @@ val encode : 'a ty -> 'a -> (string, error) result
 (** [encode ty value] is the ABI encoding of one value, including the head
     offset and tail for a dynamic value. A fixed array of the wrong length, a
     fixed-bytes value of the wrong length, or an integer outside its declared
-    width is rejected. *)
+    width is rejected. An invalid witness, such as [Uint 7], returns
+    [Error (Invalid_bits 7)]; it does not raise. *)
 
 val encode_args : ('k, (string, error) result) params -> 'k
 (** [encode_args params] is a curried encoder. Apply it to the arguments to

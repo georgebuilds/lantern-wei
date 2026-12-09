@@ -3,7 +3,14 @@
     Arithmetic is checked and raises {!Overflow} when the result leaves
     [[-2^255, 2^255 - 1]]. Operations with the [_wrapping] suffix wrap modulo
     [2^256] and then interpret the result as signed. Division by zero raises
-    [Division_by_zero]. *)
+    [Division_by_zero].
+
+    The fallible boundary constructors ([of_z], [of_string], [of_be_bytes])
+    return results, while arithmetic raises. The split is deliberate: callers
+    that build a value from untrusted input handle one result at the boundary,
+    and transaction and message builders can use checked arithmetic without
+    threading a result through every expression. A result-returning division
+    variant is a possible future addition, but it is not part of this API. *)
 
 type t = private Z.t
 (** A signed integer in the range [-2^255, 2^255 - 1]. *)
@@ -31,9 +38,12 @@ val of_int : int -> (t, [ `Out_of_range ]) result
 
 val of_string : string -> (t, [ `Invalid | `Out_of_range ]) result
 (** [of_string text] parses a signed decimal integer or a [0x]- or [0X]-prefixed
-    256-bit word. A hexadecimal word is interpreted as unsigned first, so [0xff]
-    is [255] and a full 32-byte [0xffff...ff] is [-1]. Leading zeroes are
-    accepted. *)
+    256-bit word. A decimal value is limited to 78 digits after an optional
+    leading [-]; longer decimal input returns [`Out_of_range] without building a
+    number. Leading zeroes are accepted within that cap. A hexadecimal word is
+    interpreted as unsigned first, so [0xff] is [255] and a full 32-byte
+    [0xffff...ff] is [-1]. Hexadecimal input longer than 66 characters is
+    rejected as [`Invalid] without building a number. *)
 
 val to_z : t -> Z.t
 (** [to_z number] is the arbitrary-precision signed view. *)

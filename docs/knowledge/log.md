@@ -1,5 +1,14 @@
 # Activity Log
 
+## 2026-12-09
+
+- Applied the M2 idiom review follow-up: SIWE duplicate optional fields report
+  `Duplicate_field`; decimal parsing in `U256`/`I256` is capped at 78 digits;
+  `Typed_data.of_json` enforces `max_depth` on structs; the provably safe
+  partial extractions use a private `Internal.ok` helper; and the `Abi`
+  witness and `params` list-sugar invariants plus the arithmetic exception
+  contract are documented.
+
 ## 2026-12-08
 
 - Added the repository structure and the [package boundaries](package-boundaries.md).

@@ -67,13 +67,31 @@ let test_u256_bounds () =
   (match U256.of_string "-1" with
   | Error `Invalid -> ()
   | _ -> Alcotest.fail "negative decimal accepted");
+  let max_decimal = U256.to_string U256.max_value in
+  check_u256 max_decimal (u256 max_decimal);
+  (match U256.of_string (Z.to_string (Z.succ (U256.to_z U256.max_value))) with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "2^256 decimal accepted");
+  (match U256.of_string (String.make 78 '9') with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "78-digit out-of-range decimal accepted");
+  (match U256.of_string ("0" ^ String.make 78 '9') with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "79-character decimal accepted");
   let long = "0x" ^ String.make 1_000_000 'f' in
   let started = Sys.time () in
   (match U256.of_string long with
   | Error `Invalid -> ()
   | _ -> Alcotest.fail "long hex accepted");
   let elapsed = Sys.time () -. started in
-  Alcotest.(check bool) "long hex rejected quickly" true (elapsed < 1.0)
+  Alcotest.(check bool) "long hex rejected quickly" true (elapsed < 1.0);
+  let long_decimal = String.make 1_000_000 '9' in
+  let started = Sys.time () in
+  (match U256.of_string long_decimal with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "long decimal accepted");
+  let elapsed = Sys.time () -. started in
+  Alcotest.(check bool) "long decimal rejected quickly" true (elapsed < 1.0)
 
 let test_u256_arithmetic () =
   let max = U256.max_value in
@@ -173,6 +191,28 @@ let test_i256_bounds () =
   (match I256.of_z (Z.pred (I256.to_z I256.min_value)) with
   | Error `Out_of_range -> ()
   | Ok _ -> Alcotest.fail "underflowing value accepted");
+  let min_decimal = I256.to_string I256.min_value in
+  let max_decimal = I256.to_string I256.max_value in
+  check_i256 min_decimal (i256 min_decimal);
+  check_i256 max_decimal (i256 max_decimal);
+  (match I256.of_string (Z.to_string (Z.succ (I256.to_z I256.max_value))) with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "positive out-of-range decimal accepted");
+  (match I256.of_string (Z.to_string (Z.pred (I256.to_z I256.min_value))) with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "negative out-of-range decimal accepted");
+  (match I256.of_string (String.make 78 '9') with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "78-digit out-of-range decimal accepted");
+  (match I256.of_string ("-" ^ String.make 78 '9') with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "signed 78-digit out-of-range decimal accepted");
+  (match I256.of_string (String.make 79 '9') with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "79-digit decimal accepted");
+  (match I256.of_string ("-" ^ String.make 79 '9') with
+  | Error `Out_of_range -> ()
+  | _ -> Alcotest.fail "signed 79-digit decimal accepted");
   Alcotest.(check (option int)) "to_int" (Some (-42)) (I256.to_int (i256 "-42"));
   Alcotest.(check (option int)) "to_int max" None (I256.to_int I256.max_value)
 

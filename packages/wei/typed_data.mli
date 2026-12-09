@@ -79,7 +79,7 @@ type limits = {
   max_fields : int;  (** Maximum total fields. The default is 4096. *)
   max_array_length : int;
       (** Maximum runtime or fixed array length. The default is 100,000. *)
-  max_depth : int;  (** Maximum value nesting. The default is 32. *)
+  max_depth : int;  (** Maximum array and struct nesting. The default is 32. *)
 }
 (** Parser limits. *)
 
@@ -90,12 +90,15 @@ val of_json : ?limits:limits -> Yojson.Safe.t -> (dynamic, error) result
 (** [of_json ?limits json] parses and validates a decoded [eth_signTypedData_v4]
     value. [types], [primaryType], [domain], and [message] are required, and the
     [EIP712Domain] type must be declared. Unknown fields are ignored; missing
-    declared fields are errors. Raises [Invalid_argument] when a limit is
-    negative. *)
+    declared fields are errors. [max_depth] bounds both array and struct
+    nesting, so a value that is already decoded cannot bypass the limit. Raises
+    [Invalid_argument] when a limit is negative. *)
 
 val of_string : ?limits:limits -> string -> (dynamic, error) result
-(** [of_string ?limits text] parses the JSON text. The nesting depth is checked
-    with a linear scan before Yojson allocates a document. *)
+(** [of_string ?limits text] parses the JSON text. [max_bytes] and [max_depth]
+    are checked with a linear scan before Yojson allocates a document, and
+    [max_depth] also bounds array and struct nesting after parsing, exactly as
+    in {!of_json}. *)
 
 val equal_domain : domain -> domain -> bool
 (** Structural equality of the present domain fields. *)

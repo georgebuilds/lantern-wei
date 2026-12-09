@@ -213,7 +213,6 @@ let valid_timestamp text =
     || text.[length - 1] <> 'Z'
   then false
   else
-    let seconds_end = 19 in
     let fraction_ok =
       if length = 20 then true
       else
@@ -237,7 +236,7 @@ let valid_timestamp text =
           month >= 1 && month <= 12 && day >= 1
           && day <= days_in_month year month
           && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59
-          && second >= 0 && second <= 60 && seconds_end = 19
+          && second >= 0 && second <= 60
       | _ -> false
 
 let make ?scheme ~domain ~address ?statement ~uri ~chain_id ~nonce ~issued_at
@@ -452,11 +451,17 @@ let rec parse ?(limits = default_limits) text =
                   | _ -> Error Invalid_first_line)))
     | _ -> Error Invalid_first_line
 
+(* A phase machine: [state] tracks the required fields, and [last_optional] plus
+   [seen_optional] enforce optional order and uniqueness. A recursive-descent
+   parser that carries the phase and accumulated fields as parameters would be
+   easier to audit; it is a cleanup candidate, not part of this change. See
+   docs/knowledge/siwe.md. *)
 and parse_fields ~start_line limits scheme domain address statement lines =
   let error = ref None in
   let fail value = if !error = None then error := Some value in
   let state = ref 0 in
   let last_optional = ref (-1) in
+  let seen_optional = ref 0 in
   let resources_started = ref false in
   let uri = ref None in
   let chain_id = ref None in
@@ -509,7 +514,9 @@ and parse_fields ~start_line limits scheme domain address statement lines =
               state := 5
           | None -> fail (Missing_field "Issued At")
         else if !resources_started then
-          if starts_with "- " line then
+          if String.equal line "Resources:" then
+            fail (Duplicate_field "Resources")
+          else if starts_with "- " line then
             if List.length !resources >= limits.max_resources then
               fail Too_many_resources
             else
@@ -522,8 +529,11 @@ and parse_fields ~start_line limits scheme domain address statement lines =
             match parse_field line prefix with
             | None -> false
             | Some value ->
-                if position <= !last_optional then fail (Out_of_order field)
+                if !seen_optional land (1 lsl position) <> 0 then
+                  fail (Duplicate_field field)
+                else if position < !last_optional then fail (Out_of_order field)
                 else (
+                  seen_optional := !seen_optional lor (1 lsl position);
                   last_optional := position;
                   target := Some value);
                 true
@@ -533,6 +543,7 @@ and parse_fields ~start_line limits scheme domain address statement lines =
           else if optional 1 "Not Before: " not_before "Not Before" then ()
           else if optional 2 "Request ID: " request_id "Request ID" then ()
           else if String.equal line "Resources:" then (
+            seen_optional := !seen_optional lor (1 lsl 3);
             last_optional := 3;
             resources_started := true)
           else fail (Unexpected_line line_number))
