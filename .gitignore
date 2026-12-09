@@ -28,3 +28,7 @@ Thumbs.db
 
 # Local workspace orchestration config.
 orca.yaml
+
+# Node dependencies for the viem typecheck.
+node_modules/
+*.tsbuildinfo
