@@ -160,6 +160,188 @@ let anvil_wallet provider =
   in
   Wei_eio.Wallet.create provider signer
 
+(* The second default Anvil account. It signs the type-4 authorization so the
+   sender and the authority are different accounts, as in a normal delegation. *)
+let delegate_key =
+  "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
+
+let delegate_address = address recipient
+let third_address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+
+let expected_type unsigned =
+  match unsigned with
+  | Transaction.Legacy _ -> 0
+  | Transaction.Eip2930 _ -> 1
+  | Transaction.Eip1559 _ -> 2
+  | Transaction.Eip4844 _ -> 3
+  | Transaction.Eip7702 _ -> 4
+
+let check_expected_fields ~label ~provider ~clock ~signed ~node_hash =
+  let unsigned = Transaction.unsigned signed in
+  let expected_type = expected_type unsigned in
+  Alcotest.(check bool)
+    (label ^ " hash") true
+    (Hash.equal (Transaction.hash signed) node_hash);
+  (match Transaction.sender signed with
+  | Ok sender ->
+      Alcotest.(check bool)
+        (label ^ " sender") true
+        (Address.equal sender (address account))
+  | Error error ->
+      Alcotest.failf "%s sender: %a" label Transaction.pp_error error);
+  match
+    Wei_eio.Provider.request provider (Rpc.Transaction_by_hash node_hash)
+  with
+  | Error error ->
+      Alcotest.failf "%s node transaction: %a" label Wei.Error.pp error
+  | Ok None -> Alcotest.failf "%s is missing from the node" label
+  | Ok (Some transaction) -> (
+      Alcotest.(check string)
+        (label ^ " node type")
+        (string_of_int expected_type)
+        (Z.to_string transaction.type_);
+      Alcotest.(check bool)
+        (label ^ " node sender") true
+        (Address.equal transaction.from (address account));
+      Alcotest.(check bool)
+        (label ^ " node chain id") true
+        (match transaction.chain_id with
+        | Some chain_id -> Z.equal chain_id (Z.of_int 31337)
+        | None -> false);
+      let ( expected_to,
+            expected_value,
+            expected_data,
+            expected_gas,
+            expected_nonce ) =
+        match unsigned with
+        | Transaction.Legacy legacy ->
+            (legacy.to_, legacy.value, legacy.data, legacy.gas, legacy.nonce)
+        | Transaction.Eip2930 eip2930 ->
+            ( eip2930.to_,
+              eip2930.value,
+              eip2930.data,
+              eip2930.gas,
+              eip2930.nonce )
+        | Transaction.Eip1559 eip1559 ->
+            ( eip1559.to_,
+              eip1559.value,
+              eip1559.data,
+              eip1559.gas,
+              eip1559.nonce )
+        | Transaction.Eip4844 eip4844 ->
+            ( Some eip4844.to_,
+              eip4844.value,
+              eip4844.data,
+              eip4844.gas,
+              eip4844.nonce )
+        | Transaction.Eip7702 eip7702 ->
+            ( Some eip7702.to_,
+              eip7702.value,
+              eip7702.data,
+              eip7702.gas,
+              eip7702.nonce )
+      in
+      Alcotest.(check bool)
+        (label ^ " node destination")
+        true
+        (match (expected_to, transaction.to_) with
+        | None, None -> true
+        | Some left, Some right -> Address.equal left right
+        | _ -> false);
+      Alcotest.(check bool)
+        (label ^ " node value") true
+        (U256.equal expected_value transaction.value);
+      Alcotest.(check string)
+        (label ^ " node data") expected_data transaction.input;
+      Alcotest.(check string)
+        (label ^ " node gas")
+        (U256.to_string expected_gas)
+        (Z.to_string transaction.gas);
+      Alcotest.(check string)
+        (label ^ " node nonce")
+        (U256.to_string expected_nonce)
+        (Z.to_string transaction.nonce);
+      (match unsigned with
+      | Transaction.Legacy legacy ->
+          Alcotest.(check bool)
+            (label ^ " node gas price")
+            true
+            (match transaction.gas_price with
+            | Some gas_price -> Z.equal gas_price (U256.to_z legacy.gas_price)
+            | None -> false)
+      | Transaction.Eip2930 eip2930 ->
+          Alcotest.(check bool)
+            (label ^ " node gas price")
+            true
+            (match transaction.gas_price with
+            | Some gas_price -> Z.equal gas_price (U256.to_z eip2930.gas_price)
+            | None -> false);
+          Alcotest.(check int)
+            (label ^ " node access list")
+            (List.length eip2930.access_list)
+            (List.length transaction.access_list);
+          List.iter2
+            (fun expected actual ->
+              Alcotest.(check bool)
+                (label ^ " node access entry")
+                true
+                (Transaction.equal_access expected actual))
+            eip2930.access_list transaction.access_list
+      | Transaction.Eip1559 eip1559 ->
+          Alcotest.(check bool)
+            (label ^ " node max fee") true
+            (match transaction.max_fee_per_gas with
+            | Some fee -> Z.equal fee (U256.to_z eip1559.max_fee_per_gas)
+            | None -> false);
+          Alcotest.(check bool)
+            (label ^ " node priority fee")
+            true
+            (match transaction.max_priority_fee_per_gas with
+            | Some fee ->
+                Z.equal fee (U256.to_z eip1559.max_priority_fee_per_gas)
+            | None -> false)
+      | Transaction.Eip4844 _ -> ()
+      | Transaction.Eip7702 eip7702 ->
+          Alcotest.(check bool)
+            (label ^ " node max fee") true
+            (match transaction.max_fee_per_gas with
+            | Some fee -> Z.equal fee (U256.to_z eip7702.max_fee_per_gas)
+            | None -> false);
+          Alcotest.(check bool)
+            (label ^ " node priority fee")
+            true
+            (match transaction.max_priority_fee_per_gas with
+            | Some fee ->
+                Z.equal fee (U256.to_z eip7702.max_priority_fee_per_gas)
+            | None -> false);
+          Alcotest.(check int)
+            (label ^ " node authorization list")
+            (List.length eip7702.authorization_list)
+            (List.length transaction.authorization_list);
+          List.iter2
+            (fun expected actual ->
+              Alcotest.(check bool)
+                (label ^ " node authorization")
+                true
+                (Transaction.equal_authorization expected actual))
+            eip7702.authorization_list transaction.authorization_list);
+      match
+        Wei_eio.Provider.wait_for_receipt ~clock ~poll_interval_s:0.05 provider
+          node_hash
+      with
+      | Error error -> Alcotest.failf "%s receipt: %a" label Wei.Error.pp error
+      | Ok receipt ->
+          Alcotest.(check bool)
+            (label ^ " receipt succeeded")
+            true
+            (Receipt.succeeded receipt))
+
+let submit_transaction ~provider ~clock ~wallet ~label ~build =
+  match Wei_eio.Wallet.write_builder wallet ~build with
+  | Error error -> Alcotest.failf "%s submission: %a" label Wei.Error.pp error
+  | Ok (signed, node_hash) ->
+      check_expected_fields ~label ~provider ~clock ~signed ~node_hash
+
 let run_suite ~clock ~transport =
   match Wei_eio.Provider.create ~chain_id:(Z.of_int 31337) transport with
   | Error error -> Alcotest.failf "provider: %a" Wei.Error.pp error
@@ -487,6 +669,94 @@ let run_suite ~clock ~transport =
               "log address" true
               (Address.equal (List.hd logs).Log.address log_contract)
       in
+      let delegate_secret =
+        match Signature.secret_key_of_hex delegate_key with
+        | Ok key -> key
+        | Error error ->
+            Alcotest.failf "invalid delegate key: %a" Signature.pp_error error
+      in
+      let authorization () =
+        match
+          Transaction.sign_authorization ~secret_key:delegate_secret
+            ~chain_id:(u256 "31337") ~address:(address third_address)
+            ~nonce:U256.zero
+        with
+        | Ok authorization -> authorization
+        | Error error ->
+            Alcotest.failf "authorization: %a" Transaction.pp_error error
+      in
+      let test_transaction_type_0 () =
+        submit_transaction ~provider ~clock ~wallet ~label:"type 0"
+          ~build:(fun ~nonce ->
+            Ok
+              (Transaction.Legacy
+                 {
+                   chain_id = Some (u256 "31337");
+                   nonce;
+                   gas_price = u256 "1000000000";
+                   gas = u256 "21000";
+                   to_ = Some recipient_address;
+                   value = u256 "1";
+                   data = "";
+                 }))
+      in
+      let test_transaction_type_1 () =
+        submit_transaction ~provider ~clock ~wallet ~label:"type 1"
+          ~build:(fun ~nonce ->
+            Ok
+              (Transaction.Eip2930
+                 {
+                   chain_id = u256 "31337";
+                   nonce;
+                   gas_price = u256 "1000000000";
+                   gas = u256 "100000";
+                   to_ = Some recipient_address;
+                   value = u256 "1";
+                   data = "";
+                   access_list =
+                     [
+                       {
+                         Transaction.address = recipient_address;
+                         storage_keys = [ Hash.zero ];
+                       };
+                     ];
+                 }))
+      in
+      let test_transaction_type_2 () =
+        submit_transaction ~provider ~clock ~wallet ~label:"type 2"
+          ~build:(fun ~nonce ->
+            Ok
+              (Transaction.Eip1559
+                 {
+                   chain_id = u256 "31337";
+                   nonce;
+                   max_priority_fee_per_gas = u256 "1000000000";
+                   max_fee_per_gas = u256 "20000000000";
+                   gas = u256 "21000";
+                   to_ = Some recipient_address;
+                   value = u256 "1";
+                   data = "";
+                   access_list = [];
+                 }))
+      in
+      let test_transaction_type_4 () =
+        submit_transaction ~provider ~clock ~wallet ~label:"type 4"
+          ~build:(fun ~nonce ->
+            Ok
+              (Transaction.Eip7702
+                 {
+                   chain_id = u256 "31337";
+                   nonce;
+                   max_priority_fee_per_gas = u256 "1000000000";
+                   max_fee_per_gas = u256 "20000000000";
+                   gas = u256 "100000";
+                   to_ = delegate_address;
+                   value = u256 "1";
+                   data = "";
+                   access_list = [];
+                   authorization_list = [ authorization () ];
+                 }))
+      in
       Alcotest.run "wei_eio_anvil"
         [
           ( "anvil",
@@ -504,6 +774,14 @@ let run_suite ~clock ~transport =
               Alcotest.test_case "block reads" `Quick test_block_reads;
               Alcotest.test_case "receipt" `Quick test_receipt;
               Alcotest.test_case "logs" `Quick test_logs;
+              Alcotest.test_case "transaction type 0" `Quick
+                test_transaction_type_0;
+              Alcotest.test_case "transaction type 1" `Quick
+                test_transaction_type_1;
+              Alcotest.test_case "transaction type 2" `Quick
+                test_transaction_type_2;
+              Alcotest.test_case "transaction type 4" `Quick
+                test_transaction_type_4;
             ] );
         ]
 

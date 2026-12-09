@@ -40,6 +40,10 @@ port, and sends `SIGTERM` in a `Fun.protect` finalizer.
 | Generated transfer | `WeiTestToken.transfer` through `Wallet.write`, signed by the Anvil key |
 | Generated log | `WeiTestToken.Transfer.filter` and `decode` after the transfer |
 | Generated revert | `eth_call` of an over-balance transfer, then `decode_error` into `Insufficient_balance` |
+| Type 0 (legacy) | `Wallet.write_builder` submits a signed EIP-155 transfer; the test compares the node transaction, hash, sender, and receipt |
+| Type 1 (EIP-2930) | The same flow with an access-list entry, including the node's `accessList` |
+| Type 2 (EIP-1559) | The same flow with max fee and priority fee fields |
+| Type 4 (EIP-7702) | The same flow with a delegated authorization signed by a second Anvil account |
 
 The generated-binding cases deploy `WeiTestToken` from its committed creation
 bytecode and source. The M5 keystore and KMS signer interfaces are not

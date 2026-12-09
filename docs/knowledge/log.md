@@ -2,6 +2,13 @@
 
 ## 2026-12-09
 
+- Added the M7 conformance and fuzzing work: [conformance fixtures](conformance.md)
+  with an explicit skip list, Anvil differential cases for transaction types 0,
+  1, 2, and 4, a 68-entry [decoder fuzz harness](fuzzing.md) with a bounded
+  normal-suite smoke run, a nightly one-hour accumulation workflow, the
+  [ocaml-evm crosscheck](crosscheck.md) in an isolated switch, and the first
+  [release gate](release-gates.md) status table. Gate 3 remains unmet until 24
+  fuzzing hours accumulate.
 - Added the private [WebSocket client](websocket.md): an RFC 6455 client in
   `wei_eio` with a masked frame codec, fragmentation, ping and pong, close with
   a reason, size limits, and the opening handshake. Client masks come from

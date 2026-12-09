@@ -1,8 +1,9 @@
 name: Fuzz
 
-# Nightly smoke fuzzing for the public decoders, plus an on-demand run with a
-# chosen seed. The seed and the elapsed budget are printed by the harness, so a
-# failing run can be replayed with WEI_FUZZ_SEED.
+# Nightly fuzzing for every public decoder. Release gate 3 requires 24 hours of
+# accumulated fuzzing without a failure, so this workflow runs a one-hour budget
+# and carries the accumulated total across successful nightly runs in the
+# Actions cache. A failed run never adds to the total.
 
 on:
   schedule:
@@ -29,7 +30,7 @@ jobs:
   decoders:
     name: Decoder fuzzing
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -41,8 +42,45 @@ jobs:
       - name: Install dependencies
         run: opam install . --deps-only --with-test --yes
 
+      - name: Restore accumulated fuzzing time
+        uses: actions/cache@v4
+        with:
+          path: .fuzz-budget
+          key: fuzz-budget-${{ github.run_id }}
+          restore-keys: |
+            fuzz-budget-
+
       - name: Fuzz the public decoders
         env:
           WEI_FUZZ_SEED: ${{ inputs.seed || github.run_number }}
-          WEI_FUZZ_SECONDS: ${{ inputs.seconds || '300' }}
-        run: opam exec -- dune exec packages/wei/test/fuzz/fuzz_decoders.exe
+          WEI_FUZZ_SECONDS: ${{ inputs.seconds || '3600' }}
+        run: |
+          set -euo pipefail
+          opam exec -- dune exec packages/wei/test/fuzz/fuzz_decoders.exe | tee fuzz.log
+          elapsed=$(sed -n 's/.*elapsed=\([0-9][0-9.]*\)s.*/\1/p' fuzz.log |
+            tail -n 1 | cut -d. -f1)
+          if [[ -z ${elapsed} ]]; then
+            echo "the fuzzing harness did not report its elapsed time" >&2
+            exit 1
+          fi
+          mkdir -p .fuzz-budget
+          previous=$(cat .fuzz-budget/seconds 2>/dev/null || echo 0)
+          total=$(( previous + elapsed ))
+          printf '%s\n' "$total" > .fuzz-budget/seconds
+          hours=$(awk -v seconds="$total" 'BEGIN { printf "%.2f", seconds / 3600 }')
+          {
+            echo "### Decoder fuzzing"
+            echo ""
+            echo "- This run: ${elapsed}s of CPU time"
+            echo "- Accumulated: ${total}s (${hours}h of the 24h gate 3 budget)"
+            echo "- Seed: ${WEI_FUZZ_SEED}"
+            echo ""
+            echo "Gate 3 is met only after 24 accumulated hours without a failure."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the accumulated budget
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-budget-${{ github.run_id }}
+          path: .fuzz-budget/seconds
+          retention-days: 90
