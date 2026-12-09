@@ -2,7 +2,7 @@
 type: "architecture"
 title: "Anvil Differential Suite"
 description: "Local-node differential tests and the CI job that runs them."
-tags: ["testing", "anvil", "differential", "m3"]
+tags: ["testing", "anvil", "differential", "m4"]
 status: "stable"
 ---
 
@@ -36,9 +36,17 @@ port, and sends `SIGTERM` in a `Fun.protect` finalizer.
 | Block reads | by number and by hash |
 | Receipt | `eth_sendTransaction` from an unlocked Anvil account, then `wait_for_receipt` |
 | Logs | a runtime that emits `LOG0`, then `eth_getLogs` |
+| Generated balance | `WeiTestToken.balance_of` through `Provider.read` |
+| Generated transfer | `WeiTestToken.transfer` through `Wallet.write`, signed by the Anvil key |
+| Generated log | `WeiTestToken.Transfer.filter` and `decode` after the transfer |
+| Generated revert | `eth_call` of an over-balance transfer, then `decode_error` into `Insufficient_balance` |
+
+The generated-binding cases deploy `WeiTestToken` from its committed creation
+bytecode and source. The M5 keystore and KMS signer interfaces are not
+exercised here; the transfer uses the first Anvil account key directly.
 
 `anvil_setCode` and the unlocked `eth_sendTransaction` are test node features,
-not signer paths. The M5 signer interfaces are not exercised here.
+not signer paths.
 
 The canonical Multicall3 runtime is vendored in
 `packages/wei_eio/test/fixtures/multicall3_runtime.hex` with its MIT source
@@ -54,4 +62,4 @@ tls-eio 2.0.1, ca-certs 1.0.1, domain-name 0.4.1, and mirage-crypto-rng 1.2.0
 lower bounds.
 
 The same suite was run locally on the OCaml 5.5.2 switch and on the OCaml 5.2
-lower switch with those pins. Both runs passed all nine cases.
+lower switch with those pins. Both runs passed all cases, including the generated-binding cases.

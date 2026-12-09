@@ -38,9 +38,21 @@
  (flags
   (:standard -open Wei)))
 
+(rule
+ (targets test_token.ml test_token.mli)
+ (action
+  (run
+   %{exe:../../wei_ppx/bin/wei_bindgen.exe}
+   ocaml
+   %{dep:contracts/test_token.json}
+   --name
+   test_token
+   --out-dir
+   .)))
+
 (test
  (name test_anvil)
- (modules test_anvil)
+ (modules test_anvil test_token)
  (package wei_eio)
  (libraries
   wei
@@ -55,6 +67,7 @@
   unix
   alcotest)
  (deps
-  (source_tree fixtures))
+  (source_tree fixtures)
+  (source_tree contracts))
  (flags
   (:standard -open Wei)))

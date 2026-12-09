@@ -151,7 +151,8 @@ knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
 
 The Anvil differential suite runs when `anvil` is on `PATH` or `ANVIL_BIN` is
 set. Without either, it prints a skip notice and exits successfully. The suite
-also exercises generated bindings end to end, so it needs the corpus build:
+also exercises generated bindings end to end, including a balance read, a
+signed transfer, a log filter and decode, and a custom revert:
 
 ```sh
 PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe
