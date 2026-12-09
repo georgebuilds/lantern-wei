@@ -44,7 +44,10 @@ let worker index =
           ()
       | Ok _ | Error _ -> Atomic.incr failures
     done
-  with _ -> Atomic.incr failures
+  with exception_ ->
+    Printf.eprintf "multi-domain worker failed: %s\n%!"
+      (Printexc.to_string exception_);
+    Atomic.incr failures
 
 let () =
   List.init domains (fun index -> Domain.spawn (fun () -> worker index))

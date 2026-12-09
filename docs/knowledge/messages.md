@@ -38,8 +38,11 @@ The typed form reuses `Abi.Record` descriptors:
 
 ```ocaml
 let descriptor = Typed_data.of_abi mail_ty |> Result.get_ok in
-let digest = Typed_data.hash domain descriptor mail
+let digest = Typed_data.hash domain descriptor mail |> Result.get_ok
 ```
+
+`Typed_data.hash` and `hash_struct` return results so a field value that does
+not fit its descriptor is reported rather than raised.
 
 The record name is the EIP-712 struct name, the field names are the member
 names, and the field witnesses produce the member types. Nested records keep

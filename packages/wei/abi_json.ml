@@ -72,9 +72,21 @@ let default_limits =
     max_depth = 32;
   }
 
-exception Fail of parse_error
+let ( let* ) = Result.bind
+let ( let+ ) result f = Result.map f result
 
-let fail error = raise (Fail error)
+let mapi_result f list =
+  let rec loop index = function
+    | [] -> Ok []
+    | value :: rest ->
+        let* value = f ~index value in
+        let* rest = loop (index + 1) rest in
+        Ok (value :: rest)
+  in
+  loop 0 list
+
+let entry_error ~index reason = Error (Invalid_entry { index; reason })
+let param_error ~path reason = Error (Invalid_parameter { path; reason })
 
 let member name = function
   | `Assoc fields -> List.assoc_opt name fields
@@ -83,38 +95,26 @@ let member name = function
 let member_string ~index field = function
   | `Assoc _ as json -> (
       match member field json with
-      | None -> None
-      | Some (`String value) -> Some value
+      | None -> Ok None
+      | Some (`String value) -> Ok (Some value)
       | Some _ ->
-          fail
-            (Invalid_entry
-               {
-                 index;
-                 reason = Printf.sprintf "field %S is not a string" field;
-               }))
-  | _ -> fail (Invalid_entry { index; reason = "entry is not a JSON object" })
+          entry_error ~index (Printf.sprintf "field %S is not a string" field))
+  | _ -> entry_error ~index "entry is not a JSON object"
 
 let required_string ~index field json =
-  match member_string ~index field json with
-  | Some value -> value
-  | None ->
-      fail
-        (Invalid_entry
-           { index; reason = Printf.sprintf "missing field %S" field })
+  let* value = member_string ~index field json in
+  match value with
+  | Some value -> Ok value
+  | None -> entry_error ~index (Printf.sprintf "missing field %S" field)
 
 let member_bool ~index field = function
   | `Assoc _ as json -> (
       match member field json with
-      | None -> None
-      | Some (`Bool value) -> Some value
+      | None -> Ok None
+      | Some (`Bool value) -> Ok (Some value)
       | Some _ ->
-          fail
-            (Invalid_entry
-               {
-                 index;
-                 reason = Printf.sprintf "field %S is not a boolean" field;
-               }))
-  | _ -> fail (Invalid_entry { index; reason = "entry is not a JSON object" })
+          entry_error ~index (Printf.sprintf "field %S is not a boolean" field))
+  | _ -> entry_error ~index "entry is not a JSON object"
 
 let starts_with prefix text =
   String.length text >= String.length prefix
@@ -127,57 +127,35 @@ let parse_array_suffixes ~path ~max_array_length text =
   let length = String.length text in
   let rec loop position suffixes =
     if position < 0 || text.[position] <> ']' then
-      (String.sub text 0 (position + 1), suffixes)
+      Ok (String.sub text 0 (position + 1), suffixes)
     else
       match String.rindex_from_opt text (position - 1) '[' with
-      | None ->
-          fail
-            (Invalid_parameter
-               { path; reason = "array suffix is missing a '['" })
+      | None -> param_error ~path "array suffix is missing a '['"
       | Some start ->
           let inside = String.sub text (start + 1) (position - start - 1) in
-          let suffix =
-            if inside = "" then "[]"
+          let* suffix =
+            if inside = "" then Ok "[]"
             else if not (is_decimal inside) then
-              fail
-                (Invalid_parameter
-                   {
-                     path;
-                     reason =
-                       Printf.sprintf "fixed array length %S is not a number"
-                         inside;
-                   })
+              param_error ~path
+                (Printf.sprintf "fixed array length %S is not a number" inside)
             else if String.length inside > 1 && inside.[0] = '0' then
-              fail
-                (Invalid_parameter
-                   {
-                     path;
-                     reason =
-                       Printf.sprintf "fixed array length %S has a leading zero"
-                         inside;
-                   })
+              param_error ~path
+                (Printf.sprintf "fixed array length %S has a leading zero"
+                   inside)
             else if String.for_all (fun character -> character = '0') inside
-            then
-              fail
-                (Invalid_parameter
-                   { path; reason = "fixed array length is zero" })
+            then param_error ~path "fixed array length is zero"
             else
               match int_of_string_opt inside with
-              | Some size when size <= max_array_length -> "[" ^ inside ^ "]"
+              | Some size when size <= max_array_length ->
+                  Ok ("[" ^ inside ^ "]")
               | _ ->
-                  fail
-                    (Invalid_parameter
-                       {
-                         path;
-                         reason =
-                           Printf.sprintf
-                             "fixed array length %S exceeds the limit" inside;
-                       })
+                  param_error ~path
+                    (Printf.sprintf "fixed array length %S exceeds the limit"
+                       inside)
           in
           loop (start - 1) (suffix :: suffixes)
   in
-  if length = 0 then fail (Invalid_parameter { path; reason = "empty type" })
-  else loop (length - 1) []
+  if length = 0 then param_error ~path "empty type" else loop (length - 1) []
 
 let valid_uint_bits digits =
   is_decimal digits
@@ -190,43 +168,25 @@ let validate_base ~path base =
   if
     base = "address" || base = "bool" || base = "string" || base = "bytes"
     || base = "function"
-  then base
-  else if base = "uint" then "uint256"
-  else if base = "int" then "int256"
+  then Ok base
+  else if base = "uint" then Ok "uint256"
+  else if base = "int" then Ok "int256"
   else if starts_with "bytes" base then
     let digits = String.sub base 5 (String.length base - 5) in
     if is_decimal digits && String.length digits <= 2 then
       let size = int_of_string digits in
-      if size >= 1 && size <= 32 then base
-      else
-        fail
-          (Invalid_parameter
-             {
-               path;
-               reason = Printf.sprintf "invalid fixed bytes type %S" base;
-             })
-    else
-      fail
-        (Invalid_parameter
-           { path; reason = Printf.sprintf "invalid fixed bytes type %S" base })
+      if size >= 1 && size <= 32 then Ok base
+      else param_error ~path (Printf.sprintf "invalid fixed bytes type %S" base)
+    else param_error ~path (Printf.sprintf "invalid fixed bytes type %S" base)
   else if starts_with "uint" base then
     let digits = String.sub base 4 (String.length base - 4) in
-    if valid_uint_bits digits then base
-    else
-      fail
-        (Invalid_parameter
-           { path; reason = Printf.sprintf "invalid integer type %S" base })
+    if valid_uint_bits digits then Ok base
+    else param_error ~path (Printf.sprintf "invalid integer type %S" base)
   else if starts_with "int" base then
     let digits = String.sub base 3 (String.length base - 3) in
-    if valid_uint_bits digits then base
-    else
-      fail
-        (Invalid_parameter
-           { path; reason = Printf.sprintf "invalid integer type %S" base })
-  else
-    fail
-      (Invalid_parameter
-         { path; reason = Printf.sprintf "unknown type %S" base })
+    if valid_uint_bits digits then Ok base
+    else param_error ~path (Printf.sprintf "invalid integer type %S" base)
+  else param_error ~path (Printf.sprintf "unknown type %S" base)
 
 let rec canonical_of_param param =
   if starts_with "tuple" param.type_ then
@@ -244,204 +204,156 @@ let selector_of_signature signature =
 
 type budget = { limits : limits; mutable params : int }
 
-let count_param budget ~path =
+let count_param budget =
   budget.params <- budget.params + 1;
-  if budget.params > budget.limits.max_params then fail Too_many_params;
-  ignore path
+  if budget.params > budget.limits.max_params then Error Too_many_params
+  else Ok ()
+
+let parse_indexed ~path ~allow_indexed json =
+  if not allow_indexed then Ok false
+  else
+    match member "indexed" json with
+    | None -> Ok false
+    | Some (`Bool value) -> Ok value
+    | Some _ -> param_error ~path "indexed is not a boolean"
 
 let rec parse_param budget ~path ~allow_indexed json =
-  count_param budget ~path;
+  let* () = count_param budget in
   match json with
   | `Assoc _ ->
-      let name =
-        match
-          match member "name" json with
-          | None -> None
-          | Some (`String value) -> Some value
-          | Some _ ->
-              fail
-                (Invalid_parameter
-                   { path; reason = "parameter name is not a string" })
-        with
-        | Some name -> name
-        | None -> ""
+      let* name =
+        match member "name" json with
+        | None -> Ok ""
+        | Some (`String value) -> Ok value
+        | Some _ -> param_error ~path "parameter name is not a string"
       in
-      let type_ =
+      let* type_ =
         match member "type" json with
-        | Some (`String value) -> value
-        | Some _ ->
-            fail
-              (Invalid_parameter
-                 { path; reason = "parameter type is not a string" })
-        | None ->
-            fail (Invalid_parameter { path; reason = "missing parameter type" })
+        | Some (`String value) -> Ok value
+        | Some _ -> param_error ~path "parameter type is not a string"
+        | None -> param_error ~path "missing parameter type"
       in
-      let base, suffixes =
+      let* base, suffixes =
         parse_array_suffixes ~path
           ~max_array_length:budget.limits.max_array_length type_
       in
-      let components =
+      let* components =
         match member "components" json with
-        | None -> []
+        | None -> Ok []
         | Some (`List values) ->
-            List.mapi
-              (fun index value ->
+            mapi_result
+              (fun ~index value ->
                 parse_param budget
                   ~path:(Printf.sprintf "%s.components[%d]" path index)
                   ~allow_indexed:false value)
               values
-        | Some _ ->
-            fail
-              (Invalid_parameter { path; reason = "components is not an array" })
+        | Some _ -> param_error ~path "components is not an array"
       in
-      let base =
-        if base = "tuple" then (
-          if components = [] then
-            fail
-              (Invalid_parameter { path; reason = "tuple has no components" });
-          "tuple")
-        else (
-          if components <> [] then
-            fail
-              (Invalid_parameter
-                 { path; reason = "components are only valid for a tuple type" });
-          validate_base ~path base)
+      let* base =
+        if base = "tuple" then
+          if components = [] then param_error ~path "tuple has no components"
+          else Ok "tuple"
+        else if components <> [] then
+          param_error ~path "components are only valid for a tuple type"
+        else validate_base ~path base
       in
+      let* indexed = parse_indexed ~path ~allow_indexed json in
       let type_ = base ^ String.concat "" suffixes in
-      let indexed =
-        if not allow_indexed then false
-        else
-          match member "indexed" json with
-          | None -> false
-          | Some (`Bool value) -> value
-          | Some _ ->
-              fail
-                (Invalid_parameter { path; reason = "indexed is not a boolean" })
-      in
-      { name; type_; components; indexed }
-  | _ ->
-      fail (Invalid_parameter { path; reason = "parameter is not an object" })
+      Ok { name; type_; components; indexed }
+  | _ -> param_error ~path "parameter is not an object"
 
 let parse_params budget ~path ~allow_indexed json =
   match json with
   | `List values ->
-      List.mapi
-        (fun index value ->
+      mapi_result
+        (fun ~index value ->
           parse_param budget
             ~path:(Printf.sprintf "%s[%d]" path index)
             ~allow_indexed value)
         values
-  | _ ->
-      fail (Invalid_parameter { path; reason = "parameters are not an array" })
+  | _ -> param_error ~path "parameters are not an array"
 
 let parse_mutability ~index ~default json =
   match member "stateMutability" json with
-  | Some (`String "pure") -> Pure
-  | Some (`String "view") -> View
-  | Some (`String "nonpayable") -> Nonpayable
-  | Some (`String "payable") -> Payable
+  | Some (`String "pure") -> Ok Pure
+  | Some (`String "view") -> Ok View
+  | Some (`String "nonpayable") -> Ok Nonpayable
+  | Some (`String "payable") -> Ok Payable
   | Some (`String value) ->
-      fail
-        (Invalid_entry
-           {
-             index;
-             reason = Printf.sprintf "unknown state mutability %S" value;
-           })
-  | Some _ ->
-      fail
-        (Invalid_entry { index; reason = "state mutability is not a string" })
+      entry_error ~index (Printf.sprintf "unknown state mutability %S" value)
+  | Some _ -> entry_error ~index "state mutability is not a string"
   | None -> (
-      match
-        (member_bool ~index "payable" json, member_bool ~index "constant" json)
-      with
-      | Some true, _ -> Payable
-      | _, Some true -> View
-      | _ -> default)
+      let* payable = member_bool ~index "payable" json in
+      let* constant = member_bool ~index "constant" json in
+      match (payable, constant) with
+      | Some true, _ -> Ok Payable
+      | _, Some true -> Ok View
+      | _ -> Ok default)
+
+let parse_inputs ~index ~budget ~allow_indexed json =
+  let field = "inputs" in
+  let value =
+    match member field json with Some value -> value | None -> `List []
+  in
+  parse_params budget
+    ~path:(Printf.sprintf "entries[%d].%s" index field)
+    ~allow_indexed value
 
 let parse_function ~index ~budget json =
-  let name = required_string ~index "name" json in
-  if name = "" then
-    fail (Invalid_entry { index; reason = "function name is empty" });
-  let inputs =
-    parse_params budget
-      ~path:(Printf.sprintf "entries[%d].inputs" index)
-      ~allow_indexed:false
-      (match member "inputs" json with Some value -> value | None -> `List [])
-  in
-  let outputs =
-    parse_params budget
-      ~path:(Printf.sprintf "entries[%d].outputs" index)
-      ~allow_indexed:false
-      (match member "outputs" json with
-      | Some value -> value
-      | None -> `List [])
-  in
-  Function
-    {
-      name;
-      inputs;
-      outputs;
-      state_mutability = parse_mutability ~index ~default:Nonpayable json;
-    }
+  let* name = required_string ~index "name" json in
+  if name = "" then entry_error ~index "function name is empty"
+  else
+    let* inputs = parse_inputs ~index ~budget ~allow_indexed:false json in
+    let outputs_json =
+      match member "outputs" json with Some value -> value | None -> `List []
+    in
+    let* outputs =
+      parse_params budget
+        ~path:(Printf.sprintf "entries[%d].outputs" index)
+        ~allow_indexed:false outputs_json
+    in
+    let+ state_mutability = parse_mutability ~index ~default:Nonpayable json in
+    Function { name; inputs; outputs; state_mutability }
 
 let parse_event ~index ~budget json =
-  let name = required_string ~index "name" json in
-  if name = "" then
-    fail (Invalid_entry { index; reason = "event name is empty" });
-  let inputs =
-    parse_params budget
-      ~path:(Printf.sprintf "entries[%d].inputs" index)
-      ~allow_indexed:true
-      (match member "inputs" json with Some value -> value | None -> `List [])
-  in
-  let anonymous =
-    Option.value (member_bool ~index "anonymous" json) ~default:false
-  in
-  Event { name; inputs; anonymous }
+  let* name = required_string ~index "name" json in
+  if name = "" then entry_error ~index "event name is empty"
+  else
+    let* inputs = parse_inputs ~index ~budget ~allow_indexed:true json in
+    let* anonymous = member_bool ~index "anonymous" json in
+    Ok
+      (Event { name; inputs; anonymous = Option.value anonymous ~default:false })
 
 let parse_custom_error ~index ~budget json =
-  let name = required_string ~index "name" json in
-  if name = "" then
-    fail (Invalid_entry { index; reason = "error name is empty" });
-  let inputs =
-    parse_params budget
-      ~path:(Printf.sprintf "entries[%d].inputs" index)
-      ~allow_indexed:false
-      (match member "inputs" json with Some value -> value | None -> `List [])
-  in
-  Custom_error { name; inputs }
+  let* name = required_string ~index "name" json in
+  if name = "" then entry_error ~index "error name is empty"
+  else
+    let+ inputs = parse_inputs ~index ~budget ~allow_indexed:false json in
+    Custom_error { name; inputs }
 
 let parse_constructor ~index ~budget json =
-  let inputs =
-    parse_params budget
-      ~path:(Printf.sprintf "entries[%d].inputs" index)
-      ~allow_indexed:false
-      (match member "inputs" json with Some value -> value | None -> `List [])
-  in
-  Constructor
-    {
-      inputs;
-      state_mutability = parse_mutability ~index ~default:Nonpayable json;
-    }
+  let* inputs = parse_inputs ~index ~budget ~allow_indexed:false json in
+  let+ state_mutability = parse_mutability ~index ~default:Nonpayable json in
+  Constructor { inputs; state_mutability }
 
 let parse_entry budget ~index json =
   match json with
   | `Assoc _ -> (
-      let kind = required_string ~index "type" json in
+      let* kind = required_string ~index "type" json in
       match kind with
       | "function" -> parse_function ~index ~budget json
       | "event" -> parse_event ~index ~budget json
       | "error" -> parse_custom_error ~index ~budget json
       | "constructor" -> parse_constructor ~index ~budget json
       | "fallback" ->
-          Fallback (parse_mutability ~index ~default:Nonpayable json)
-      | "receive" -> Receive (parse_mutability ~index ~default:Payable json)
+          let+ mutability = parse_mutability ~index ~default:Nonpayable json in
+          Fallback mutability
+      | "receive" ->
+          let+ mutability = parse_mutability ~index ~default:Payable json in
+          Receive mutability
       | other ->
-          fail
-            (Invalid_entry
-               { index; reason = Printf.sprintf "unknown entry type %S" other })
-      )
-  | _ -> fail (Invalid_entry { index; reason = "entry is not an object" })
+          entry_error ~index (Printf.sprintf "unknown entry type %S" other))
+  | _ -> entry_error ~index "entry is not an object"
 
 let of_json ?(limits = default_limits) (json : Yojson.Safe.t) :
     (contract, parse_error) result =
@@ -451,18 +363,12 @@ let of_json ?(limits = default_limits) (json : Yojson.Safe.t) :
     || limits.max_depth < 0
   then invalid_arg "Abi_json.of_json: negative limit";
   match json with
-  | `List entries -> (
+  | `List entries ->
       if List.length entries > limits.max_entries then Error Too_many_entries
       else
         let budget = { limits; params = 0 } in
-        try
-          let parsed =
-            List.mapi
-              (fun index value -> parse_entry budget ~index value)
-              entries
-          in
-          Ok { entries = parsed }
-        with Fail error -> Error error)
+        let+ entries = mapi_result (parse_entry budget) entries in
+        { entries }
   | _ -> Error (Invalid_json "the top-level value is not an array")
 
 let of_string ?(limits = default_limits) text : (contract, parse_error) result =
@@ -488,6 +394,9 @@ let state_mutability = function
   | Nonpayable -> "nonpayable"
   | Payable -> "payable"
 
+let pp_mutability ppf mutability =
+  Format.pp_print_string ppf (state_mutability mutability)
+
 let signature (function_ : function_) =
   signature_of_params function_.name function_.inputs
 
@@ -504,22 +413,94 @@ let error_signature (error : custom_error) =
 
 let error_selector error = selector_of_signature (error_signature error)
 
+let rec equal_param (left : param) (right : param) =
+  String.equal left.name right.name
+  && String.equal left.type_ right.type_
+  && Bool.equal left.indexed right.indexed
+  && List.equal equal_param left.components right.components
+
+let equal_function (left : function_) (right : function_) =
+  String.equal left.name right.name
+  && List.equal equal_param left.inputs right.inputs
+  && List.equal equal_param left.outputs right.outputs
+  && left.state_mutability = right.state_mutability
+
+let equal_event (left : event) (right : event) =
+  String.equal left.name right.name
+  && List.equal equal_param left.inputs right.inputs
+  && Bool.equal left.anonymous right.anonymous
+
+let equal_custom_error (left : custom_error) (right : custom_error) =
+  String.equal left.name right.name
+  && List.equal equal_param left.inputs right.inputs
+
+let equal_constructor (left : constructor) (right : constructor) =
+  List.equal equal_param left.inputs right.inputs
+  && left.state_mutability = right.state_mutability
+
+let equal_entry left right =
+  match (left, right) with
+  | Function left, Function right -> equal_function left right
+  | Event left, Event right -> equal_event left right
+  | Custom_error left, Custom_error right -> equal_custom_error left right
+  | Constructor left, Constructor right -> equal_constructor left right
+  | Fallback left, Fallback right -> left = right
+  | Receive left, Receive right -> left = right
+  | _ -> false
+
+let equal_contract (left : contract) (right : contract) =
+  List.equal equal_entry left.entries right.entries
+
+let pp_param ppf (param : param) =
+  if param.name = "" then Format.pp_print_string ppf (canonical_of_param param)
+  else Format.fprintf ppf "%s %s" (canonical_of_param param) param.name
+
+let pp_params ppf (params : param list) =
+  Format.pp_print_list
+    ~pp_sep:(fun ppf () -> Format.pp_print_string ppf ", ")
+    pp_param ppf params
+
+let pp_entry ppf = function
+  | Function function_ ->
+      Format.fprintf ppf "function %a" Format.pp_print_string
+        (signature function_)
+  | Event event ->
+      Format.fprintf ppf "event %a" Format.pp_print_string
+        (event_signature event)
+  | Custom_error error ->
+      Format.fprintf ppf "error %a" Format.pp_print_string
+        (error_signature error)
+  | Constructor constructor ->
+      Format.fprintf ppf "constructor(%a)" pp_params constructor.inputs
+  | Fallback mutability ->
+      Format.fprintf ppf "fallback %a" pp_mutability mutability
+  | Receive mutability ->
+      Format.fprintf ppf "receive %a" pp_mutability mutability
+
+let pp_contract ppf (contract : contract) =
+  Format.pp_print_list
+    ~pp_sep:(fun ppf () -> Format.pp_print_newline ppf ())
+    pp_entry ppf contract.entries
+
 let find_functions (contract : contract) name =
   List.filter_map
     (function
-      | Function function_ when function_.name = name -> Some function_
+      | Function function_ when String.equal function_.name name ->
+          Some function_
       | _ -> None)
     contract.entries
 
 let find_events (contract : contract) name =
   List.filter_map
-    (function Event event when event.name = name -> Some event | _ -> None)
+    (function
+      | Event event when String.equal event.name name -> Some event | _ -> None)
     contract.entries
 
 let find_errors (contract : contract) name =
   List.filter_map
     (function
-      | Custom_error error when error.name = name -> Some error | _ -> None)
+      | Custom_error error when String.equal error.name name -> Some error
+      | _ -> None)
     contract.entries
 
 let constructors (contract : contract) =

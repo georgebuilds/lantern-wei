@@ -5,6 +5,16 @@
    must be zero, integers must fit their declared width, and the input must be
    consumed exactly. *)
 
+let ( let* ) = Result.bind
+let ( let+ ) result f = Result.map f result
+
+let rec map_result f = function
+  | [] -> Ok []
+  | value :: rest ->
+      let* value = f value in
+      let* rest = map_result f rest in
+      Ok (value :: rest)
+
 type _ ty =
   | Address : Address.t ty
   | Bool : bool ty
@@ -103,10 +113,6 @@ type error =
   | Too_large
   | Trailing_bytes of int
 
-exception Invalid_value of error
-(** Raised by {!encode_call} and {!encode_args} when a runtime value does not
-    fit its witness. The plain {!encode} function returns a result instead. *)
-
 let pp_error ppf = function
   | Invalid_bits bits -> Format.fprintf ppf "invalid ABI integer width %d" bits
   | Invalid_fixed_bytes length ->
@@ -200,6 +206,8 @@ and field_types : type r k. (r, k) fields -> string = function
   | Cons (field, Nil) -> type_string field.field_ty
   | Cons (field, rest) -> type_string field.field_ty ^ "," ^ field_types rest
 
+let pp_ty ppf ty = Format.pp_print_string ppf (type_string ty)
+
 let record_name : type a. a ty -> string option = function
   | Record { record_name; record_tuple = false; _ } -> Some record_name
   | _ -> None
@@ -263,94 +271,92 @@ let encode_string_tail value =
   ^ zeros (padded_length length - length)
 
 let encode_uint bits value =
-  match check_bits bits with
-  | Error error -> raise (Invalid_value error)
-  | Ok bits ->
-      let limit = Z.shift_left Z.one bits in
-      if Z.sign value < 0 || Z.compare value limit >= 0 then
-        raise
-          (Invalid_value
-             (Integer_out_of_range { bits; value = Z.to_string value }))
-      else Static (U256.to_be_bytes (U256.of_z value |> Result.get_ok))
+  let* bits = check_bits bits in
+  let limit = Z.shift_left Z.one bits in
+  if Z.sign value < 0 || Z.compare value limit >= 0 then
+    Error (Integer_out_of_range { bits; value = Z.to_string value })
+  else Ok (Static (U256.to_be_bytes (U256.of_z value |> Result.get_ok)))
 
 let encode_int bits value =
-  match check_bits bits with
-  | Error error -> raise (Invalid_value error)
-  | Ok bits ->
-      let limit = Z.shift_left Z.one (bits - 1) in
-      if Z.compare value (Z.neg limit) < 0 || Z.compare value limit >= 0 then
-        raise
-          (Invalid_value
-             (Integer_out_of_range { bits; value = Z.to_string value }))
-      else Static (I256.to_be_bytes (I256.of_z value |> Result.get_ok))
+  let* bits = check_bits bits in
+  let limit = Z.shift_left Z.one (bits - 1) in
+  if Z.compare value (Z.neg limit) < 0 || Z.compare value limit >= 0 then
+    Error (Integer_out_of_range { bits; value = Z.to_string value })
+  else Ok (Static (I256.to_be_bytes (I256.of_z value |> Result.get_ok)))
 
-let rec encode_slots_of_fields : type r k. (r, k) fields -> r -> slot list =
+let rec encode_slots_of_fields : type r k.
+    (r, k) fields -> r -> (slot list, error) result =
  fun fields record ->
   match fields with
-  | Nil -> []
+  | Nil -> Ok []
   | Cons (field, rest) ->
-      List.cons
-        (encode_slot field.field_ty (field.field_get record))
-        (encode_slots_of_fields rest record)
+      let* slot = encode_slot field.field_ty (field.field_get record) in
+      let* slots = encode_slots_of_fields rest record in
+      Ok (List.cons slot slots)
 
-and encode_slot : type a. a ty -> a -> slot =
+and encode_slot : type a. a ty -> a -> (slot, error) result =
  fun ty value ->
   match ty with
-  | Address -> Static (zeros 12 ^ Address.to_bytes value)
-  | Bool -> Static (U256.to_be_bytes (if value then U256.one else U256.zero))
+  | Address -> Ok (Static (zeros 12 ^ Address.to_bytes value))
+  | Bool ->
+      Ok (Static (U256.to_be_bytes (if value then U256.one else U256.zero)))
   | Uint bits -> encode_uint bits (U256.to_z value)
   | Int bits -> encode_int bits (I256.to_z value)
   | Uint_small bits -> encode_uint bits (Z.of_int value)
   | Int_small bits -> encode_int bits (Z.of_int value)
-  | Fixed_bytes length -> (
-      match check_fixed_bytes length with
-      | Error error -> raise (Invalid_value error)
-      | Ok length ->
-          if String.length value <> length then
-            raise
-              (Invalid_value
-                 (Wrong_fixed_bytes_length
-                    { expected = length; actual = String.length value }));
-          Static (value ^ zeros (word_size - length)))
-  | String -> Dynamic (encode_string_tail value)
-  | Bytes -> Dynamic (encode_string_tail value)
+  | Fixed_bytes length ->
+      let* length = check_fixed_bytes length in
+      if String.length value <> length then
+        Error
+          (Wrong_fixed_bytes_length
+             { expected = length; actual = String.length value })
+      else Ok (Static (value ^ zeros (word_size - length)))
+  | String -> Ok (Dynamic (encode_string_tail value))
+  | Bytes -> Ok (Dynamic (encode_string_tail value))
   | Array element ->
-      let elements = List.map (encode_slot element) value in
-      Dynamic
-        (U256.to_be_bytes (U256.of_int (List.length value) |> Result.get_ok)
-        ^ encode_slots elements)
-  | Fixed_array (count, element) -> (
-      match value with
-      | elements when List.length elements <> count ->
-          raise
-            (Invalid_value
-               (Wrong_array_length
-                  { expected = count; actual = List.length elements }))
-      | elements ->
-          let slots = List.map (encode_slot element) elements in
-          if is_dynamic element then Dynamic (encode_slots slots)
-          else Static (encode_slots slots))
+      let* slots = map_result (encode_slot element) value in
+      Ok
+        (Dynamic
+           (U256.to_be_bytes (U256.of_int (List.length value) |> Result.get_ok)
+           ^ encode_slots slots))
+  | Fixed_array (count, element) ->
+      if List.length value <> count then
+        Error
+          (Wrong_array_length { expected = count; actual = List.length value })
+      else
+        let* slots = map_result (encode_slot element) value in
+        if is_dynamic element then Ok (Dynamic (encode_slots slots))
+        else Ok (Static (encode_slots slots))
   | Record { record_fields; _ } ->
-      let slots = encode_slots_of_fields record_fields value in
-      if is_dynamic ty then Dynamic (encode_slots slots)
-      else Static (encode_slots slots)
+      let* slots = encode_slots_of_fields record_fields value in
+      if is_dynamic ty then Ok (Dynamic (encode_slots slots))
+      else Ok (Static (encode_slots slots))
 
 let encode ty value =
-  try Ok (encode_slots ([ encode_slot ty value ] : slot list))
-  with Invalid_value error -> Error error
+  let+ slot = encode_slot ty value in
+  encode_slots [ slot ]
 
 let rec encode_params : type k.
-    string -> (k, string) params -> slot list ref -> k =
- fun prefix params slots ->
+    string ->
+    (k, (string, error) result) params ->
+    slot list ref ->
+    error option ref ->
+    k =
+ fun prefix params slots error ->
   match params with
-  | [] -> prefix ^ encode_slots (List.rev !slots)
+  | [] -> (
+      match !error with
+      | Some error -> Error error
+      | None -> Ok (prefix ^ encode_slots (List.rev !slots)))
   | ty :: rest ->
       fun value ->
-        slots := List.cons (encode_slot ty value) !slots;
-        encode_params prefix rest slots
+        (match encode_slot ty value with
+        | Ok slot -> slots := List.cons slot !slots
+        | Error item_error -> if !error = None then error := Some item_error);
+        encode_params prefix rest slots error
 
 let encode_call ~selector params =
-  encode_params selector params (ref ([] : slot list))
+  encode_params selector params (ref ([] : slot list)) (ref None)
 
 let encode_args params = encode_call ~selector:"" params
 
@@ -679,6 +685,11 @@ type event_param =
 
 let event_param name ~indexed ty = Event_param { name; indexed; ty }
 
+let pp_event_param ppf (Event_param param) =
+  Format.fprintf ppf "%s%s: %a"
+    (if param.indexed then "indexed " else "")
+    param.name pp_ty param.ty
+
 let event_signature name params =
   let types =
     List.map (fun (Event_param param) -> type_string param.ty) params
@@ -719,6 +730,25 @@ let encode_reason message =
 
 let encode_panic code =
   panic_selector ^ (encode (Uint 256) code |> Result.get_ok)
+
+let equal_revert left right =
+  match (left, right) with
+  | Reason left, Reason right -> String.equal left right
+  | Panic left, Panic right -> U256.equal left right
+  | Custom left, Custom right ->
+      String.equal left.selector right.selector
+      && String.equal left.data right.data
+  | Empty, Empty -> true
+  | _ -> false
+
+let pp_revert ppf = function
+  | Reason reason -> Format.fprintf ppf "Error(%S)" reason
+  | Panic code -> Format.fprintf ppf "Panic(%a)" U256.pp code
+  | Custom custom ->
+      Format.fprintf ppf "Custom(selector=%s, data=%s)"
+        (Hex.encode custom.selector)
+        (Hex.encode custom.data)
+  | Empty -> Format.pp_print_string ppf "Empty"
 
 let decode_revert data =
   let length = String.length data in

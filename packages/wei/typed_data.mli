@@ -28,19 +28,21 @@ type 'a t
 
 (** The reason a value was rejected. *)
 type error =
-  | Invalid_json of string
-  | Too_large
-  | Too_deep
-  | Too_many_types
-  | Too_many_fields
-  | Too_many_values
+  | Invalid_json of string  (** Yojson rejected the document. *)
+  | Too_large  (** The input exceeds [limits.max_bytes]. *)
+  | Too_deep  (** A value or the JSON nests too deeply. *)
+  | Too_many_types  (** More type definitions than the limit. *)
+  | Too_many_fields  (** More fields than the limit. *)
+  | Too_many_values  (** An array exceeds the length limit. *)
   | Missing_field of { type_ : string; field : string }
-  | Missing_type of string
-  | Unknown_type of string
-  | Invalid_type of string
-  | Cyclic_type of string
+      (** A declared struct field is absent from the value. *)
+  | Missing_type of string  (** A required type is not declared. *)
+  | Unknown_type of string  (** A type name cannot be resolved. *)
+  | Invalid_type of string  (** A type name or width is invalid. *)
+  | Cyclic_type of string  (** The type graph is recursive. *)
   | Invalid_value of { path : string; reason : string }
-  | Not_a_struct
+      (** A value does not fit its declared type. *)
+  | Not_a_struct  (** The descriptor is not a named struct. *)
 
 val pp_error : Format.formatter -> error -> unit
 (** [pp_error formatter error] prints a human-readable description. *)
@@ -58,10 +60,12 @@ val domain_separator : domain -> Hash.t
     fields appear in the [EIP712Domain] type, in the canonical order [name],
     [version], [chainId], [verifyingContract], [salt]. *)
 
-val hash_struct : 'a t -> 'a -> Hash.t
-(** [hash_struct descriptor value] is [hashStruct(value)]. *)
+val hash_struct : 'a t -> 'a -> (Hash.t, error) result
+(** [hash_struct descriptor value] is [hashStruct(value)]. It returns an error
+    when a field value does not fit its descriptor, such as a fixed array of the
+    wrong length. *)
 
-val hash : domain -> 'a t -> 'a -> Hash.t
+val hash : domain -> 'a t -> 'a -> (Hash.t, error) result
 (** [hash domain descriptor value] is the final signing digest. *)
 
 type dynamic
@@ -92,6 +96,19 @@ val of_json : ?limits:limits -> Yojson.Safe.t -> (dynamic, error) result
 val of_string : ?limits:limits -> string -> (dynamic, error) result
 (** [of_string ?limits text] parses the JSON text. The nesting depth is checked
     with a linear scan before Yojson allocates a document. *)
+
+val equal_domain : domain -> domain -> bool
+(** Structural equality of the present domain fields. *)
+
+val equal_dynamic : dynamic -> dynamic -> bool
+(** [equal_dynamic left right] compares the domain separator, message hash, and
+    final digest. *)
+
+val pp_domain : Format.formatter -> domain -> unit
+(** [pp_domain formatter domain] prints the present fields. *)
+
+val pp_dynamic : Format.formatter -> dynamic -> unit
+(** [pp_dynamic formatter dynamic] prints the three computed hashes. *)
 
 val hash_dynamic : dynamic -> Hash.t
 (** [hash_dynamic dynamic] is the final signing digest. It does not recompute

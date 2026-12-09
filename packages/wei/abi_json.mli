@@ -11,7 +11,11 @@
 *)
 
 (** Function state mutability. *)
-type mutability = Pure | View | Nonpayable | Payable
+type mutability =
+  | Pure  (** No state read or write. *)
+  | View  (** Reads state. *)
+  | Nonpayable  (** Writes state and rejects value. *)
+  | Payable  (** Writes state and accepts value. *)
 
 type param = {
   name : string;
@@ -130,3 +134,39 @@ val find_errors : contract -> string -> custom_error list
 
 val constructors : contract -> constructor list
 (** [constructors contract] returns every constructor entry. *)
+
+val pp_mutability : Format.formatter -> mutability -> unit
+(** [pp_mutability formatter value] prints the JSON spelling. *)
+
+val equal_param : param -> param -> bool
+(** Structural equality, including nested tuple components. *)
+
+val equal_function : function_ -> function_ -> bool
+(** Structural equality. *)
+
+val equal_event : event -> event -> bool
+(** Structural equality. *)
+
+val equal_custom_error : custom_error -> custom_error -> bool
+(** Structural equality. *)
+
+val equal_constructor : constructor -> constructor -> bool
+(** Structural equality. *)
+
+val equal_entry : entry -> entry -> bool
+(** Structural equality. *)
+
+val equal_contract : contract -> contract -> bool
+(** Structural equality of every entry in order. *)
+
+val pp_param : Format.formatter -> param -> unit
+(** [pp_param formatter param] prints the canonical type and name. *)
+
+val pp_params : Format.formatter -> param list -> unit
+(** [pp_params formatter params] prints a comma-separated parameter list. *)
+
+val pp_entry : Format.formatter -> entry -> unit
+(** [pp_entry formatter entry] prints a one-line entry summary. *)
+
+val pp_contract : Format.formatter -> contract -> unit
+(** [pp_contract formatter contract] prints one entry per line. *)

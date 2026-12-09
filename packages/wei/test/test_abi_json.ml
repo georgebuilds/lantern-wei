@@ -59,6 +59,24 @@ let test_erc20 () =
         (String.length (Abi_json.error_selector error))
   | _ -> Alcotest.fail "InsufficientBalance error is missing"
 
+let contains text needle =
+  let rec loop index =
+    if index + String.length needle > String.length text then false
+    else if String.equal (String.sub text index (String.length needle)) needle
+    then true
+    else loop (index + 1)
+  in
+  loop 0
+
+let test_equal_and_pp () =
+  let contract = parse_fixture "erc20.json" in
+  let again = parse_fixture "erc20.json" in
+  Alcotest.(check bool) "equal" true (Abi_json.equal_contract contract again);
+  let printed = Format.asprintf "%a" Abi_json.pp_contract contract in
+  Alcotest.(check bool)
+    "pp contains transfer" true
+    (contains printed "function transfer(address,uint256)")
+
 let test_complex () =
   let contract = parse_fixture "complex.json" in
   Alcotest.(check int)
@@ -222,6 +240,7 @@ let test_of_json () =
 let tests =
   [
     Alcotest.test_case "ERC-20" `Quick test_erc20;
+    Alcotest.test_case "equal and pp" `Quick test_equal_and_pp;
     Alcotest.test_case "complex contract" `Quick test_complex;
     Alcotest.test_case "canonicalization" `Quick test_canonicalization;
     Alcotest.test_case "invalid fixtures" `Quick test_invalid_fixtures;

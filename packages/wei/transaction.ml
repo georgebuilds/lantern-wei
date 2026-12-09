@@ -148,9 +148,22 @@ let pp_error ppf = function
   | Authorization_nonce_too_large ->
       Format.pp_print_string ppf "authorization nonce does not fit in 64 bits"
 
-exception Invalid of error
+let ( let* ) = Result.bind
+let ( let+ ) result f = Result.map f result
 
-let invalid error = raise (Invalid error)
+let ( and+ ) left right =
+  match left with
+  | Error _ as error -> error
+  | Ok left -> (
+      match right with Error _ as error -> error | Ok right -> Ok (left, right))
+
+let rec map_result f = function
+  | [] -> Ok []
+  | value :: rest ->
+      let* value = f value in
+      let* rest = map_result f rest in
+      Ok (value :: rest)
+
 let two_64 = Z.shift_left Z.one 64
 let zero = U256.zero
 let one = U256.one
@@ -270,78 +283,89 @@ let eip7702_fields (transaction : eip7702) =
   ]
 
 let validate_uint64 what value =
-  if Z.compare (U256.to_z value) two_64 >= 0 then
-    invalid (Integer_too_large what)
+  if Z.compare (U256.to_z value) two_64 >= 0 then Error (Integer_too_large what)
+  else Ok ()
 
 (* EIP-2681 caps an account nonce at 2^64 - 1, and a transaction with nonce
    2^64 - 1 is invalid because executing it would overflow the account nonce. *)
 let validate_nonce value =
   if Z.compare (U256.to_z value) (Z.pred two_64) >= 0 then
-    invalid (Integer_too_large "nonce")
+    Error (Integer_too_large "nonce")
+  else Ok ()
 
 let validate_chain_id value =
-  if U256.equal value zero then invalid Invalid_chain_id
+  if U256.equal value zero then Error Invalid_chain_id else Ok ()
 
 let validate_fee_relation max_priority max_fee =
-  if U256.compare max_priority max_fee > 0 then
-    invalid Priority_fee_above_max_fee
+  if U256.compare max_priority max_fee > 0 then Error Priority_fee_above_max_fee
+  else Ok ()
 
 let validate_legacy_chain_id = function
-  | None -> ()
+  | None -> Ok ()
   | Some chain_id ->
-      validate_chain_id chain_id;
+      let* () = validate_chain_id chain_id in
       (* 2 * chain_id + 36 must fit in a uint256 v value. 2^255 leaves ample
          room and is far above every assigned chain id. *)
       if Z.compare (U256.to_z chain_id) (Z.shift_left Z.one 255) >= 0 then
-        invalid Chain_id_too_large
+        Error Chain_id_too_large
+      else Ok ()
 
 let validate_common nonce gas =
-  validate_nonce nonce;
+  let* () = validate_nonce nonce in
   validate_uint64 "gas" gas
 
-let check_unsigned = function
+let validate = function
   | Legacy transaction ->
-      validate_common transaction.nonce transaction.gas;
+      let* () = validate_common transaction.nonce transaction.gas in
       validate_legacy_chain_id transaction.chain_id
   | Eip2930 transaction ->
-      validate_common transaction.nonce transaction.gas;
+      let* () = validate_common transaction.nonce transaction.gas in
       validate_chain_id transaction.chain_id
   | Eip1559 transaction ->
-      validate_common transaction.nonce transaction.gas;
-      validate_chain_id transaction.chain_id;
+      let* () = validate_common transaction.nonce transaction.gas in
+      let* () = validate_chain_id transaction.chain_id in
       validate_fee_relation transaction.max_priority_fee_per_gas
         transaction.max_fee_per_gas
   | Eip4844 transaction ->
-      validate_common transaction.nonce transaction.gas;
-      validate_chain_id transaction.chain_id;
-      validate_fee_relation transaction.max_priority_fee_per_gas
-        transaction.max_fee_per_gas;
-      if transaction.blob_versioned_hashes = [] then invalid Empty_blob_hashes;
-      List.iteri
-        (fun index hash ->
-          if (Hash.to_bytes hash).[0] <> '\001' then
-            invalid (Invalid_blob_hash index))
-        transaction.blob_versioned_hashes
+      let* () = validate_common transaction.nonce transaction.gas in
+      let* () = validate_chain_id transaction.chain_id in
+      let* () =
+        validate_fee_relation transaction.max_priority_fee_per_gas
+          transaction.max_fee_per_gas
+      in
+      if transaction.blob_versioned_hashes = [] then Error Empty_blob_hashes
+      else
+        List.mapi
+          (fun index hash ->
+            if (Hash.to_bytes hash).[0] <> '\001' then
+              Error (Invalid_blob_hash index)
+            else Ok ())
+          transaction.blob_versioned_hashes
+        |> List.fold_left
+             (fun result next ->
+               let* () = result in
+               next)
+             (Ok ())
   | Eip7702 transaction ->
-      validate_common transaction.nonce transaction.gas;
-      validate_chain_id transaction.chain_id;
-      validate_fee_relation transaction.max_priority_fee_per_gas
-        transaction.max_fee_per_gas;
-      if transaction.authorization_list = [] then
-        invalid Empty_authorization_list;
-      List.iter
-        (fun (authorization : authorization) ->
-          if Z.compare (U256.to_z authorization.nonce) (Z.pred two_64) >= 0 then
-            invalid Authorization_nonce_too_large;
-          if not (Signature.is_low_s authorization.signature) then
-            invalid High_s)
-        transaction.authorization_list
-
-let validate transaction =
-  try
-    check_unsigned transaction;
-    Ok ()
-  with Invalid error -> Error error
+      let* () = validate_common transaction.nonce transaction.gas in
+      let* () = validate_chain_id transaction.chain_id in
+      let* () =
+        validate_fee_relation transaction.max_priority_fee_per_gas
+          transaction.max_fee_per_gas
+      in
+      if transaction.authorization_list = [] then Error Empty_authorization_list
+      else
+        List.fold_left
+          (fun result (authorization : authorization) ->
+            let* () = result in
+            let* () =
+              if Z.compare (U256.to_z authorization.nonce) (Z.pred two_64) >= 0
+              then Error Authorization_nonce_too_large
+              else Ok ()
+            in
+            if Signature.is_low_s authorization.signature then Ok ()
+            else Error High_s)
+          (Ok ()) transaction.authorization_list
 
 let unsigned signed = signed.unsigned
 let signature signed = signed.signature
@@ -459,176 +483,216 @@ let hash signed = Keccak.hash (encode signed)
 (* Decoding helpers. *)
 
 let expect_list what = function
-  | Rlp.List values -> values
-  | Rlp.String _ -> invalid (Expected_list what)
+  | Rlp.List values -> Ok values
+  | Rlp.String _ -> Error (Expected_list what)
 
 let expect_string what = function
-  | Rlp.String value -> value
-  | Rlp.List _ -> invalid (Expected_string what)
+  | Rlp.String value -> Ok value
+  | Rlp.List _ -> Error (Expected_string what)
 
 let expect_fields kind expected values =
   if List.length values <> expected then
-    invalid (Wrong_field_count { kind; expected; actual = List.length values });
-  values
+    Error (Wrong_field_count { kind; expected; actual = List.length values })
+  else Ok values
 
 let decode_uint what value =
-  let bytes = expect_string what value in
+  let* bytes = expect_string what value in
   let length = String.length bytes in
-  if length > 32 then invalid (Integer_too_large what)
-  else if length > 0 && bytes.[0] = '\000' then invalid (Invalid_integer what)
+  if length > 32 then Error (Integer_too_large what)
+  else if length > 0 && bytes.[0] = '\000' then Error (Invalid_integer what)
   else
     let padded = String.make (32 - length) '\000' ^ bytes in
-    U256.of_be_bytes padded |> Result.get_ok
+    Ok (U256.of_be_bytes padded |> Result.get_ok)
 
 let decode_uint64 what value =
-  let number = decode_uint what value in
+  let* number = decode_uint what value in
   if Z.compare (U256.to_z number) two_64 >= 0 then
-    invalid (Integer_too_large what);
-  number
+    Error (Integer_too_large what)
+  else Ok number
 
 let decode_address what value =
-  match expect_string what value with
-  | "" -> None
+  let* bytes = expect_string what value in
+  match bytes with
+  | "" -> Ok None
   | bytes when String.length bytes = 20 ->
-      Some (Address.of_bytes bytes |> Result.get_ok)
-  | _ -> invalid (Invalid_address what)
+      Ok (Some (Address.of_bytes bytes |> Result.get_ok))
+  | _ -> Error (Invalid_address what)
 
 let decode_access_list value =
-  expect_list "access list" value
-  |> List.map (fun entry ->
-      match
-        expect_fields "access list entry" 2
-          (expect_list "access list entry" entry)
-      with
-      | [ address; keys ] -> (
-          match decode_address "access list" address with
-          | Some address ->
-              let storage_keys =
-                expect_list "storage keys" keys
-                |> List.map (fun key ->
-                    let bytes = expect_string "storage key" key in
-                    if String.length bytes <> 32 then
-                      invalid Invalid_storage_key;
-                    Hash.of_bytes bytes |> Result.get_ok)
-              in
-              { address; storage_keys }
-          | None -> invalid (Invalid_address "access list"))
-      | _ -> assert false)
+  let* entries = expect_list "access list" value in
+  map_result
+    (fun entry ->
+      let* fields = expect_list "access list entry" entry in
+      let* fields = expect_fields "access list entry" 2 fields in
+      match fields with
+      | [ address; keys ] ->
+          let* address = decode_address "access list" address in
+          let* address =
+            match address with
+            | Some address -> Ok address
+            | None -> Error (Invalid_address "access list")
+          in
+          let* keys = expect_list "storage keys" keys in
+          let* storage_keys =
+            map_result
+              (fun key ->
+                let* bytes = expect_string "storage key" key in
+                if String.length bytes <> 32 then Error Invalid_storage_key
+                else Ok (Hash.of_bytes bytes |> Result.get_ok))
+              keys
+          in
+          Ok { address; storage_keys }
+      | _ ->
+          Error
+            (Wrong_field_count
+               {
+                 kind = "access list entry";
+                 expected = 2;
+                 actual = List.length fields;
+               }))
+    entries
 
 let decode_parity value =
-  let number = decode_uint "y parity" value in
-  if U256.equal number zero then Signature.Even
-  else if U256.equal number one then Signature.Odd
-  else invalid (Invalid_y_parity number)
+  let* number = decode_uint "y parity" value in
+  if U256.equal number zero then Ok Signature.Even
+  else if U256.equal number one then Ok Signature.Odd
+  else Error (Invalid_y_parity number)
 
 let decode_signature parity r_value s_value =
-  let r = decode_uint "r" r_value in
-  let s = decode_uint "s" s_value in
+  let* r = decode_uint "r" r_value in
+  let* s = decode_uint "s" s_value in
   match Signature.of_r_s ~r ~s ~parity with
-  | Error error -> invalid (Invalid_signature error)
+  | Error error -> Error (Invalid_signature error)
   | Ok signature ->
-      if Signature.is_low_s signature then signature else invalid High_s
+      if Signature.is_low_s signature then Ok signature else Error High_s
 
 let decode_authorization value =
-  match expect_fields "authorization" 6 (expect_list "authorization" value) with
+  let* fields = expect_list "authorization" value in
+  let* fields = expect_fields "authorization" 6 fields in
+  match fields with
   | [ chain_id; address; nonce; parity; r; s ] ->
-      let chain_id = decode_uint "authorization chain id" chain_id in
-      let address =
-        match decode_address "authorization" address with
-        | Some address -> address
-        | None -> invalid (Invalid_address "authorization")
+      let* chain_id = decode_uint "authorization chain id" chain_id in
+      let* address = decode_address "authorization" address in
+      let* address =
+        match address with
+        | Some address -> Ok address
+        | None -> Error (Invalid_address "authorization")
       in
-      let nonce = decode_uint64 "authorization nonce" nonce in
-      let signature = decode_signature (decode_parity parity) r s in
-      ({ chain_id; address; nonce; signature } : authorization)
-  | _ -> assert false
+      let* nonce = decode_uint64 "authorization nonce" nonce in
+      let* parity = decode_parity parity in
+      let+ signature = decode_signature parity r s in
+      { chain_id; address; nonce; signature }
+  | _ ->
+      Error
+        (Wrong_field_count
+           { kind = "authorization"; expected = 6; actual = List.length fields })
 
 let decode_authorization_list value =
-  expect_list "authorization list" value |> List.map decode_authorization
+  let* values = expect_list "authorization list" value in
+  map_result decode_authorization values
 
 let decode_blob_hashes value =
-  let hashes =
-    expect_list "blob versioned hashes" value
-    |> List.map (fun value ->
-        let bytes = expect_string "blob versioned hash" value in
+  let* values = expect_list "blob versioned hashes" value in
+  let* hashes =
+    map_result
+      (fun value ->
+        let* bytes = expect_string "blob versioned hash" value in
         if String.length bytes <> 32 then
-          invalid (Invalid_blob_hash_length (String.length bytes));
-        Hash.of_bytes bytes |> Result.get_ok)
+          Error (Invalid_blob_hash_length (String.length bytes))
+        else Ok (Hash.of_bytes bytes |> Result.get_ok))
+      values
   in
-  if hashes = [] then invalid Empty_blob_hashes;
-  List.iteri
-    (fun index hash ->
-      if (Hash.to_bytes hash).[0] <> '\001' then
-        invalid (Invalid_blob_hash index))
-    hashes;
-  hashes
+  if hashes = [] then Error Empty_blob_hashes
+  else
+    let* () =
+      List.mapi
+        (fun index hash ->
+          if (Hash.to_bytes hash).[0] <> '\001' then
+            Error (Invalid_blob_hash index)
+          else Ok ())
+        hashes
+      |> List.fold_left
+           (fun result next ->
+             let* () = result in
+             next)
+           (Ok ())
+    in
+    Ok hashes
 
 let decode_legacy value =
-  let fields =
-    expect_fields "legacy transaction" 9
-      (expect_list "legacy transaction" value)
-  in
+  let* fields = expect_list "legacy transaction" value in
+  let* fields = expect_fields "legacy transaction" 9 fields in
   match fields with
-  | [ nonce; gas_price; gas; to_; value; data; v; r; s ] -> (
-      let nonce = decode_uint64 "nonce" nonce in
-      let gas_price = decode_uint "gas price" gas_price in
-      let gas = decode_uint64 "gas" gas in
-      let to_ = decode_address "to" to_ in
-      let value = decode_uint "value" value in
-      let data = expect_string "data" data in
-      let v = decode_uint "v" v in
+  | [ nonce; gas_price; gas; to_; value; data; v; r; s ] ->
+      let* nonce = decode_uint64 "nonce" nonce in
+      let* gas_price = decode_uint "gas price" gas_price in
+      let* gas = decode_uint64 "gas" gas in
+      let* to_ = decode_address "to" to_ in
+      let* value = decode_uint "value" value in
+      let* data = expect_string "data" data in
+      let* v = decode_uint "v" v in
       let v_z = U256.to_z v in
-      let chain_id, parity =
-        if Z.equal v_z (Z.of_int 27) then (None, Signature.Even)
-        else if Z.equal v_z (Z.of_int 28) then (None, Signature.Odd)
-        else if Z.compare v_z (Z.of_int 35) >= 0 then (
+      let* chain_id, parity =
+        if Z.equal v_z (Z.of_int 27) then Ok (None, Signature.Even)
+        else if Z.equal v_z (Z.of_int 28) then Ok (None, Signature.Odd)
+        else if Z.compare v_z (Z.of_int 35) >= 0 then
           let adjusted = Z.sub v_z (Z.of_int 35) in
           let parity =
             if Z.equal (Z.erem adjusted (Z.of_int 2)) Z.zero then Signature.Even
             else Signature.Odd
           in
           let chain_id = Z.div adjusted (Z.of_int 2) in
-          if Z.equal chain_id Z.zero then invalid Invalid_chain_id;
-          (Some (U256.of_z chain_id |> Result.get_ok), parity))
-        else invalid (Invalid_v v)
+          if Z.equal chain_id Z.zero then Error Invalid_chain_id
+          else Ok (Some (U256.of_z chain_id |> Result.get_ok), parity)
+        else Error (Invalid_v v)
       in
-      let signature = decode_signature parity r s in
+      let* signature = decode_signature parity r s in
       let transaction = { chain_id; nonce; gas_price; gas; to_; value; data } in
-      match sign_with (Legacy transaction) signature with
-      | Ok signed -> signed
-      | Error error -> invalid error)
-  | _ -> assert false
+      sign_with (Legacy transaction) signature
+  | _ ->
+      Error
+        (Wrong_field_count
+           {
+             kind = "legacy transaction";
+             expected = 9;
+             actual = List.length fields;
+           })
 
 let typed_field_count = function
-  | 0x01 -> 11
-  | 0x02 -> 12
-  | 0x03 -> 14
-  | 0x04 -> 13
-  | _ -> assert false
+  | 0x01 -> Some 11
+  | 0x02 -> Some 12
+  | 0x03 -> Some 14
+  | 0x04 -> Some 13
+  | _ -> None
 
 let decode_typed kind type_byte value =
-  let expected = typed_field_count type_byte in
-  let fields = expect_fields kind expected (expect_list kind value) in
+  let* expected =
+    match typed_field_count type_byte with
+    | Some expected -> Ok expected
+    | None -> Error (Unsupported_type type_byte)
+  in
+  let* fields = expect_list kind value in
+  let* fields = expect_fields kind expected fields in
   match List.rev fields with
-  | s :: r :: parity :: reversed_fields -> (
+  | s :: r :: parity :: reversed_fields ->
       let fields = List.rev reversed_fields in
-      let signature = decode_signature (decode_parity parity) r s in
-      let transaction =
+      let* parity = decode_parity parity in
+      let* signature = decode_signature parity r s in
+      let* transaction =
         match (type_byte, fields) with
         | ( 0x01,
             [ chain_id; nonce; gas_price; gas; to_; value; data; access_list ] )
           ->
+            let+ chain_id = decode_uint "chain id" chain_id
+            and+ nonce = decode_uint64 "nonce" nonce
+            and+ gas_price = decode_uint "gas price" gas_price
+            and+ gas = decode_uint64 "gas" gas
+            and+ to_ = decode_address "to" to_
+            and+ value = decode_uint "value" value
+            and+ data = expect_string "data" data
+            and+ access_list = decode_access_list access_list in
             Eip2930
-              {
-                chain_id = decode_uint "chain id" chain_id;
-                nonce = decode_uint64 "nonce" nonce;
-                gas_price = decode_uint "gas price" gas_price;
-                gas = decode_uint64 "gas" gas;
-                to_ = decode_address "to" to_;
-                value = decode_uint "value" value;
-                data = expect_string "data" data;
-                access_list = decode_access_list access_list;
-              }
+              { chain_id; nonce; gas_price; gas; to_; value; data; access_list }
         | ( 0x02,
             [
               chain_id;
@@ -641,18 +705,27 @@ let decode_typed kind type_byte value =
               data;
               access_list;
             ] ) ->
+            let+ chain_id = decode_uint "chain id" chain_id
+            and+ nonce = decode_uint64 "nonce" nonce
+            and+ max_priority_fee_per_gas =
+              decode_uint "max priority fee per gas" priority
+            and+ max_fee_per_gas = decode_uint "max fee per gas" max_fee
+            and+ gas = decode_uint64 "gas" gas
+            and+ to_ = decode_address "to" to_
+            and+ value = decode_uint "value" value
+            and+ data = expect_string "data" data
+            and+ access_list = decode_access_list access_list in
             Eip1559
               {
-                chain_id = decode_uint "chain id" chain_id;
-                nonce = decode_uint64 "nonce" nonce;
-                max_priority_fee_per_gas =
-                  decode_uint "max priority fee per gas" priority;
-                max_fee_per_gas = decode_uint "max fee per gas" max_fee;
-                gas = decode_uint64 "gas" gas;
-                to_ = decode_address "to" to_;
-                value = decode_uint "value" value;
-                data = expect_string "data" data;
-                access_list = decode_access_list access_list;
+                chain_id;
+                nonce;
+                max_priority_fee_per_gas;
+                max_fee_per_gas;
+                gas;
+                to_;
+                value;
+                data;
+                access_list;
               }
         | ( 0x03,
             [
@@ -668,18 +741,25 @@ let decode_typed kind type_byte value =
               blob_fee;
               blob_hashes;
             ] ) ->
-            let chain_id = decode_uint "chain id" chain_id in
-            let nonce = decode_uint64 "nonce" nonce in
-            let max_priority_fee_per_gas =
+            let* chain_id = decode_uint "chain id" chain_id in
+            let* nonce = decode_uint64 "nonce" nonce in
+            let* max_priority_fee_per_gas =
               decode_uint "max priority fee per gas" priority
             in
-            let max_fee_per_gas = decode_uint "max fee per gas" max_fee in
-            let gas = decode_uint64 "gas" gas in
-            let to_ =
-              match decode_address "to" to_ with
-              | Some address -> address
-              | None -> invalid (Missing_to "type-3")
+            let* max_fee_per_gas = decode_uint "max fee per gas" max_fee in
+            let* gas = decode_uint64 "gas" gas in
+            let* to_ =
+              let* address = decode_address "to" to_ in
+              match address with
+              | Some address -> Ok address
+              | None -> Error (Missing_to "type-3")
             in
+            let+ value = decode_uint "value" value
+            and+ data = expect_string "data" data
+            and+ access_list = decode_access_list access_list
+            and+ max_fee_per_blob_gas =
+              decode_uint "max fee per blob gas" blob_fee
+            and+ blob_versioned_hashes = decode_blob_hashes blob_hashes in
             Eip4844
               {
                 chain_id;
@@ -688,12 +768,11 @@ let decode_typed kind type_byte value =
                 max_fee_per_gas;
                 gas;
                 to_;
-                value = decode_uint "value" value;
-                data = expect_string "data" data;
-                access_list = decode_access_list access_list;
-                max_fee_per_blob_gas =
-                  decode_uint "max fee per blob gas" blob_fee;
-                blob_versioned_hashes = decode_blob_hashes blob_hashes;
+                value;
+                data;
+                access_list;
+                max_fee_per_blob_gas;
+                blob_versioned_hashes;
               }
         | ( 0x04,
             [
@@ -708,17 +787,24 @@ let decode_typed kind type_byte value =
               access_list;
               authorizations;
             ] ) ->
-            let chain_id = decode_uint "chain id" chain_id in
-            let nonce = decode_uint64 "nonce" nonce in
-            let max_priority_fee_per_gas =
+            let* chain_id = decode_uint "chain id" chain_id in
+            let* nonce = decode_uint64 "nonce" nonce in
+            let* max_priority_fee_per_gas =
               decode_uint "max priority fee per gas" priority
             in
-            let max_fee_per_gas = decode_uint "max fee per gas" max_fee in
-            let gas = decode_uint64 "gas" gas in
-            let to_ =
-              match decode_address "to" to_ with
-              | Some address -> address
-              | None -> invalid (Missing_to "type-4")
+            let* max_fee_per_gas = decode_uint "max fee per gas" max_fee in
+            let* gas = decode_uint64 "gas" gas in
+            let* to_ =
+              let* address = decode_address "to" to_ in
+              match address with
+              | Some address -> Ok address
+              | None -> Error (Missing_to "type-4")
+            in
+            let+ value = decode_uint "value" value
+            and+ data = expect_string "data" data
+            and+ access_list = decode_access_list access_list
+            and+ authorization_list =
+              decode_authorization_list authorizations
             in
             Eip7702
               {
@@ -728,40 +814,35 @@ let decode_typed kind type_byte value =
                 max_fee_per_gas;
                 gas;
                 to_;
-                value = decode_uint "value" value;
-                data = expect_string "data" data;
-                access_list = decode_access_list access_list;
-                authorization_list = decode_authorization_list authorizations;
+                value;
+                data;
+                access_list;
+                authorization_list;
               }
         | _ ->
-            invalid
+            Error
               (Wrong_field_count { kind; expected; actual = List.length fields })
       in
-      match sign_with transaction signature with
-      | Ok signed -> signed
-      | Error error -> invalid error)
+      sign_with transaction signature
   | _ ->
-      invalid
-        (Wrong_field_count { kind; expected; actual = List.length fields })
+      Error (Wrong_field_count { kind; expected; actual = List.length fields })
 
 let decode ?(limits = Rlp.default_limits) input =
   if String.length input = 0 then Error Empty_transaction
   else
     let byte = Char.code input.[0] in
-    try
-      if byte >= 0xc0 then
-        match Rlp.decode ~limits input with
-        | Error error -> Error (Rlp error)
-        | Ok value -> Ok (decode_legacy value)
-      else if byte >= 0x01 && byte <= 0x04 then
-        let payload = String.sub input 1 (String.length input - 1) in
-        match Rlp.decode ~limits payload with
-        | Error error -> Error (Rlp error)
-        | Ok value -> Ok (decode_typed "typed transaction" byte value)
-      else if byte >= 0x80 && byte <= 0xbf then
-        Error (Expected_list "transaction")
-      else Error (Unsupported_type byte)
-    with Invalid error -> Error error
+    if byte >= 0xc0 then
+      match Rlp.decode ~limits input with
+      | Error error -> Error (Rlp error)
+      | Ok value -> decode_legacy value
+    else if byte >= 0x01 && byte <= 0x04 then
+      let payload = String.sub input 1 (String.length input - 1) in
+      match Rlp.decode ~limits payload with
+      | Error error -> Error (Rlp error)
+      | Ok value -> decode_typed "typed transaction" byte value
+    else if byte >= 0x80 && byte <= 0xbf then
+      Error (Expected_list "transaction")
+    else Error (Unsupported_type byte)
 
 let sender signed =
   match signing_hash (unsigned signed) with
@@ -778,6 +859,163 @@ let chain_id signed =
   | Eip1559 transaction -> Some transaction.chain_id
   | Eip4844 transaction -> Some transaction.chain_id
   | Eip7702 transaction -> Some transaction.chain_id
+
+let equal_access (left : access) (right : access) =
+  Address.equal left.address right.address
+  && List.equal Hash.equal left.storage_keys right.storage_keys
+
+let equal_authorization (left : authorization) (right : authorization) =
+  U256.equal left.chain_id right.chain_id
+  && Address.equal left.address right.address
+  && U256.equal left.nonce right.nonce
+  && Signature.equal left.signature right.signature
+
+let equal_legacy (left : legacy) (right : legacy) =
+  Option.equal U256.equal left.chain_id right.chain_id
+  && U256.equal left.nonce right.nonce
+  && U256.equal left.gas_price right.gas_price
+  && U256.equal left.gas right.gas
+  && Option.equal Address.equal left.to_ right.to_
+  && U256.equal left.value right.value
+  && String.equal left.data right.data
+
+let equal_eip2930 (left : eip2930) (right : eip2930) =
+  U256.equal left.chain_id right.chain_id
+  && U256.equal left.nonce right.nonce
+  && U256.equal left.gas_price right.gas_price
+  && U256.equal left.gas right.gas
+  && Option.equal Address.equal left.to_ right.to_
+  && U256.equal left.value right.value
+  && String.equal left.data right.data
+  && List.equal equal_access left.access_list right.access_list
+
+let equal_eip1559 (left : eip1559) (right : eip1559) =
+  U256.equal left.chain_id right.chain_id
+  && U256.equal left.nonce right.nonce
+  && U256.equal left.max_priority_fee_per_gas right.max_priority_fee_per_gas
+  && U256.equal left.max_fee_per_gas right.max_fee_per_gas
+  && U256.equal left.gas right.gas
+  && Option.equal Address.equal left.to_ right.to_
+  && U256.equal left.value right.value
+  && String.equal left.data right.data
+  && List.equal equal_access left.access_list right.access_list
+
+let equal_eip4844 (left : eip4844) (right : eip4844) =
+  U256.equal left.chain_id right.chain_id
+  && U256.equal left.nonce right.nonce
+  && U256.equal left.max_priority_fee_per_gas right.max_priority_fee_per_gas
+  && U256.equal left.max_fee_per_gas right.max_fee_per_gas
+  && U256.equal left.gas right.gas
+  && Address.equal left.to_ right.to_
+  && U256.equal left.value right.value
+  && String.equal left.data right.data
+  && List.equal equal_access left.access_list right.access_list
+  && U256.equal left.max_fee_per_blob_gas right.max_fee_per_blob_gas
+  && List.equal Hash.equal left.blob_versioned_hashes
+       right.blob_versioned_hashes
+
+let equal_eip7702 (left : eip7702) (right : eip7702) =
+  U256.equal left.chain_id right.chain_id
+  && U256.equal left.nonce right.nonce
+  && U256.equal left.max_priority_fee_per_gas right.max_priority_fee_per_gas
+  && U256.equal left.max_fee_per_gas right.max_fee_per_gas
+  && U256.equal left.gas right.gas
+  && Address.equal left.to_ right.to_
+  && U256.equal left.value right.value
+  && String.equal left.data right.data
+  && List.equal equal_access left.access_list right.access_list
+  && List.equal equal_authorization left.authorization_list
+       right.authorization_list
+
+let equal_unsigned (left : unsigned) (right : unsigned) =
+  match (left, right) with
+  | Legacy left, Legacy right -> equal_legacy left right
+  | Eip2930 left, Eip2930 right -> equal_eip2930 left right
+  | Eip1559 left, Eip1559 right -> equal_eip1559 left right
+  | Eip4844 left, Eip4844 right -> equal_eip4844 left right
+  | Eip7702 left, Eip7702 right -> equal_eip7702 left right
+  | _ -> false
+
+let equal_signed (left : signed) (right : signed) =
+  equal_unsigned left.unsigned right.unsigned
+  && Signature.equal left.signature right.signature
+
+let pp_access ppf (access : access) =
+  Format.fprintf ppf "%a with %d storage key(s)" Address.pp access.address
+    (List.length access.storage_keys)
+
+let pp_authorization ppf (authorization : authorization) =
+  Format.fprintf ppf "chain=%a authority=%a nonce=%a signature=%a" U256.pp
+    authorization.chain_id Address.pp authorization.address U256.pp
+    authorization.nonce Signature.pp authorization.signature
+
+let pp_unsigned ppf (transaction : unsigned) =
+  match transaction with
+  | Legacy transaction ->
+      Format.fprintf ppf
+        "legacy chain=%a nonce=%a gas_price=%a gas=%a to=%a value=%a data=%d \
+         bytes"
+        (Format.pp_print_option U256.pp)
+        transaction.chain_id U256.pp transaction.nonce U256.pp
+        transaction.gas_price U256.pp transaction.gas
+        (Format.pp_print_option Address.pp)
+        transaction.to_ U256.pp transaction.value
+        (String.length transaction.data)
+  | Eip2930 transaction ->
+      Format.fprintf ppf
+        "eip2930 chain=%a nonce=%a gas_price=%a gas=%a to=%a value=%a data=%d \
+         bytes access_list=[%a]"
+        U256.pp transaction.chain_id U256.pp transaction.nonce U256.pp
+        transaction.gas_price U256.pp transaction.gas
+        (Format.pp_print_option Address.pp)
+        transaction.to_ U256.pp transaction.value
+        (String.length transaction.data)
+        (Format.pp_print_list
+           ~pp_sep:(fun ppf () -> Format.pp_print_string ppf "; ")
+           pp_access)
+        transaction.access_list
+  | Eip1559 transaction ->
+      Format.fprintf ppf
+        "eip1559 chain=%a nonce=%a priority_fee=%a max_fee=%a gas=%a to=%a \
+         value=%a data=%d bytes access_list=[%a]"
+        U256.pp transaction.chain_id U256.pp transaction.nonce U256.pp
+        transaction.max_priority_fee_per_gas U256.pp transaction.max_fee_per_gas
+        U256.pp transaction.gas
+        (Format.pp_print_option Address.pp)
+        transaction.to_ U256.pp transaction.value
+        (String.length transaction.data)
+        (Format.pp_print_list
+           ~pp_sep:(fun ppf () -> Format.pp_print_string ppf "; ")
+           pp_access)
+        transaction.access_list
+  | Eip4844 transaction ->
+      Format.fprintf ppf
+        "eip4844 chain=%a nonce=%a priority_fee=%a max_fee=%a gas=%a to=%a \
+         value=%a data=%d bytes blob_fee=%a blobs=%d"
+        U256.pp transaction.chain_id U256.pp transaction.nonce U256.pp
+        transaction.max_priority_fee_per_gas U256.pp transaction.max_fee_per_gas
+        U256.pp transaction.gas Address.pp transaction.to_ U256.pp
+        transaction.value
+        (String.length transaction.data)
+        U256.pp transaction.max_fee_per_blob_gas
+        (List.length transaction.blob_versioned_hashes)
+  | Eip7702 transaction ->
+      Format.fprintf ppf
+        "eip7702 chain=%a nonce=%a priority_fee=%a max_fee=%a gas=%a to=%a \
+         value=%a data=%d bytes authorizations=[%a]"
+        U256.pp transaction.chain_id U256.pp transaction.nonce U256.pp
+        transaction.max_priority_fee_per_gas U256.pp transaction.max_fee_per_gas
+        U256.pp transaction.gas Address.pp transaction.to_ U256.pp
+        transaction.value
+        (String.length transaction.data)
+        (Format.pp_print_list
+           ~pp_sep:(fun ppf () -> Format.pp_print_string ppf "; ")
+           pp_authorization)
+        transaction.authorization_list
+
+let pp_signed ppf (transaction : signed) =
+  Format.fprintf ppf "%a signature=%a" pp_unsigned transaction.unsigned
+    Signature.pp transaction.signature
 
 (* EIP-7702 authorizations. *)
 

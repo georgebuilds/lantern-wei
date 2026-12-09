@@ -65,3 +65,8 @@
   descriptors and a bounded dynamic `eth_signTypedData_v4` parser.
 - Add `Wei.Siwe` for strict EIP-4361 message formatting, parsing, hashing,
   signing, and signature verification.
+- Apply the OCaml 5.5 idiom bar: result-based encoding, parsing, and decoding
+  in the ABI, ABI JSON, EIP-712, and transaction layers; `Abi.encode_call`,
+  `Abi.encode_args`, `Typed_data.hash`, and `Typed_data.hash_struct` now return
+  results; argument slots use `Dynarray`; and `equal` and `Format` printers
+  were added for the public value types.

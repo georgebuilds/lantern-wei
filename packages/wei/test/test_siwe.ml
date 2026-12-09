@@ -86,7 +86,11 @@ let test_reference () =
       Alcotest.(check string)
         "digest"
         "0x490d2a83c739dc9b701942eff5a29d8dff2fc7ae065f471683141702708041d3"
-        (Hash.to_hex (Siwe.hash parsed))
+        (Hash.to_hex (Siwe.hash parsed));
+      Alcotest.(check bool)
+        "equal" true
+        (Siwe.equal parsed (Siwe.parse message |> Result.get_ok));
+      Alcotest.(check string) "pp" message (Format.asprintf "%a" Siwe.pp parsed)
 
 let test_scheme () =
   let text =

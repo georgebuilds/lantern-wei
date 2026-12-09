@@ -144,6 +144,13 @@ val recover : Hash.t -> t -> (public_key, error) result
 val recover_address : Hash.t -> t -> (Address.t, error) result
 (** [recover_address digest signature] recovers the signer address. *)
 
+val equal : t -> t -> bool
+(** [equal left right] compares [r], [s], and the recovery parity. *)
+
+val equal_public_key : public_key -> public_key -> bool
+(** [equal_public_key left right] compares the 64-byte public keys. Public keys
+    are not secret. *)
+
 val pp : Format.formatter -> t -> unit
 (** [pp formatter signature] prints the scalars and parity for diagnostics. *)
 
