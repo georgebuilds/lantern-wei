@@ -49,6 +49,41 @@ let retry_after headers =
 let name_of_uri uri =
   match Uri.host uri with Some host -> host | None -> "http"
 
+let is_ipv4_literal host =
+  let is_digit = function '0' .. '9' -> true | _ -> false in
+  match String.split_on_char '.' host with
+  | [ a; b; c; d ] ->
+      List.for_all
+        (fun part -> String.length part > 0 && String.for_all is_digit part)
+        [ a; b; c; d ]
+  | _ -> false
+
+let is_ip_literal host = is_ipv4_literal host || String.contains host ':'
+
+(* uri 4.0.0 reports an empty host and keeps a bracketed IPv6 authority at the
+   start of the path. Recover that literal so the rejection message names it. *)
+let percent_bracketed_host path =
+  let find pattern start =
+    let rec loop index =
+      if index + 3 > String.length path then None
+      else if String.equal (String.sub path index 3) pattern then Some index
+      else loop (index + 1)
+    in
+    loop start
+  in
+  match find "%5B" 0 with
+  | None -> None
+  | Some start -> (
+      match find "%5D" (start + 3) with
+      | None -> None
+      | Some stop -> Some (String.sub path (start + 3) (stop - start - 3)))
+
+let uri_ip_literal uri =
+  match Uri.host uri with
+  | Some host when String.length host > 0 && is_ip_literal host -> Some host
+  | Some "" -> percent_bracketed_host (Uri.path uri)
+  | _ -> None
+
 let http ~net ~clock ?https ?(headers = []) ?timeout_s
     ?(max_response_bytes = 16 * 1024 * 1024) ?name uri =
   if max_response_bytes <= 0 then
@@ -65,10 +100,22 @@ let http ~net ~clock ?https ?(headers = []) ?timeout_s
           (Format.asprintf "Transport.http: unsupported URI scheme %S" scheme)
     | None -> invalid_arg "Transport.http: the URI must be absolute"
   in
+  let ip_literal = uri_ip_literal uri in
   (match Uri.host uri with
   | None -> invalid_arg "Transport.http: the URI must have a host"
+  | Some "" when ip_literal = None ->
+      invalid_arg "Transport.http: the URI must have a host"
   | Some _ -> ());
   let name = Option.value name ~default:(name_of_uri uri) in
+  (match (scheme, ip_literal) with
+  | "https", Some host ->
+      let endpoint = if String.equal name "" then host else name in
+      invalid_arg
+        (Format.asprintf
+           "Transport.http: HTTPS endpoint %s has IP literal host %s; use a \
+            DNS hostname so the TLS certificate can be verified"
+           endpoint host)
+  | _ -> ());
   let https, https_error =
     if scheme = "https" then
       match https with
