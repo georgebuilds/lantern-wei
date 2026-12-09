@@ -20,8 +20,16 @@
   domain, URI, chain, nonce, and time-window checks, key recovery, EIP-1271
   contract-wallet verification, wallet linking to an existing account, and
   session regeneration. Wallet-only registration is not implemented.
-- Added `Wei_eio.Siwe` challenge verification and `Wei_eio.Eip1271` provider
-  calls for `isValidSignature(bytes32,bytes)`.
+- Added `Wei_eio.Siwe` challenge verification, `Wei_eio.Eip1271` provider calls
+  for `isValidSignature(bytes32,bytes)`, and `Wei_eio.Reorg` for the canonical
+  cursor check and orphaned parent walk.
+- Added `Wei_camavel.Indexer`: a per-contract cursor with block number and
+  hash, PostgreSQL and SQLite migrations, a `Without_overlapping` cron task,
+  durable jobs, bounded log ranges, exactly-once application and cursor
+  movement in one transaction, `available_at` follow-up jobs, finalized
+  indexing by default, and an `on_revert` reorg walk.
+- Added a sample application test that logs in with a linked wallet and whose
+  indexer survives a restart and a reorganization.
 - Added a CI overlay job that pins Camavel at commit
   `65a58d7b90b96c7f2791a5d08667b85ac281cc79` and builds and tests the overlay
   against the installed `wei` packages.

@@ -32,54 +32,53 @@ let app_env_of_source source =
       | Ok env -> Ok env
       | Error message -> issue ~key:"APP_ENV" ~code:"invalid_app_env" message)
 
+let endpoint_error reason =
+  issue ~key:"WEI_RPC_URLS" ~code:"invalid_rpc_url"
+    (Printf.sprintf "WEI_RPC_URLS: %s" reason)
+
+let parse_endpoint part =
+  if has_control_or_space part then
+    endpoint_error (Printf.sprintf "endpoint %S contains whitespace" part)
+  else
+    let uri = Uri.of_string part in
+    let scheme =
+      match Uri.scheme uri with
+      | Some scheme -> String.lowercase_ascii scheme
+      | None -> ""
+    in
+    if (not (String.equal scheme "http")) && not (String.equal scheme "https")
+    then
+      endpoint_error (Printf.sprintf "endpoint %S must use http or https" part)
+    else
+      match Uri.host uri with
+      | None | Some "" ->
+          endpoint_error (Printf.sprintf "endpoint %S has no host" part)
+      | Some _ -> (
+          match Camavel_http.Secret.of_nonempty_token part with
+          | Ok secret -> Ok secret
+          | Error `Empty -> endpoint_error "empty endpoint in the list")
+
 let decode_rpc_urls source =
   match Source.require_nonempty source ~key:"WEI_RPC_URLS" with
   | Error _ as error -> error
-  | Ok raw ->
-      let parts = String.split_on_char ',' raw |> List.map String.trim in
-      let invalid reason =
-        issue ~key:"WEI_RPC_URLS" ~code:"invalid_rpc_url"
-          (Printf.sprintf "WEI_RPC_URLS: %s" reason)
-      in
-      let rec build acc = function
-        | [] ->
-            if acc = [] then invalid "at least one endpoint is required"
-            else Ok (List.rev acc)
-        | "" :: _ -> invalid "empty endpoint in the comma-separated list"
-        | part :: _ when has_control_or_space part ->
-            invalid (Printf.sprintf "endpoint %S contains whitespace" part)
-        | part :: rest -> (
-            let uri = Uri.of_string part in
-            let scheme =
-              match Uri.scheme uri with
-              | Some scheme -> String.lowercase_ascii scheme
-              | None -> ""
-            in
-            if
-              (not (String.equal scheme "http"))
-              && not (String.equal scheme "https")
-            then
-              invalid (Printf.sprintf "endpoint %S must use http or https" part)
-            else
-              match Uri.host uri with
-              | None | Some "" ->
-                  invalid (Printf.sprintf "endpoint %S has no host" part)
-              | Some _ -> (
-                  match Camavel_http.Secret.of_nonempty_token part with
-                  | Ok secret -> build (secret :: acc) rest
-                  | Error `Empty ->
-                      invalid "empty endpoint in the comma-separated list"))
-      in
-      build [] parts
+  | Ok raw -> (
+      match String.split_on_char ',' raw |> List.map String.trim with
+      | [] -> endpoint_error "at least one endpoint is required"
+      | parts ->
+          List.fold_left
+            (fun acc part ->
+              match (acc, parse_endpoint part) with
+              | (Error _ as error), _ -> error
+              | Ok _, (Error _ as error) -> error
+              | Ok acc, Ok endpoint -> Ok (endpoint :: acc))
+            (Ok []) parts
+          |> Result.map List.rev)
 
 let decode_chain_id source =
   match Source.require_nonempty source ~key:"WEI_CHAIN_ID" with
   | Error _ as error -> error
   | Ok raw -> (
-      let parsed =
-        try Some (Z.of_string raw) with Invalid_argument _ -> None
-      in
-      match parsed with
+      match try Some (Z.of_string raw) with Invalid_argument _ -> None with
       | Some value when Z.sign value > 0 && Z.numbits value <= 256 -> Ok value
       | Some _ ->
           issue ~key:"WEI_CHAIN_ID" ~code:"invalid_chain_id"
@@ -89,37 +88,26 @@ let decode_chain_id source =
             (Printf.sprintf "WEI_CHAIN_ID must be a decimal integer (got %S)"
                raw))
 
-let validate_domain domain =
-  let invalid reason =
-    issue ~key:"WEI_SIWE_DOMAIN" ~code:"invalid_siwe_domain"
-      (Printf.sprintf "WEI_SIWE_DOMAIN: %s" reason)
-  in
-  if has_control_or_space domain then invalid "the domain contains whitespace"
-  else if
-    String.contains domain '/' || String.contains domain '?'
-    || String.contains domain '#'
-  then invalid "the domain must be a bare authority without a path"
-  else
-    let uri = Uri.of_string ("https://" ^ domain) in
-    match Uri.host uri with
-    | None | Some "" -> invalid "the domain has no host"
-    | Some _ ->
-        if Option.is_some (Uri.userinfo uri) then
-          invalid "the domain must not contain user information"
-        else if not (String.equal (Uri.path uri) "") then
-          invalid "the domain must not contain a path"
-        else if Uri.query uri <> [] then
-          invalid "the domain must not contain a query"
-        else if Option.is_some (Uri.fragment uri) then
-          invalid "the domain must not contain a fragment"
-        else Ok domain
+let valid_domain domain =
+  let uri = Uri.of_string ("https://" ^ domain) in
+  match Uri.host uri with
+  | None | Some "" -> false
+  | Some _ ->
+      (not (has_control_or_space domain))
+      && (not (String.contains domain '/'))
+      && (not (String.contains domain '?'))
+      && (not (String.contains domain '#'))
+      && Option.is_none (Uri.userinfo uri)
+      && String.equal (Uri.path uri) ""
+      && Uri.query uri = []
+      && Option.is_none (Uri.fragment uri)
 
 let decode_siwe_domain ~app_env source =
   match Source.optional_nonempty source ~key:"WEI_SIWE_DOMAIN" with
-  | Some domain -> (
-      match validate_domain domain with
-      | Ok domain -> Ok (Some domain)
-      | Error _ as error -> error)
+  | Some domain when valid_domain domain -> Ok (Some domain)
+  | Some _ ->
+      issue ~key:"WEI_SIWE_DOMAIN" ~code:"invalid_siwe_domain"
+        "WEI_SIWE_DOMAIN must be a bare authority without a scheme or path"
   | None ->
       if App_env.equal app_env App_env.Production then
         issue ~key:"WEI_SIWE_DOMAIN" ~code:"missing_required"
@@ -127,11 +115,10 @@ let decode_siwe_domain ~app_env source =
       else Ok None
 
 let decode_signer source =
-  let keystore = Source.optional_nonempty source ~key:"WEI_SIGNER_KEYSTORE" in
-  let password =
-    Source.optional_nonempty source ~key:"WEI_SIGNER_PASSWORD_FILE"
-  in
-  match (keystore, password) with
+  match
+    ( Source.optional_nonempty source ~key:"WEI_SIGNER_KEYSTORE",
+      Source.optional_nonempty source ~key:"WEI_SIGNER_PASSWORD_FILE" )
+  with
   | None, None -> Ok None
   | Some keystore_path, Some password_file ->
       Ok (Some { keystore_path; password_file })
@@ -148,22 +135,21 @@ let reject_raw_private_keys source =
     |> List.filter (fun key ->
         Option.is_some (Source.optional_nonempty source ~key))
   in
-  match keys with
-  | [] -> Ok ()
-  | keys ->
-      Error
-        (List.map
-           (fun key ->
-             {
-               Boot_error.key;
-               code = "raw_private_key_unsupported";
-               message =
-                 Printf.sprintf
-                   "%s is not supported; configure WEI_SIGNER_KEYSTORE and \
-                    WEI_SIGNER_PASSWORD_FILE instead"
-                   key;
-             })
-           keys)
+  if keys = [] then Ok ()
+  else
+    Error
+      (List.map
+         (fun key ->
+           {
+             Boot_error.key;
+             code = "raw_private_key_unsupported";
+             message =
+               Printf.sprintf
+                 "%s is not supported; configure WEI_SIGNER_KEYSTORE and \
+                  WEI_SIGNER_PASSWORD_FILE instead"
+                 key;
+           })
+         keys)
 
 let decode_with app_env source =
   let open Source.Syntax in
@@ -183,8 +169,8 @@ let decode ?app_env source =
       | Error _ as error -> error)
 
 let load ?dotenv ?env ?app_env () =
-  let env = Option.value env ~default:Sys.getenv_opt in
-  decode ?app_env (Source.make ?dotenv ~env ())
+  decode ?app_env
+    (Source.make ?dotenv ~env:(Option.value env ~default:Sys.getenv_opt) ())
 
 let rpc_urls config = config.rpc_urls
 let chain_id config = config.chain_id
@@ -205,8 +191,8 @@ let pp formatter config =
 
 let transport ~net ~clock config =
   let build index secret =
-    let uri = Uri.of_string (Camavel_http.Secret.expose_for_crypto secret) in
     let name = Printf.sprintf "rpc-%d" index in
+    let uri = Uri.of_string (Camavel_http.Secret.expose_for_crypto secret) in
     match Wei_eio.Transport.http ~net ~clock ~name uri with
     | transport -> Ok transport
     | exception Invalid_argument message ->

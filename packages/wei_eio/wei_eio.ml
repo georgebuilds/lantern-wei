@@ -8,3 +8,4 @@ module Wallet = Wallet
 module Watch = Watch
 module Eip1271 = Eip1271
 module Siwe = Siwe
+module Reorg = Reorg

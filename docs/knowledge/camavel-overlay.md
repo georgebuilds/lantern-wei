@@ -90,6 +90,35 @@ transaction boundaries. The `Wei_eio` module takes the pending nonce time and
 the current time as values, so the overlay owns the clock and the network stays
 injected.
 
+## Event indexer
+
+`Wei_camavel.Indexer` keeps one cursor row in `wei_indexer_cursors` for each
+named indexer and contract, with the last processed block number and hash. Copy
+one of the shipped migrations into the application:
+
+- `overlays/wei_camavel/migrations/0001_create_wei_indexer_cursors.sql` for
+  PostgreSQL;
+- `overlays/wei_camavel/migrations/0001_create_wei_indexer_cursors.sqlite.sql`
+  for SQLite.
+
+`Indexer.make` takes a provider, a contract, a generated event module, an
+`on_event` handler, and an `on_revert` handler. The every-minute cron task uses
+`Without_overlapping` and enqueues the durable job. The job fetches a bounded
+range with `eth_getLogs`, decodes each log, and runs `on_event` and the cursor
+upsert inside one transaction. A repeated job reads the advanced cursor and
+does not apply the events again.
+
+The job enqueues its successor with `available_at = now + poll_interval_s` when
+it has not reached the target, so latency does not depend on the one-minute
+cron resolution. Finalized blocks are the default target. With `Latest`, a
+cursor hash that does not match the canonical block triggers a reorganization
+walk: `Wei_eio.Reorg` follows the orphaned parent chain to the last common block,
+calls `on_revert` for each orphaned block newest first, and reindexes the new
+range. The PostgreSQL job takes an advisory transaction lock and re-reads the
+cursor under `FOR UPDATE`; SQLite's immediate transactions serialize the same
+check. A cursor that moved while the network reads ran aborts the job, so a
+duplicate worker retries instead of applying events twice.
+
 ## Build
 
 Camavel is pinned to commit `65a58d7b90b96c7f2791a5d08667b85ac281cc79` for the

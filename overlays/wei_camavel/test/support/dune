@@ -1,0 +1,4 @@
+(library
+ (name wei_camavel_test_support)
+ (modules fake_chain transfer ledger)
+ (libraries wei wei_eio wei_camavel camavel camavel_db yojson eio zarith))
