@@ -19,7 +19,10 @@
     type-specific obligations such as a missing destination or an empty
     authorization list. It does not recover the sender; use {!sender}. *)
 
-type access = { address : Address.t; storage_keys : Hash.t list }
+type access = {
+  address : Address.t;  (** The account whose storage is accessed. *)
+  storage_keys : Hash.t list;  (** The accessed storage slots. *)
+}
 (** One EIP-2930 access-list entry. *)
 
 type authorization = {
@@ -32,39 +35,39 @@ type authorization = {
     must be low-s. *)
 
 type legacy = {
-  chain_id : U256.t option;
-  nonce : U256.t;
-  gas_price : U256.t;
-  gas : U256.t;
+  chain_id : U256.t option;  (** [None] is pre-EIP-155. *)
+  nonce : U256.t;  (** The account nonce. *)
+  gas_price : U256.t;  (** The legacy gas price. *)
+  gas : U256.t;  (** The gas limit. *)
   to_ : Address.t option;  (** [None] creates a contract. *)
-  value : U256.t;
-  data : string;
+  value : U256.t;  (** Ether value in wei. *)
+  data : string;  (** Calldata or init code. *)
 }
 (** A legacy transaction. [chain_id = None] is pre-EIP-155; [Some chain_id]
     signs the EIP-155 payload and encodes [v = chain_id * 2 + 35 + parity]. *)
 
 type eip2930 = {
-  chain_id : U256.t;
-  nonce : U256.t;
-  gas_price : U256.t;
-  gas : U256.t;
-  to_ : Address.t option;
-  value : U256.t;
-  data : string;
-  access_list : access list;
+  chain_id : U256.t;  (** The expected chain. *)
+  nonce : U256.t;  (** The account nonce. *)
+  gas_price : U256.t;  (** The gas price. *)
+  gas : U256.t;  (** The gas limit. *)
+  to_ : Address.t option;  (** [None] creates a contract. *)
+  value : U256.t;  (** Ether value in wei. *)
+  data : string;  (** Calldata or init code. *)
+  access_list : access list;  (** The declared storage accesses. *)
 }
 (** An EIP-2930 transaction. *)
 
 type eip1559 = {
-  chain_id : U256.t;
-  nonce : U256.t;
-  max_priority_fee_per_gas : U256.t;
-  max_fee_per_gas : U256.t;
-  gas : U256.t;
-  to_ : Address.t option;
-  value : U256.t;
-  data : string;
-  access_list : access list;
+  chain_id : U256.t;  (** The expected chain. *)
+  nonce : U256.t;  (** The account nonce. *)
+  max_priority_fee_per_gas : U256.t;  (** The validator tip. *)
+  max_fee_per_gas : U256.t;  (** The fee cap. *)
+  gas : U256.t;  (** The gas limit. *)
+  to_ : Address.t option;  (** [None] creates a contract. *)
+  value : U256.t;  (** Ether value in wei. *)
+  data : string;  (** Calldata or init code. *)
+  access_list : access list;  (** The declared storage accesses. *)
 }
 (** An EIP-1559 transaction. *)
 
@@ -90,16 +93,16 @@ type eip4844 = {
     not produce or accept sidecars. *)
 
 type eip7702 = {
-  chain_id : U256.t;
-  nonce : U256.t;
-  max_priority_fee_per_gas : U256.t;
-  max_fee_per_gas : U256.t;
-  gas : U256.t;
-  to_ : Address.t;
-  value : U256.t;
-  data : string;
-  access_list : access list;
-  authorization_list : authorization list;
+  chain_id : U256.t;  (** The expected chain. *)
+  nonce : U256.t;  (** The account nonce. *)
+  max_priority_fee_per_gas : U256.t;  (** The validator tip. *)
+  max_fee_per_gas : U256.t;  (** The fee cap. *)
+  gas : U256.t;  (** The gas limit. *)
+  to_ : Address.t;  (** The destination; creation is not allowed. *)
+  value : U256.t;  (** Ether value in wei. *)
+  data : string;  (** Calldata. *)
+  access_list : access list;  (** The declared storage accesses. *)
+  authorization_list : authorization list;  (** Delegation authorizations. *)
 }
 (** An EIP-7702 transaction. [to_] is required and [authorization_list] must be
     non-empty. *)

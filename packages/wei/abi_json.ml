@@ -419,11 +419,16 @@ let rec equal_param (left : param) (right : param) =
   && Bool.equal left.indexed right.indexed
   && List.equal equal_param left.components right.components
 
+let equal_mutability (left : mutability) (right : mutability) =
+  match (left, right) with
+  | Pure, Pure | View, View | Nonpayable, Nonpayable | Payable, Payable -> true
+  | _ -> false
+
 let equal_function (left : function_) (right : function_) =
   String.equal left.name right.name
   && List.equal equal_param left.inputs right.inputs
   && List.equal equal_param left.outputs right.outputs
-  && left.state_mutability = right.state_mutability
+  && equal_mutability left.state_mutability right.state_mutability
 
 let equal_event (left : event) (right : event) =
   String.equal left.name right.name
@@ -436,7 +441,7 @@ let equal_custom_error (left : custom_error) (right : custom_error) =
 
 let equal_constructor (left : constructor) (right : constructor) =
   List.equal equal_param left.inputs right.inputs
-  && left.state_mutability = right.state_mutability
+  && equal_mutability left.state_mutability right.state_mutability
 
 let equal_entry left right =
   match (left, right) with
@@ -444,8 +449,8 @@ let equal_entry left right =
   | Event left, Event right -> equal_event left right
   | Custom_error left, Custom_error right -> equal_custom_error left right
   | Constructor left, Constructor right -> equal_constructor left right
-  | Fallback left, Fallback right -> left = right
-  | Receive left, Receive right -> left = right
+  | Fallback left, Fallback right -> equal_mutability left right
+  | Receive left, Receive right -> equal_mutability left right
   | _ -> false
 
 let equal_contract (left : contract) (right : contract) =

@@ -690,6 +690,11 @@ let pp_event_param ppf (Event_param param) =
     (if param.indexed then "indexed " else "")
     param.name pp_ty param.ty
 
+let equal_event_param (Event_param left) (Event_param right) =
+  String.equal left.name right.name
+  && Bool.equal left.indexed right.indexed
+  && String.equal (type_string left.ty) (type_string right.ty)
+
 let event_signature name params =
   let types =
     List.map (fun (Event_param param) -> type_string param.ty) params

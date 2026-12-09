@@ -18,30 +18,41 @@ type mutability =
   | Payable  (** Writes state and accepts value. *)
 
 type param = {
-  name : string;
+  name : string;  (** The Solidity name, or [""] when unnamed. *)
   type_ : string;
-  components : param list;
-  indexed : bool;
+      (** The canonical type such as [uint256], [tuple[2][]], or [bytes32]. *)
+  components : param list;  (** Tuple components; empty for non-tuple types. *)
+  indexed : bool;  (** Event indexing flag; always [false] elsewhere. *)
 }
 (** One parameter or return value. [type_] is canonical, for example [uint256],
     [tuple[2][]], or [bytes32]. [components] is non-empty only for a tuple type.
 *)
 
 type function_ = {
-  name : string;
-  inputs : param list;
-  outputs : param list;
-  state_mutability : mutability;
+  name : string;  (** The Solidity function name. *)
+  inputs : param list;  (** Argument parameters. *)
+  outputs : param list;  (** Return parameters. *)
+  state_mutability : mutability;  (** The declared or legacy mutability. *)
 }
 (** A function entry. *)
 
-type event = { name : string; inputs : param list; anonymous : bool }
+type event = {
+  name : string;  (** The Solidity event name. *)
+  inputs : param list;  (** Event parameters, with indexed flags. *)
+  anonymous : bool;  (** Whether topic zero is omitted. *)
+}
 (** An event entry. *)
 
-type custom_error = { name : string; inputs : param list }
+type custom_error = {
+  name : string;  (** The Solidity error name. *)
+  inputs : param list;  (** Error parameters. *)
+}
 (** A custom error entry. *)
 
-type constructor = { inputs : param list; state_mutability : mutability }
+type constructor = {
+  inputs : param list;  (** Constructor parameters. *)
+  state_mutability : mutability;  (** The declared mutability. *)
+}
 (** A constructor entry. *)
 
 (** One contract ABI entry. *)
@@ -53,7 +64,7 @@ type entry =
   | Fallback of mutability
   | Receive of mutability
 
-type contract = { entries : entry list }
+type contract = { entries : entry list  (** Entries in source order. *) }
 (** A parsed contract ABI. *)
 
 (** The reason an ABI was rejected. *)
@@ -134,6 +145,9 @@ val find_errors : contract -> string -> custom_error list
 
 val constructors : contract -> constructor list
 (** [constructors contract] returns every constructor entry. *)
+
+val equal_mutability : mutability -> mutability -> bool
+(** Structural equality of state mutability. *)
 
 val pp_mutability : Format.formatter -> mutability -> unit
 (** [pp_mutability formatter value] prints the JSON spelling. *)

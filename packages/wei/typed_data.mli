@@ -14,11 +14,11 @@
     [keccak256("\x19\x01" || domainSeparator || hashStruct(message))]. *)
 
 type domain = {
-  name : string option;
-  version : string option;
-  chain_id : U256.t option;
-  verifying_contract : Address.t option;
-  salt : Hash.t option;
+  name : string option;  (** The application name. *)
+  version : string option;  (** The application version. *)
+  chain_id : U256.t option;  (** The chain id. *)
+  verifying_contract : Address.t option;  (** The verifying contract. *)
+  salt : Hash.t option;  (** A 32-byte domain salt. *)
 }
 (** The EIP-712 domain. Every field is optional, and the present fields define
     the canonical [EIP712Domain] type. *)

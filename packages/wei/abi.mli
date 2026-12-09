@@ -214,6 +214,10 @@ type event_param =
 val event_param : string -> indexed:bool -> 'a ty -> event_param
 (** [event_param name ~indexed ty] describes one event parameter. *)
 
+val equal_event_param : event_param -> event_param -> bool
+(** [equal_event_param left right] compares the name, indexed flag, and
+    canonical type. *)
+
 val pp_event_param : Format.formatter -> event_param -> unit
 (** [pp_event_param formatter param] prints the Solidity name, indexed marker,
     and canonical type. *)
