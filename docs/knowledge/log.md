@@ -13,6 +13,13 @@
   CSRF and rate limits, EIP-4361 field and time checks, EIP-1271 contract
   wallets through `Wei_eio.Eip1271`, wallet linking to existing accounts, and
   session regeneration. Added `Wei_eio.Siwe` for the pure challenge checks.
+- Added the [event indexer](camavel-overlay.md): a per-contract cursor table
+  with PostgreSQL and SQLite migrations, a `Without_overlapping` cron task that
+  enqueues a durable job, bounded log ranges, exactly-once application and
+  cursor movement in one transaction, follow-up jobs through `available_at`,
+  finalized indexing by default, and a reorg walk that calls `on_revert` for
+  orphaned blocks. Added a sample application test that logs in with a linked
+  wallet and survives an indexer restart and reorganization.
 - Added the [signers](signers.md) interface and local key signer:
   `Signer.payload`, the canonical `Signer.digest` for transactions, EIP-191
   messages, EIP-712 typed data, and EIP-7702 authorizations, and

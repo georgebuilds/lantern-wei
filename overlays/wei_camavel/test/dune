@@ -39,3 +39,37 @@
   ptime
   yojson
   zarith))
+
+(test
+ (name test_indexer)
+ (libraries
+  wei_camavel
+  wei_camavel_test_support
+  wei
+  wei_eio
+  camavel
+  camavel_test
+  camavel_db
+  alcotest
+  eio)
+ (deps
+  (source_tree ../migrations)))
+
+(test
+ (name test_sample_app)
+ (libraries
+  wei_camavel
+  wei_camavel_test_support
+  wei
+  wei_eio
+  camavel
+  camavel_shared
+  camavel_http
+  camavel_test
+  camavel_db
+  alcotest
+  eio
+  ptime
+  zarith)
+ (deps
+  (source_tree ../migrations)))

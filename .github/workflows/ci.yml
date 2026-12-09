@@ -59,6 +59,20 @@ jobs:
     name: Camavel overlay
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v7
 
@@ -83,6 +97,8 @@ jobs:
         run: opam exec -- dune build --profile ci @install
 
       - name: Build and test the overlay
+        env:
+          CAMAVEL_TEST_PG_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
         run: |
           OCAMLPATH="$PWD/_build/install/default/lib" \
             opam exec -- dune build --root overlays/wei_camavel @all @install

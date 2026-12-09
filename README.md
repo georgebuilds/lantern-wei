@@ -104,6 +104,8 @@ The `wei` package currently exports:
   fallback.
 - `Wei_eio.Eip1271`: a provider-backed `isValidSignature(bytes32,bytes)` call
   that accepts only the EIP-1271 magic value and treats a revert as false.
+- `Wei_eio.Reorg`: canonical cursor check plus an orphaned parent walk that
+  returns the reverted blocks newest first and the last common block.
 - `wei-bindgen`: the `ocaml` subcommand generates typed calls, event modules,
   and `decode_error`; the `typescript` subcommand emits a viem-ready `const`
   ABI with an optional address map and a stale-output `--check` mode.
@@ -117,6 +119,10 @@ The `wei` package currently exports:
 - `Wei_camavel.Siwe`: `POST /siwe/nonce` and `POST /siwe/verify`, single-use
   session nonces, Camavel CSRF and rate limits, EIP-4361 field and time checks,
   EIP-1271 contract wallets, linked-wallet login, and session regeneration.
+- `Wei_camavel.Indexer`: a per-contract cursor, PostgreSQL and SQLite
+  migrations, a `Without_overlapping` cron task, bounded durable jobs,
+  exactly-once application in one transaction, finalized indexing by default,
+  and an `on_revert` reorganization walk.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of

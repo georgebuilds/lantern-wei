@@ -7,6 +7,9 @@
   camavel
   camavel_shared
   camavel_http
+  camavel_db
+  caqti
+  caqti.classic
   eio
   eqaf
   mirage-crypto-rng

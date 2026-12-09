@@ -30,3 +30,6 @@ module Eip1271 = Eip1271
 
 module Siwe = Siwe
 (** EIP-4361 challenge verification for a server session. *)
+
+module Reorg = Reorg
+(** Reorganization detection for an indexed chain position. *)

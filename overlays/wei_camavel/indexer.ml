@@ -1,0 +1,382 @@
+module Event = Wei.Event
+module Log = Wei.Log
+module Hash = Wei.Hash
+module Address = Wei.Address
+module Block = Wei.Block
+module Rpc = Wei.Rpc
+module Provider = Wei_eio.Provider
+module Pool = Camavel_db.Pool
+module Tx = Camavel_db.Tx
+module Query = Camavel_db.Query
+module Jobs = Camavel_db.Jobs
+module Schedule = Camavel.Schedule
+module Contract = Camavel_shared.Contract
+
+module type EVENT = sig
+  type t
+
+  val filter : unit -> Log.filter
+  val decode : Log.t -> (t, Event.error) result
+end
+
+type finality = [ `Finalized | `Latest ]
+
+type reverted = Wei_eio.Reorg.reverted = {
+  block_number : int64;
+  block_hash : Hash.t;
+}
+
+type packed =
+  | Pack :
+      (module EVENT with type t = 'event) * (Tx.t -> Log.t -> 'event -> unit)
+      -> packed
+
+type t = {
+  name : string;
+  provider : Provider.t;
+  contract : Wei.Contract.t;
+  packed : packed;
+  on_revert : Tx.t -> reverted -> unit;
+  start_block : int64;
+  range : int;
+  poll_interval_s : int;
+  finality : finality;
+  queue : string;
+}
+
+type cursor = { number : int64; hash : Hash.t }
+
+type plan = {
+  reverts : reverted list;
+  before : cursor option;
+  from_block : int64;
+  to_block : int64;
+  cursor_after : cursor option;
+  follow : bool;
+}
+
+let module_path = "overlays/wei_camavel/indexer.ml"
+
+let select_req =
+  Camavel_db.Query_registry.register ~dialects:`Both
+    ~name:"Wei_camavel.Indexer.select" ~module_path
+    Caqti_request.Infix.(
+      (Caqti_type.(t2 string string) ->? Caqti_type.(t2 int64 string))
+      @@ "SELECT block_number, block_hash FROM wei_indexer_cursors WHERE \
+          event_name = ? AND contract_address = ?")
+
+let select_for_update_req =
+  Camavel_db.Query_registry.register ~dialects:`Postgres_only
+    ~name:"Wei_camavel.Indexer.select_for_update" ~module_path
+    Caqti_request.Infix.(
+      (Caqti_type.(t2 string string) ->? Caqti_type.(t2 int64 string))
+      @@ "SELECT block_number, block_hash FROM wei_indexer_cursors WHERE \
+          event_name = ? AND contract_address = ? FOR UPDATE")
+
+let lock_req =
+  Camavel_db.Query_registry.register ~dialects:`Postgres_only
+    ~name:"Wei_camavel.Indexer.lock" ~module_path
+    Caqti_request.Infix.(
+      (Caqti_type.string ->! Caqti_type.int)
+      @@ "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(?, 0))) \
+          AS wei_indexer_lock")
+
+let upsert_req =
+  Camavel_db.Query_registry.register ~dialects:`Both
+    ~name:"Wei_camavel.Indexer.upsert" ~module_path
+    Caqti_request.Infix.(
+      (Caqti_type.(t4 string string int64 string) ->. Caqti_type.unit)
+      @@ "INSERT INTO wei_indexer_cursors (event_name, contract_address, \
+          block_number, block_hash) VALUES (?, ?, ?, ?) ON CONFLICT \
+          (event_name, contract_address) DO UPDATE SET block_number = \
+          excluded.block_number, block_hash = excluded.block_hash")
+
+let delete_req =
+  Camavel_db.Query_registry.register ~dialects:`Both
+    ~name:"Wei_camavel.Indexer.delete" ~module_path
+    Caqti_request.Infix.(
+      (Caqti_type.(t2 string string) ->. Caqti_type.unit)
+      @@ "DELETE FROM wei_indexer_cursors WHERE event_name = ? AND \
+          contract_address = ?")
+
+let migrations_dir = "overlays/wei_camavel/migrations"
+
+let contract_address indexer =
+  Address.to_hex (Wei.Contract.address indexer.contract)
+
+let hash_of_hex ~what text =
+  match Hash.of_hex text with
+  | Ok hash -> Ok hash
+  | Error error ->
+      Error
+        (Format.asprintf "invalid %s cursor hash: %a" what Hash.pp_error error)
+
+let read_cursor pool indexer =
+  match
+    Query.On_pool.find_opt ~name:"Wei_camavel.Indexer.select" pool select_req
+      (indexer.name, contract_address indexer)
+  with
+  | None -> Ok None
+  | Some (number, text) -> (
+      match hash_of_hex ~what:"stored" text with
+      | Ok hash -> Ok (Some { number; hash })
+      | Error _ as error -> error)
+
+let read_cursor_tx tx indexer =
+  let name, request =
+    match Tx.dialect tx with
+    | Camavel_db.Dialect.Postgres ->
+        ("Wei_camavel.Indexer.select_for_update", select_for_update_req)
+    | Camavel_db.Dialect.Sqlite -> ("Wei_camavel.Indexer.select", select_req)
+  in
+  match
+    Query.find_opt ~name tx request (indexer.name, contract_address indexer)
+  with
+  | None -> Ok None
+  | Some (number, text) -> (
+      match hash_of_hex ~what:"stored" text with
+      | Ok hash -> Ok (Some { number; hash })
+      | Error _ as error -> error)
+
+let write_cursor tx indexer cursor =
+  Query.exec ~name:"Wei_camavel.Indexer.upsert" tx upsert_req
+    ( indexer.name,
+      contract_address indexer,
+      cursor.number,
+      Hash.to_hex cursor.hash )
+
+let clear_cursor tx indexer =
+  Query.exec ~name:"Wei_camavel.Indexer.delete" tx delete_req
+    (indexer.name, contract_address indexer)
+
+let lock indexer tx =
+  match Tx.dialect tx with
+  | Camavel_db.Dialect.Postgres ->
+      ignore
+        (Query.find ~name:"Wei_camavel.Indexer.lock" tx lock_req indexer.name)
+  | Camavel_db.Dialect.Sqlite -> ()
+
+let provider_error error = Format.asprintf "%a" Wei.Error.pp error
+
+let block_by_number indexer number =
+  match
+    Provider.request indexer.provider
+      (Rpc.Block_by_number { number = Block.Number number })
+  with
+  | Ok (Some block) -> Ok block.header
+  | Ok None ->
+      Error (Printf.sprintf "block %s is unavailable" (Z.to_string number))
+  | Error error -> Error (provider_error error)
+
+let target_header indexer =
+  let tag =
+    match indexer.finality with
+    | `Finalized -> Block.Finalized
+    | `Latest -> Block.Latest
+  in
+  match
+    Provider.request indexer.provider (Rpc.Block_by_number { number = tag })
+  with
+  | Ok (Some block) -> Ok block.header
+  | Ok None -> Error "the target block is unavailable"
+  | Error error -> Error (provider_error error)
+
+let range_end indexer start target =
+  if Int64.compare start target > 0 then Int64.pred start
+  else
+    let candidate =
+      Int64.add start (Int64.of_int (max 0 (indexer.range - 1)))
+    in
+    if Int64.compare candidate target < 0 then candidate else target
+
+let target_number (target : Block.header) = Z.to_int64 target.number
+
+let hash_at indexer (target : Block.header) number =
+  if Int64.equal (target_number target) number then Ok target.hash
+  else
+    match block_by_number indexer (Z.of_int64 number) with
+    | Error _ as error -> error
+    | Ok block -> Ok block.hash
+
+let make_plan indexer ~before ~reverts ~rewind_to ~from_block
+    ~(target : Block.header) =
+  let target_number = target_number target in
+  let to_block = range_end indexer from_block target_number in
+  let cursor_after =
+    if Int64.compare to_block from_block < 0 then rewind_to
+    else
+      match hash_at indexer target to_block with
+      | Ok hash -> Some { number = to_block; hash }
+      | Error _ -> None
+  in
+  {
+    reverts;
+    before;
+    from_block;
+    to_block;
+    cursor_after;
+    follow = Int64.compare to_block target_number < 0;
+  }
+
+let build_plan indexer pool =
+  let ( let* ) = Result.bind in
+  let* before = read_cursor pool indexer in
+  let* target = target_header indexer in
+  match before with
+  | None ->
+      Ok
+        (make_plan indexer ~before:None ~reverts:[] ~rewind_to:None
+           ~from_block:indexer.start_block ~target)
+  | Some cursor ->
+      let* reverts, common =
+        match
+          Wei_eio.Reorg.find_common indexer.provider
+            ~start_block:indexer.start_block
+            ~cursor:(cursor.number, cursor.hash)
+        with
+        | Ok result -> Ok result
+        | Error error -> Error (provider_error error)
+      in
+      let rewind_to =
+        Option.map (fun (number, hash) -> { number; hash }) common
+      in
+      let from_block =
+        match reverts with
+        | [] -> Int64.succ cursor.number
+        | _ -> (
+            match rewind_to with
+            | Some common -> Int64.succ common.number
+            | None -> indexer.start_block)
+      in
+      Ok (make_plan indexer ~before ~reverts ~rewind_to ~from_block ~target)
+
+let decode_logs indexer logs =
+  let (Pack ((module E), on_event)) = indexer.packed in
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | log :: rest -> (
+        match E.decode log with
+        | Ok event -> loop ((fun tx -> on_event tx log event) :: acc) rest
+        | Error error ->
+            Error
+              (Format.asprintf "event decode failed at block %s log %s: %a"
+                 (Z.to_string log.Log.block_number)
+                 (Z.to_string log.Log.log_index)
+                 Event.pp_error error))
+  in
+  loop [] logs
+
+let fetch_logs indexer plan =
+  if Int64.compare plan.from_block plan.to_block > 0 then Ok []
+  else
+    let (Pack ((module E), _)) = indexer.packed in
+    let base = E.filter () in
+    let filter =
+      {
+        base with
+        address = [ Wei.Contract.address indexer.contract ];
+        from_block = Some (Block.Number (Z.of_int64 plan.from_block));
+        to_block = Some (Block.Number (Z.of_int64 plan.to_block));
+        block_hash = None;
+      }
+    in
+    match Provider.request indexer.provider (Rpc.Logs filter) with
+    | Ok logs -> Ok logs
+    | Error error -> Error (provider_error error)
+
+let rec apply indexer pool plan handlers =
+  let transaction tx =
+    lock indexer tx;
+    match read_cursor_tx tx indexer with
+    | Error message -> Error message
+    | Ok current when current <> plan.before ->
+        Error "the indexer cursor moved; retrying"
+    | Ok _ ->
+        List.iter (indexer.on_revert tx) plan.reverts;
+        List.iter (fun handler -> handler tx) handlers;
+        (match plan.cursor_after with
+        | Some cursor -> write_cursor tx indexer cursor
+        | None -> clear_cursor tx indexer);
+        (if plan.follow then
+           let available_at =
+             match
+               Ptime.add_span (Ptime_clock.now ())
+                 (Ptime.Span.of_int_s (max 1 indexer.poll_interval_s))
+             with
+             | Some time -> Some time
+             | None -> None
+           in
+           ignore (Jobs.enqueue ?available_at tx (job indexer) indexer.name));
+        Ok ()
+  in
+  match Tx.transaction pool transaction with
+  | result -> result
+  | exception error -> Error (Printexc.to_string error)
+
+and job indexer =
+  Jobs.make_spec
+    ~name:("wei.indexer." ^ indexer.name)
+    ~queue:indexer.queue ~contract:Contract.string
+    ~encode_json:(fun payload -> `String payload)
+    ~decode_json:(function
+      | `String payload when String.equal payload indexer.name -> Ok payload
+      | _ -> Error "expected this indexer's name")
+    ~handler:(fun pool payload ->
+      if String.equal payload indexer.name then run indexer pool
+      else Error "indexer name mismatch")
+    ()
+
+and run indexer pool =
+  match build_plan indexer pool with
+  | Error _ as error -> error
+  | Ok plan -> (
+      match fetch_logs indexer plan with
+      | Error _ as error -> error
+      | Ok logs -> (
+          match decode_logs indexer logs with
+          | Error _ as error -> error
+          | Ok handlers -> apply indexer pool plan handlers))
+
+let task indexer =
+  Schedule.Task.job
+    ~name:("wei.indexer." ^ indexer.name)
+    ~description:("Index " ^ indexer.name) ~schedule:Schedule.Cron.every_minute
+    ~overlap:(Schedule.Without_overlapping { lease_s = 300 })
+    (job indexer)
+    (fun ~now:_ -> indexer.name)
+
+let valid_name name =
+  let length = String.length name in
+  if length = 0 || length > 128 then false
+  else
+    let allowed = function
+      | 'a' .. 'z' | '0' .. '9' | '.' | '_' | ':' | '-' -> true
+      | _ -> false
+    in
+    allowed name.[0] && String.for_all allowed name
+
+let make ?(start_block = 0L) ?(range = 1_000) ?(poll_interval_s = 12)
+    ?(finality = `Finalized) ?(queue = "default") ~name ~provider ~contract
+    ~event ~on_event ~on_revert () =
+  if Int64.compare start_block 0L < 0 then
+    invalid_arg "Wei_camavel.Indexer.make: start_block must be non-negative";
+  if range < 1 then
+    invalid_arg "Wei_camavel.Indexer.make: range must be positive";
+  if poll_interval_s < 1 then
+    invalid_arg "Wei_camavel.Indexer.make: poll_interval_s must be positive";
+  if not (valid_name name) then
+    invalid_arg
+      "Wei_camavel.Indexer.make: name must match ^[a-z0-9][a-z0-9._:-]{0,127}$";
+  Jobs.validate_queue_name queue;
+  {
+    name;
+    provider;
+    contract;
+    packed = Pack (event, on_event);
+    on_revert;
+    start_block;
+    range;
+    poll_interval_s;
+    finality;
+    queue;
+  }

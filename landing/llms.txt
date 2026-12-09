@@ -13,7 +13,7 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 - **M3 — merged.** Typed RPC requests and codecs, Multicall3, the Eio HTTP transport with retry and fallback, the provider, the wallet nonce manager, polling block and log watchers, and the Anvil differential suite.
 - **M4 — merged.** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
 - **M5 — merged.** The payload-based `Wei.Signer` interface, the deterministic `Wei.Local_signer`, the keystore v3 sublibrary, and the `Wei.Kms` DER and parity helpers.
-- **M6 — in progress.** The optional `wei_camavel` overlay has contract codecs, startup configuration, and Sign-In with Ethereum: single-use session nonces, CSRF and rate limits, EIP-4361 field and time checks, EIP-1271 contract wallets, and linked-wallet login. The event indexer is next.
+- **M6 — complete.** The optional `wei_camavel` overlay has contract codecs, startup configuration, Sign-In with Ethereum, and a reorg-aware event indexer with PostgreSQL and SQLite cursors. A sample application test logs in with a linked wallet and survives an indexer restart and reorganization.
 - **opam — not published.** There is no `opam install wei` flow yet. Build from source.
 
 ## Packages
@@ -23,7 +23,7 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 | `wei` | Primitives, ABI, transactions, RPC codecs, signing, typed calls, and events | Pure. No IO, no Eio, Lwt, Async, HTTP, TLS, ppxlib, or Camavel. | M5 merged |
 | `wei_eio` | Eio transports, provider, wallet, and watchers | May use Eio, HTTP, and TLS. No Lwt or Async. | M4 merged |
 | `wei_ppx` | `wei-bindgen` OCaml and TypeScript generation, plus the optional ppx | Build time only. No network IO, no Eio or Lwt. | M4 merged |
-| `wei_camavel` | Optional Camavel overlay | The only package that may depend on Camavel. | M6 in progress; targets OCaml 5.5 |
+| `wei_camavel` | Optional Camavel overlay | The only package that may depend on Camavel. | M6 complete; targets OCaml 5.5 |
 
 Dependencies point one way: `wei_camavel` uses `wei_eio`, and both `wei_eio` and `wei_ppx` use `wei`. CI enforces the boundaries.
 
@@ -79,8 +79,9 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 - `Wei_camavel.Contracts` supplies `Camavel_shared.Contract.custom` codecs for EIP-55 addresses, lowercase hashes, and decimal-string uint256 values. Each has a fixture for Camavel's round-trip check.
 - `Wei_camavel.Config` reads `WEI_RPC_URLS` as redacted ordered endpoints, enforces a positive `WEI_CHAIN_ID` at startup, requires `WEI_SIWE_DOMAIN` in production, and accepts only keystore-file signer configuration. Raw private-key environment variables are rejected.
 - `Wei_camavel.Siwe` adds `POST /siwe/nonce` and `POST /siwe/verify` with a single-use session nonce, Camavel CSRF and per-IP rate limits, EIP-4361 domain, URI, chain, nonce, and time checks, key recovery, EIP-1271 contract wallets, linked-wallet login, and session regeneration. Wallet-only registration is not implemented.
-- `Wei_eio.Siwe` holds the challenge checks, and `Wei_eio.Eip1271` makes the provider-backed `isValidSignature(bytes32,bytes)` call.
-- The reorg-aware event indexer is the next M6 change.
+- `Wei_eio.Siwe` holds the challenge checks, `Wei_eio.Eip1271` makes the provider-backed `isValidSignature(bytes32,bytes)` call, and `Wei_eio.Reorg` walks the orphaned chain to the last common block.
+- `Wei_camavel.Indexer` keeps one cursor per contract and event, ships PostgreSQL and SQLite migrations, enqueues bounded durable jobs from a `Without_overlapping` cron task, applies events and moves the cursor in one transaction, follows up with `available_at`, indexes finalized blocks by default, and calls `on_revert` on a reorganization.
+- A sample application test logs in with a linked wallet, then survives an indexer restart and reorganization.
 
 ## Quick start
 

@@ -1,0 +1,124 @@
+module Indexer = Wei_camavel.Indexer
+module Contract = Wei.Contract
+module Provider = Wei_eio.Provider
+module Db_harness = Camavel_test.Db_harness
+module Fake_chain = Wei_camavel_test_support.Fake_chain
+module Transfer = Wei_camavel_test_support.Transfer
+module Ledger = Wei_camavel_test_support.Ledger
+
+let u256 value =
+  match Wei.U256.of_int value with
+  | Ok value -> value
+  | Error _ -> failwith "bad uint256"
+
+let address = Fake_chain.address
+let token = Contract.at (address 999)
+let transfer from to_ value = (address from, address to_, u256 value)
+
+let initial_entries =
+  [
+    (1L, 101, [ transfer 1 2 10 ]);
+    (2L, 102, [ transfer 2 3 20 ]);
+    (3L, 103, [ transfer 3 4 30 ]);
+  ]
+
+let four_block_entries = initial_entries @ [ (4L, 104, [ transfer 4 5 40 ]) ]
+
+let make_provider chain =
+  match Provider.create (Fake_chain.transport chain) with
+  | Ok provider -> provider
+  | Error error -> Alcotest.failf "provider: %a" Wei.Error.pp error
+
+let make_indexer ?(finality = `Latest) ?(name = "test-transfers") chain ledger =
+  Indexer.make ~name ~provider:(make_provider chain) ~contract:token
+    ~event:(module Transfer)
+    ~on_event:(Ledger.on_event ledger) ~on_revert:(Ledger.on_revert ledger)
+    ~finality ~range:100 ()
+
+let migrations_dir =
+  match
+    List.find_opt Sys.file_exists
+      [ "../migrations"; "migrations"; "overlays/wei_camavel/migrations" ]
+  with
+  | Some path -> path
+  | None -> Alcotest.fail "the overlay migrations directory is missing"
+
+let run indexer pool =
+  match Indexer.run indexer pool with
+  | Ok () -> ()
+  | Error message -> Alcotest.failf "indexer run failed: %s" message
+
+let test_exactly_once_and_restart pool =
+  let chain = Fake_chain.create () in
+  Fake_chain.set_chain chain ~finalized:3L initial_entries;
+  let ledger = Ledger.create () in
+  let indexer = make_indexer chain ledger in
+  (fun () ->
+    run indexer pool;
+    Alcotest.(check int) "three events" 3 (Ledger.applied_count ledger);
+    Alcotest.(check int)
+      "each applied once" 3
+      (Ledger.total_applications ledger);
+    run indexer pool;
+    Alcotest.(check int)
+      "repeat does not duplicate" 3
+      (Ledger.total_applications ledger);
+    let restarted = make_indexer chain ledger in
+    run restarted pool;
+    Alcotest.(check int)
+      "restart survives the cursor" 3
+      (Ledger.total_applications ledger))
+    ()
+
+let test_reorganization pool =
+  let chain = Fake_chain.create () in
+  Fake_chain.set_chain chain ~finalized:4L four_block_entries;
+  let ledger = Ledger.create () in
+  let indexer = make_indexer chain ledger in
+  (fun () ->
+    run indexer pool;
+    Alcotest.(check int) "four events" 4 (Ledger.applied_count ledger);
+    Ledger.clear_reverts ledger;
+    Fake_chain.set_chain chain ~finalized:3L
+      [
+        (1L, 101, [ transfer 1 2 10 ]);
+        (2L, 102, [ transfer 2 3 20 ]);
+        (3L, 203, [ transfer 7 8 70 ]);
+      ];
+    run indexer pool;
+    Alcotest.(check (list int64))
+      "reverted newest first" [ 4L; 3L ]
+      (Ledger.reverted_blocks ledger);
+    Alcotest.(check int) "three live events" 3 (Ledger.applied_count ledger);
+    Alcotest.(check int)
+      "no event applied twice" 3
+      (Ledger.total_applications ledger))
+    ()
+
+let test_finalized_default pool =
+  let chain = Fake_chain.create () in
+  Fake_chain.set_chain chain ~finalized:3L
+    (initial_entries
+    @ [ (4L, 104, [ transfer 4 5 40 ]); (5L, 105, [ transfer 5 6 50 ]) ]);
+  let ledger = Ledger.create () in
+  let indexer = make_indexer ~finality:`Finalized chain ledger in
+  (fun () ->
+    run indexer pool;
+    Alcotest.(check int) "only finalized blocks" 3 (Ledger.applied_count ledger);
+    run indexer pool;
+    Alcotest.(check int)
+      "still only finalized blocks" 3
+      (Ledger.total_applications ledger))
+    ()
+
+let () =
+  Alcotest.run "wei_camavel_indexer"
+    [
+      ( "indexer",
+        Db_harness.dual_dialect_cases ~migrations_dir "exactly once and restart"
+          (fun _dialect pool -> test_exactly_once_and_restart pool)
+        @ Db_harness.dual_dialect_cases ~migrations_dir "reorganization"
+            (fun _dialect pool -> test_reorganization pool)
+        @ Db_harness.dual_dialect_cases ~migrations_dir "finalized default"
+            (fun _dialect pool -> test_finalized_default pool) );
+    ]
