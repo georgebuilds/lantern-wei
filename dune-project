@@ -83,7 +83,11 @@
    (>= 1.0.1))
   (domain-name
    (>= 0.4.1))
+  (eqaf
+   (>= 0.9))
   (mirage-crypto-rng
+   (>= 1.2.0))
+  (ptime
    (>= 1.2.0))
   (uri
    (>= 4.0.0))

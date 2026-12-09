@@ -8,6 +8,12 @@
   camavel_shared
   camavel_http
   eio
+  eqaf
+  mirage-crypto-rng
+  mirage-crypto-rng.unix
+  ptime
+  ptime.clock.os
+  unix
   uri
   yojson
   zarith))
