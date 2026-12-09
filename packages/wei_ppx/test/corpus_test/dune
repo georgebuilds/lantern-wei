@@ -1,0 +1,4 @@
+(test
+ (name test_corpus)
+ (package wei_ppx)
+ (libraries corpus wei zarith alcotest))

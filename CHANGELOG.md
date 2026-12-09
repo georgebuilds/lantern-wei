@@ -23,6 +23,9 @@
 - Added binding corpora for ERC-20, ERC-721, ERC-1155, Uniswap V3 pool and
   router, Multicall3, ProxyAdmin, TransparentUpgradeableProxy, and an event
   and error ABI.
+- Added corpus tests for indexed dynamic values, anonymous events, and
+  generated custom errors, and the `WeiTestToken` contract for the Anvil
+  generated-binding end-to-end suite.
 - Added cram compile-fail tests for the four rejected programs in the plan and
   an Anvil end-to-end test that reads a generated ERC-20 balance, writes a
   transfer, filters and decodes a log, and decodes a custom revert.

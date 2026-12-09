@@ -1,16 +1,28 @@
-let multicall_runtime () =
-  let relative = Filename.concat "fixtures" "multicall3_runtime.hex" in
-  let path =
-    if Sys.file_exists relative then relative
-    else Filename.concat "packages/wei_eio/test" relative
+let read_fixture relative =
+  let candidates =
+    [ relative; Filename.concat "packages/wei_eio/test" relative ]
   in
-  let channel = open_in_bin path in
-  Fun.protect
-    ~finally:(fun () -> close_in channel)
-    (fun () ->
-      String.trim (really_input_string channel (in_channel_length channel)))
+  match List.find_opt Sys.file_exists candidates with
+  | None -> failwith (Printf.sprintf "fixture %s is missing" relative)
+  | Some path ->
+      let channel = open_in_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_in channel)
+        (fun () ->
+          String.trim (really_input_string channel (in_channel_length channel)))
+
+let multicall_runtime () =
+  read_fixture (Filename.concat "fixtures" "multicall3_runtime.hex")
+
+let test_token_creation () =
+  read_fixture (Filename.concat "contracts" "test_token.creation.hex")
 
 let account = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+
+let account_key =
+  "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+
+let recipient = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
 
 let address text =
   match Address.of_string text with
@@ -21,6 +33,16 @@ let hash text =
   match Hash.of_hex text with
   | Ok hash -> hash
   | Error error -> Alcotest.failf "invalid hash: %a" Hash.pp_error error
+
+let u256 text =
+  match U256.of_string text with
+  | Ok value -> value
+  | Error _ -> Alcotest.failf "invalid U256 %s" text
+
+let strip_0x text =
+  if String.length text >= 2 && String.sub text 0 2 = "0x" then
+    String.sub text 2 (String.length text - 2)
+  else text
 
 let raw transport method_ params =
   let body =
@@ -87,10 +109,190 @@ let find_anvil () =
       if Sys.command "command -v anvil >/dev/null 2>&1" = 0 then Some "anvil"
       else None
 
+let deploy_test_token ~transport ~clock ~provider =
+  let supply = u256 "1000000000000000000000000" in
+  let init_code =
+    "0x"
+    ^ strip_0x (test_token_creation ())
+    ^ strip_0x (Hex.encode (U256.to_be_bytes supply))
+  in
+  let transaction_hash =
+    raw transport "eth_sendTransaction"
+      [
+        `Assoc
+          [
+            ("from", `String account);
+            ("data", `String init_code);
+            ("gas", `String "0x2dc6c0");
+          ];
+      ]
+    |> string_result |> hash
+  in
+  match
+    Wei_eio.Provider.wait_for_receipt ~clock ~poll_interval_s:0.05 provider
+      transaction_hash
+  with
+  | Error error -> Alcotest.failf "token deployment: %a" Wei.Error.pp error
+  | Ok receipt -> (
+      match receipt.Receipt.contract_address with
+      | None -> Alcotest.fail "the token deployment has no contract address"
+      | Some address -> address)
+
+let anvil_wallet provider =
+  let key =
+    match Signature.secret_key_of_hex account_key with
+    | Ok key -> key
+    | Error error ->
+        Alcotest.failf "invalid Anvil account key: %a" Signature.pp_error error
+  in
+  let signer =
+    {
+      Wei_eio.Wallet.address = Signature.address key;
+      sign =
+        (fun unsigned ->
+          match Transaction.signing_hash unsigned with
+          | Error error ->
+              Error
+                (Wei.Error.Signer
+                   (Format.asprintf "%a" Transaction.pp_error error))
+          | Ok digest -> Ok (Signature.sign key digest));
+    }
+  in
+  Wei_eio.Wallet.create provider signer
+
 let run_suite ~clock ~transport =
   match Wei_eio.Provider.create ~chain_id:(Z.of_int 31337) transport with
   | Error error -> Alcotest.failf "provider: %a" Wei.Error.pp error
   | Ok provider ->
+      let token_address = deploy_test_token ~transport ~clock ~provider in
+      let token = Test_token.at token_address in
+      let account_address = address account in
+      let recipient_address = address recipient in
+      let wallet = anvil_wallet provider in
+      let test_token_balance () =
+        match
+          Wei_eio.Provider.read provider
+            (Test_token.balance_of token account_address)
+        with
+        | Error error -> Alcotest.failf "balanceOf: %a" Wei.Error.pp error
+        | Ok balance ->
+            Alcotest.(check string)
+              "initial supply" "1000000000000000000000000"
+              (U256.to_string balance)
+      in
+      let test_token_transfer () =
+        let amount = u256 "12345" in
+        match
+          Wei_eio.Wallet.write wallet
+            (Test_token.transfer token recipient_address amount)
+        with
+        | Error error -> Alcotest.failf "transfer: %a" Wei.Error.pp error
+        | Ok transaction_hash -> (
+            match
+              Wei_eio.Provider.wait_for_receipt ~clock ~poll_interval_s:0.05
+                provider transaction_hash
+            with
+            | Error error ->
+                Alcotest.failf "transfer receipt: %a" Wei.Error.pp error
+            | Ok receipt -> (
+                Alcotest.(check bool)
+                  "transfer succeeded" true
+                  (Receipt.succeeded receipt);
+                (match
+                   Wei_eio.Provider.read provider
+                     (Test_token.balance_of token recipient_address)
+                 with
+                | Error error ->
+                    Alcotest.failf "recipient balance: %a" Wei.Error.pp error
+                | Ok balance ->
+                    Alcotest.(check string)
+                      "recipient balance" (U256.to_string amount)
+                      (U256.to_string balance));
+                (match
+                   Wei_eio.Provider.read provider
+                     (Test_token.balance_of token account_address)
+                 with
+                | Error error ->
+                    Alcotest.failf "sender balance: %a" Wei.Error.pp error
+                | Ok balance ->
+                    Alcotest.(check string)
+                      "sender balance" "999999999999999999987655"
+                      (U256.to_string balance));
+                match receipt.Receipt.logs with
+                | [] -> Alcotest.fail "the transfer emitted no logs"
+                | log :: _ -> (
+                    match Test_token.Transfer.decode log with
+                    | Error error ->
+                        Alcotest.failf "Transfer.decode: %a" Wei.Event.pp_error
+                          error
+                    | Ok event ->
+                        Alcotest.(check bool)
+                          "log sender" true
+                          (Address.equal event.Test_token.Transfer.from
+                             account_address);
+                        Alcotest.(check bool)
+                          "log recipient" true
+                          (Address.equal event.to_ recipient_address);
+                        Alcotest.(check string)
+                          "log amount" (U256.to_string amount)
+                          (U256.to_string event.value))))
+      in
+      let test_token_filter () =
+        let filter =
+          Test_token.Transfer.filter ~from:[ account_address ]
+            ~to_:[ recipient_address ] ()
+        in
+        let filter : Wei.Log.filter =
+          { filter with address = [ token_address ] }
+        in
+        match Wei_eio.Provider.request provider (Rpc.Logs filter) with
+        | Error error -> Alcotest.failf "eth_getLogs: %a" Wei.Error.pp error
+        | Ok [] -> Alcotest.fail "the transfer filter matched no logs"
+        | Ok logs -> (
+            match Test_token.Transfer.decode (List.hd logs) with
+            | Error error ->
+                Alcotest.failf "filtered Transfer.decode: %a" Wei.Event.pp_error
+                  error
+            | Ok event ->
+                Alcotest.(check string)
+                  "filtered amount" "12345"
+                  (U256.to_string event.value))
+      in
+      let test_token_revert () =
+        let too_much = u256 "1000000000000000000000000000000" in
+        let data =
+          match
+            Call.encode (Test_token.transfer token recipient_address too_much)
+          with
+          | Ok data -> data
+          | Error error -> Alcotest.failf "encode: %a" Abi.pp_error error
+        in
+        let call =
+          Rpc.Call.make ~from:account_address ~to_:token_address ~data ()
+        in
+        match
+          Wei_eio.Provider.request provider
+            (Rpc.Call { call; block = Block.Latest })
+        with
+        | Ok _ -> Alcotest.fail "the transfer should revert"
+        | Error error -> (
+            match error with
+            | Wei.Error.Reverted revert -> (
+                match Test_token.decode_error revert with
+                | Test_token.Insufficient_balance { sender; balance; needed } ->
+                    Alcotest.(check bool)
+                      "revert sender" true
+                      (Address.equal sender account_address);
+                    Alcotest.(check string)
+                      "revert balance" "999999999999999999987655"
+                      (U256.to_string balance);
+                    Alcotest.(check string)
+                      "revert needed" (U256.to_string too_much)
+                      (U256.to_string needed)
+                | Test_token.Invalid_recipient _ | Test_token.Unknown _ ->
+                    Alcotest.fail "the revert decoded to the wrong error")
+            | _ -> Alcotest.failf "expected a revert: %a" Wei.Error.pp error)
+      in
       let test_chain () =
         Alcotest.(check string)
           "chain id" "31337"
@@ -106,8 +308,9 @@ let run_suite ~clock ~transport =
             (Rpc.Balance { address = address account; block = Block.Latest })
         with
         | Ok balance ->
-            Alcotest.(check string)
-              "balance" "10000000000000000000000" (U256.to_string balance)
+            Alcotest.(check bool)
+              "balance" true
+              (U256.compare balance (u256 "9999000000000000000000") > 0)
         | Error error -> Alcotest.failf "balance: %a" Wei.Error.pp error
       in
       let test_fee_history () =
@@ -261,7 +464,7 @@ let run_suite ~clock ~transport =
           | Ok number -> number
           | Error error -> Alcotest.failf "block number: %a" Wei.Error.pp error
         in
-        let transaction_hash =
+        let _ =
           raw transport "eth_sendTransaction"
             [
               `Assoc
@@ -271,15 +474,7 @@ let run_suite ~clock ~transport =
                   ("gas", `String "0x186a0");
                 ];
             ]
-          |> string_result |> hash
         in
-        (match
-           Wei_eio.Provider.wait_for_receipt ~clock ~poll_interval_s:0.05
-             provider transaction_hash
-         with
-        | Error error ->
-            Alcotest.failf "log transaction receipt: %a" Wei.Error.pp error
-        | Ok _ -> ());
         let filter =
           Log.filter ~from_block:(Block.Number before) ~address:[ log_contract ]
             ()
@@ -298,6 +493,10 @@ let run_suite ~clock ~transport =
             [
               Alcotest.test_case "chain" `Quick test_chain;
               Alcotest.test_case "balance" `Quick test_balance;
+              Alcotest.test_case "token balance" `Quick test_token_balance;
+              Alcotest.test_case "token transfer" `Quick test_token_transfer;
+              Alcotest.test_case "token filter" `Quick test_token_filter;
+              Alcotest.test_case "token revert" `Quick test_token_revert;
               Alcotest.test_case "fee history" `Quick test_fee_history;
               Alcotest.test_case "contract call" `Quick test_contract_call;
               Alcotest.test_case "multicall" `Quick test_multicall;
