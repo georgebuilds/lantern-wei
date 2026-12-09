@@ -1,0 +1,59 @@
+[
+  {
+    "type": "constructor",
+    "stateMutability": "payable",
+    "inputs": [{ "name": "owner", "type": "address" }]
+  },
+  {
+    "type": "function",
+    "name": "setPair",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      {
+        "name": "pair",
+        "type": "tuple",
+        "components": [
+          { "name": "left", "type": "address" },
+          { "name": "right", "type": "uint256[2]" }
+        ]
+      }
+    ],
+    "outputs": [{ "name": "ok", "type": "bool" }]
+  },
+  {
+    "type": "function",
+    "name": "batch",
+    "constant": true,
+    "inputs": [
+      { "name": "values", "type": "uint[]" },
+      { "name": "data", "type": "bytes" },
+      { "name": "tags", "type": "bytes32[3]" }
+    ],
+    "outputs": [{ "name": "results", "type": "int[]" }]
+  },
+  {
+    "type": "function",
+    "name": "overloaded",
+    "stateMutability": "pure",
+    "inputs": [{ "name": "value", "type": "uint" }],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "name": "overloaded",
+    "stateMutability": "pure",
+    "inputs": [{ "name": "value", "type": "address" }],
+    "outputs": []
+  },
+  {
+    "type": "event",
+    "name": "Logged",
+    "anonymous": true,
+    "inputs": [
+      { "name": "label", "type": "string", "indexed": true },
+      { "name": "value", "type": "int256", "indexed": false }
+    ]
+  },
+  { "type": "fallback", "stateMutability": "payable" },
+  { "type": "receive", "stateMutability": "payable" }
+]

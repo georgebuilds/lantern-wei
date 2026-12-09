@@ -1,6 +1,8 @@
 (test
  (name test_wei)
  (package wei)
- (libraries wei alcotest qcheck-core digestif zarith)
+ (libraries wei alcotest qcheck-core digestif zarith yojson)
+ (deps
+  (source_tree fixtures))
  (flags
   (:standard -open Wei -w -70)))

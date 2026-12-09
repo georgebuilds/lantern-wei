@@ -87,7 +87,6 @@ over full-width integers, boundary values, arrays, fixed arrays, and tuples.
 
 ## Out of scope
 
-- ABI JSON parsing and contract descriptions are the next M2 change.
 - Typed bindings, the TypeScript emitter, and the ppx are M4.
 - The provider's revert handling and EIP-1271 verification are later
-  milestones. This module only classifies the bytes.
+  milestones. `Abi` only classifies the bytes.

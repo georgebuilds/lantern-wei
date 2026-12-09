@@ -8,5 +8,6 @@ let () =
       ("units", Test_units.tests);
       ("rlp", Test_rlp.tests);
       ("abi", Test_abi.tests);
+      ("abi_json", Test_abi_json.tests);
       ("signature", Test_signature.tests);
     ]
