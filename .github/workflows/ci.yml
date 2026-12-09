@@ -52,14 +52,42 @@ jobs:
       - name: Check package boundaries
         run: ./scripts/check-package-boundaries.sh
 
-      - name: Build the Camavel overlay
-        if: matrix.ocaml == '5.5'
+      - name: Lint opam files
+        run: opam lint ./*.opam overlays/wei_camavel/*.opam
+
+  overlay:
+    name: Camavel overlay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.5"
+          opam-pin: false
+
+      - name: Pin Camavel at the reviewed commit
+        env:
+          CAMAVEL_COMMIT: 65a58d7b90b96c7f2791a5d08667b85ac281cc79
+        run: |
+          git clone https://github.com/georgebuilds/camavel.git "$RUNNER_TEMP/camavel"
+          git -C "$RUNNER_TEMP/camavel" checkout "$CAMAVEL_COMMIT"
+          opam pin add --yes --no-action "$RUNNER_TEMP/camavel"
+          opam install --yes camavel camavel_test
+
+      - name: Install wei dependencies
+        run: opam install . --deps-only --with-test --yes
+
+      - name: Build the standalone packages
+        run: opam exec -- dune build --profile ci @install
+
+      - name: Build and test the overlay
         run: |
           OCAMLPATH="$PWD/_build/install/default/lib" \
             opam exec -- dune build --root overlays/wei_camavel @all @install
-
-      - name: Lint opam files
-        run: opam lint ./*.opam overlays/wei_camavel/*.opam
+          OCAMLPATH="$PWD/_build/install/default/lib" \
+            opam exec -- dune runtest --root overlays/wei_camavel
 
   libsecp256k1-reference:
     name: libsecp256k1 0.8.0 reference

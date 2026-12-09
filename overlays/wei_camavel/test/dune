@@ -1,0 +1,25 @@
+(test
+ (name test_contracts)
+ (libraries
+  wei_camavel
+  wei
+  camavel
+  camavel_shared
+  camavel_http
+  alcotest
+  yojson)
+ (deps
+  (source_tree fixtures)))
+
+(test
+ (name test_config)
+ (libraries
+  wei_camavel
+  wei
+  wei_eio
+  camavel
+  camavel_http
+  alcotest
+  yojson
+  uri
+  zarith))

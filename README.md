@@ -5,7 +5,7 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M5 complete.** The `wei` package implements Keccak-256, hex,
+> **Status: M6 in progress.** The `wei` package implements Keccak-256, hex,
 > hashes, EIP-55 addresses, U256 and I256, units, RLP, secp256k1 signatures, a
 > typed ABI codec, contract ABI JSON, transaction envelopes through EIP-7702,
 > EIP-191 and EIP-712 message hashing, EIP-4361 SIWE messages, typed JSON-RPC
@@ -16,8 +16,10 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 > provider, the nonce manager, the write pipeline behind a caller-provided
 > signer, and polling block and log watchers with reorg detection. `wei_ppx`
 > provides the `wei-bindgen` generator for typed OCaml bindings and viem-ready
-> TypeScript, with an optional `%wei.contract` ppx. WebSocket (M3b) and the
-> Camavel overlay (M6) are later milestones. Nothing is published on opam yet.
+> TypeScript, with an optional `%wei.contract` ppx. The optional Camavel
+> overlay has started with its contract codecs and configuration; SIWE sessions
+> and the event indexer are next. WebSocket (M3b) is a later milestone.
+> Nothing is published on opam yet.
 
 ## Packages
 
@@ -102,6 +104,11 @@ The `wei` package currently exports:
   ABI with an optional address map and a stale-output `--check` mode.
 - `%wei.contract "abi/erc20.json"`: the optional ppx from the `wei_ppx.ppx`
   sublibrary, with `(preprocessor_deps)` for rebuilds.
+- `Wei_camavel.Contracts`: `Contract.custom` codecs for addresses, hashes, and
+  uint256 values, with Camavel round-trip fixtures.
+- `Wei_camavel.Config`: `WEI_RPC_URLS`, `WEI_CHAIN_ID`, `WEI_SIWE_DOMAIN`, and
+  keystore-file signer configuration, with a startup chain-id check and
+  redacted endpoint printers.
 
 Design notes are in [`docs/knowledge`](docs/knowledge/index.md). The RLP,
 ABI, and transaction conformance fixtures are pinned subsets of
@@ -188,11 +195,18 @@ npm run check --prefix packages/wei_ppx/test/typescript
 `wei` and its dependencies. CI runs it in a fresh switch.
 
 The overlay is a separate Dune project. Build the standalone packages first,
-and then run:
+then build Camavel from its checkout and run the overlay check against both
+install trees. Camavel is not in opam yet, so the script uses `OCAMLPATH`
+rather than changing the switch:
 
 ```sh
-OCAMLPATH="$PWD/_build/install/default/lib" dune build --root overlays/wei_camavel
+dune build @install
+(cd "$CAMAVEL_ROOT" && dune build @install)
+CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh
 ```
+
+CI pins Camavel at commit `65a58d7b90b96c7f2791a5d08667b85ac281cc79` in a
+dedicated overlay job. The overlay is not published to opam until Camavel is.
 
 ## License
 

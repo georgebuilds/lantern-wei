@@ -2,6 +2,12 @@
 
 ## 2026-12-09
 
+- Started the [Camavel overlay](camavel-overlay.md): added
+  `Wei_camavel.Contracts` custom codecs for addresses, hashes, and uint256
+  values with round-trip fixtures, and `Wei_camavel.Config` for `WEI_RPC_URLS`,
+  `WEI_CHAIN_ID`, `WEI_SIWE_DOMAIN`, and keystore-file signer configuration.
+  The overlay is a separate Dune project, pinned against Camavel commit
+  `65a58d7`, and is not published to opam.
 - Added the [signers](signers.md) interface and local key signer:
   `Signer.payload`, the canonical `Signer.digest` for transactions, EIP-191
   messages, EIP-712 typed data, and EIP-7702 authorizations, and

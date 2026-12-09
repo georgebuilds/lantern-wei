@@ -2,7 +2,7 @@
 opam-version: "2.0"
 synopsis: "Camavel integration for wei"
 description:
-  "Optional Sign-In with Ethereum, event indexing, and contract integration for Camavel applications. This package is a planning-stage placeholder and does not contain an implementation yet."
+  "Optional Sign-In with Ethereum, event indexing, contract integration, and configuration for Camavel applications."
 maintainer: ["opensource@georgebuilds.com"]
 authors: ["George Fernandez and contributors"]
 license: "MIT"
@@ -10,10 +10,25 @@ tags: ["ethereum" "evm" "camavel" "siwe"]
 homepage: "https://github.com/georgebuilds/lantern-wei"
 bug-reports: "https://github.com/georgebuilds/lantern-wei/issues"
 depends: [
-  "dune" {>= "3.17"}
   "ocaml" {>= "5.5.0"}
+  "dune" {>= "3.17"}
   "wei" {= version}
   "wei_eio" {= version}
+  "camavel" {>= "0.1.1"}
+  "camavel_shared" {>= "0.1.1"}
+  "camavel_http" {>= "0.1.1"}
+  "camavel_db" {>= "0.1.1"}
+  "eio" {>= "1.6"}
+  "caqti" {>= "3.1.0"}
+  "eqaf" {>= "0.9"}
+  "mirage-crypto-rng" {>= "1.2.0"}
+  "ptime" {>= "1.2.0"}
+  "uri" {>= "4.4.0"}
+  "yojson" {>= "2.2.0"}
+  "zarith" {>= "1.14"}
+  "alcotest" {with-test & >= "1.8.0"}
+  "camavel_test" {with-test & >= "0.1.1"}
+  "eio_main" {with-test}
   "odoc" {with-doc}
 ]
 build: [
