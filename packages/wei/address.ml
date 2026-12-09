@@ -6,7 +6,9 @@ let length = 20
 let pp_error ppf = function
   | Hex error -> Hex.pp_error ppf error
   | Wrong_length length ->
-      Format.fprintf ppf "expected 40 hexadecimal characters, got %d" length
+      Format.fprintf ppf
+        "wrong length: expected 20 bytes or 40 hexadecimal characters, got %d"
+        length
   | Bad_checksum -> Format.pp_print_string ppf "invalid EIP-55 checksum"
 
 let hex_value = function

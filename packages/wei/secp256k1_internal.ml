@@ -14,8 +14,11 @@ let string_of_buffer buffer =
   done;
   Bytes.unsafe_to_string text
 
-let context = lazy (S.Context.create [ S.Context.Verify; S.Context.Sign ])
-let context () = Lazy.force context
+(* Create the context eagerly. [Lazy.force] is not safe when several domains
+   make the first call: the losers raise [CamlinternalLazy.Undefined]. This
+   module is initialized in the main domain before any worker domain starts. *)
+let shared_context = S.Context.create [ S.Context.Verify; S.Context.Sign ]
+let context () = shared_context
 
 let with_binding f =
   try f () with

@@ -203,6 +203,57 @@ let test_invalid_keys () =
   | Error Signature.Invalid_r -> ()
   | _ -> Alcotest.fail "zero r accepted"
 
+let test_bounds () =
+  let n = U256.of_z order |> Result.get_ok in
+  let half = U256.of_z (Z.shift_right order 1) |> Result.get_ok in
+  let above_half =
+    U256.of_z (Z.succ (Z.shift_right order 1)) |> Result.get_ok
+  in
+  (match Signature.of_r_s ~r:n ~s:U256.one ~parity:Signature.Even with
+  | Error Signature.Invalid_r -> ()
+  | _ -> Alcotest.fail "r = n accepted");
+  (match Signature.of_r_s ~r:U256.one ~s:n ~parity:Signature.Even with
+  | Error Signature.Invalid_s -> ()
+  | _ -> Alcotest.fail "s = n accepted");
+  (match Signature.of_r_s ~r:U256.one ~s:U256.zero ~parity:Signature.Even with
+  | Error Signature.Invalid_s -> ()
+  | _ -> Alcotest.fail "s = 0 accepted");
+  let at_half =
+    Signature.of_r_s ~r:U256.one ~s:half ~parity:Signature.Even |> Result.get_ok
+  in
+  let over_half =
+    Signature.of_r_s ~r:U256.one ~s:above_half ~parity:Signature.Even
+    |> Result.get_ok
+  in
+  Alcotest.(check bool) "s = n/2 is low" true (Signature.is_low_s at_half);
+  Alcotest.(check bool)
+    "s = n/2 + 1 is high" false
+    (Signature.is_low_s over_half);
+  let near = U256.of_z (Z.of_int 2) |> Result.get_ok in
+  let compact_high_s = U256.to_be_bytes near ^ U256.to_be_bytes above_half in
+  match Signature.of_compact compact_high_s with
+  | Error Signature.Invalid_compact -> ()
+  | _ -> Alcotest.fail "high-s compact signature accepted"
+
+let test_compressed_public_key () =
+  let secret_key = secret private_key in
+  let raw = Signature.public_key_to_bytes (Signature.public_key secret_key) in
+  let x = String.sub raw 0 32 in
+  let y = String.sub raw 32 32 in
+  let prefix = if Char.code y.[31] land 1 = 0 then '\002' else '\003' in
+  let compressed = String.make 1 prefix ^ x in
+  match Signature.public_key_of_bytes compressed with
+  | Error error ->
+      Alcotest.failf "compressed key rejected: %a" Signature.pp_error error
+  | Ok key ->
+      Alcotest.(check string)
+        "64-byte form" raw
+        (Signature.public_key_to_bytes key);
+      Alcotest.(check string)
+        "address"
+        (Signature.address secret_key |> Address.to_hex)
+        (Signature.address_of_public_key key |> Address.to_hex)
+
 let recovery_property =
   QCheck.Test.make ~name:"sign and recover" ~count:50
     (QCheck.make (QCheck.Gen.string_size (QCheck.Gen.return 32)))
@@ -228,7 +279,8 @@ let recovery_property =
         keys)
 
 let qcheck name test =
-  Alcotest.test_case name `Quick (fun () -> QCheck.Test.check_exn test)
+  Alcotest.test_case name `Quick (fun () ->
+      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
 
 let tests =
   [
@@ -237,5 +289,7 @@ let tests =
     Alcotest.test_case "low-s" `Quick test_low_s;
     Alcotest.test_case "DER" `Quick test_der;
     Alcotest.test_case "invalid keys" `Quick test_invalid_keys;
+    Alcotest.test_case "scalar bounds" `Quick test_bounds;
+    Alcotest.test_case "compressed public key" `Quick test_compressed_public_key;
     qcheck "recovery property" recovery_property;
   ]

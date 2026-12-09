@@ -50,24 +50,59 @@ let test_canonical_errors () =
     (Rlp.decode "\x00" = Ok (Rlp.String "\x00"));
   Alcotest.(check bool) "empty list" true (Rlp.decode "\xc0" = Ok (Rlp.List []))
 
+let limits ?(max_depth = 32) ?(max_size = 1024) ?(max_items = 4096) () =
+  { Rlp.max_depth; max_size; max_items }
+
 let test_limits () =
   let nested = Rlp.encode (Rlp.List [ Rlp.List [ Rlp.String "" ] ]) in
-  (match Rlp.decode ~limits:{ Rlp.max_depth = 1; max_size = 1024 } nested with
+  (match Rlp.decode ~limits:(limits ~max_depth:1 ()) nested with
   | Error Rlp.Too_deep -> ()
   | _ -> Alcotest.fail "expected Too_deep");
   (match
-     Rlp.decode
-       ~limits:{ Rlp.max_depth = 32; max_size = 3 }
-       (Rlp.encode (Rlp.String "abcd"))
+     Rlp.decode ~limits:(limits ~max_size:3 ()) (Rlp.encode (Rlp.String "abcd"))
    with
   | Error Rlp.Too_large -> ()
   | _ -> Alcotest.fail "expected Too_large");
-  match Rlp.decode ~limits:{ Rlp.max_depth = -1; max_size = 3 } "\xc0" with
+  (match Rlp.decode ~limits:(limits ~max_size:0 ()) "\x05" with
+  | Error Rlp.Too_large -> ()
+  | _ -> Alcotest.fail "expected Too_large for max_size = 0");
+  (match
+     Rlp.decode ~limits:(limits ~max_items:4 ())
+       (Rlp.encode
+          (Rlp.List
+             [
+               Rlp.String "a";
+               Rlp.String "b";
+               Rlp.String "c";
+               Rlp.String "d";
+               Rlp.String "e";
+             ]))
+   with
+  | Error Rlp.Too_many_items -> ()
+  | _ -> Alcotest.fail "expected Too_many_items");
+  let long_list =
+    Rlp.encode (Rlp.List [ Rlp.List [ Rlp.String (String.make 56 'a') ] ])
+  in
+  (match Rlp.decode ~limits:(limits ~max_depth:1 ()) long_list with
+  | Error Rlp.Too_deep -> ()
+  | _ -> Alcotest.fail "expected Too_deep for a long list");
+  let long_string = Rlp.encode (Rlp.String (String.make 56 'a')) in
+  (match Rlp.decode ~limits:(limits ~max_size:55 ()) long_string with
+  | Error Rlp.Too_large -> ()
+  | _ -> Alcotest.fail "expected Too_large for a long string");
+  let short_list = Rlp.encode (Rlp.List [ Rlp.String "a"; Rlp.String "b" ]) in
+  (match Rlp.decode ~limits:(limits ~max_size:1 ()) short_list with
+  | Error Rlp.Too_large -> ()
+  | _ -> Alcotest.fail "expected Too_large for a short list");
+  (match Rlp.decode ~limits:(limits ~max_depth:(-1) ()) "\xc0" with
   | exception Invalid_argument _ -> ()
-  | _ -> Alcotest.fail "expected Invalid_argument"
+  | _ -> Alcotest.fail "expected Invalid_argument");
+  match Rlp.decode ~limits:(limits ~max_items:(-1) ()) "\xc0" with
+  | exception Invalid_argument _ -> ()
+  | _ -> Alcotest.fail "expected Invalid_argument for max_items"
 
 let small_string =
-  QCheck.make (QCheck.Gen.string_size (QCheck.Gen.int_range 0 64))
+  QCheck.make (QCheck.Gen.string_size (QCheck.Gen.int_range 0 128))
 
 let rec arbitrary depth =
   if depth = 0 then QCheck.map (fun text -> Rlp.String text) small_string
@@ -77,7 +112,7 @@ let rec arbitrary depth =
         QCheck.map (fun text -> Rlp.String text) small_string;
         QCheck.map
           (fun values -> Rlp.List values)
-          (QCheck.list_size (QCheck.Gen.int_range 0 4) (arbitrary (depth - 1)));
+          (QCheck.list_size (QCheck.Gen.int_range 0 6) (arbitrary (depth - 1)));
       ]
 
 let roundtrip_property =
@@ -104,7 +139,8 @@ let canonical_property =
             Rlp.pp_error error (String.length encoded))
 
 let qcheck name test =
-  Alcotest.test_case name `Quick (fun () -> QCheck.Test.check_exn test)
+  Alcotest.test_case name `Quick (fun () ->
+      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
 
 let tests =
   [

@@ -2,13 +2,15 @@
 # Builds a static libsecp256k1 with the modules that the opam `secp256k1`
 # binding needs, and installs it under the prefix given as $1.
 #
-# The binding includes secp256k1_recovery.h, secp256k1_extrakeys.h, and
-# secp256k1_schnorrsig.h. Ubuntu 24.04's libsecp256k1 0.2.0 predates those
-# headers, so CI builds a pinned release instead of using the system package.
+# This is the optional pinned reference build, not the default installation
+# path. Ubuntu 24.04's libsecp256k1 0.2.0 and current Homebrew both include the
+# required headers and modules, so the normal CI matrix uses the system
+# packages. This script exists for reproducible builds and for systems whose
+# package is missing or too old.
 set -euo pipefail
 
-version=0.5.1
-sha256=081f4730becba2715a6b0fd198fedd9e649a6caaa6a7d6d3cf0f9fa7483f2cf1
+version=0.8.0
+sha256=eb52b0e9239dff7dc26be5f9623567141b8720ec47da29eb3c1e0a660d17c8bb
 url="https://github.com/bitcoin-core/secp256k1/archive/refs/tags/v${version}.tar.gz"
 
 prefix=${1:?usage: build-libsecp256k1.sh PREFIX}

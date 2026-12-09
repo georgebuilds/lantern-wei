@@ -85,8 +85,8 @@ val secret_key_of_bytes : string -> (secret_key, error) result
 (** [secret_key_of_bytes bytes] validates exactly 32 bytes. *)
 
 val public_key_of_bytes : string -> (public_key, error) result
-(** [public_key_of_bytes bytes] validates a 64-byte public key (the [0x04]
-    prefix is optional). *)
+(** [public_key_of_bytes bytes] validates a 64-byte uncompressed public key (the
+    [0x04] prefix is optional) or a 33-byte compressed key. *)
 
 val public_key_to_bytes : public_key -> string
 (** [public_key_to_bytes key] is the 64-byte form. *)

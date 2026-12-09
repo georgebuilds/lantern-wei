@@ -6,10 +6,12 @@ type error =
   | Trailing_bytes of int
   | Too_deep
   | Too_large
+  | Too_many_items
 
-type limits = { max_depth : int; max_size : int }
+type limits = { max_depth : int; max_size : int; max_items : int }
 
-let default_limits = { max_depth = 32; max_size = 16 * 1024 * 1024 }
+let default_limits =
+  { max_depth = 32; max_size = 16 * 1024 * 1024; max_items = 4096 }
 
 let pp_error ppf = function
   | Truncated -> Format.pp_print_string ppf "truncated RLP input"
@@ -19,6 +21,7 @@ let pp_error ppf = function
       Format.fprintf ppf "%d trailing byte(s) after the RLP value" count
   | Too_deep -> Format.pp_print_string ppf "RLP nesting is too deep"
   | Too_large -> Format.pp_print_string ppf "RLP payload is too large"
+  | Too_many_items -> Format.pp_print_string ppf "RLP has too many items"
 
 let equal left right =
   let rec equal left right =
@@ -44,7 +47,12 @@ let pp ppf value =
   in
   pp ppf value
 
-type parser = { input : string; input_length : int; limits : limits }
+type parser = {
+  input : string;
+  input_length : int;
+  limits : limits;
+  mutable items : int;
+}
 
 (* Read a big-endian length that occupies [count] bytes. The caller has
    checked that those bytes are inside the current bound. *)
@@ -68,11 +76,14 @@ let read_length parser ~offset ~count ~limit =
       else Ok (Int64.to_int length, offset + count)
 
 let rec parse_item parser ~depth ~offset ~limit =
-  if offset >= limit then Error Truncated
+  parser.items <- parser.items + 1;
+  if parser.items > parser.limits.max_items then Error Too_many_items
+  else if offset >= limit then Error Truncated
   else
     let prefix = Char.code parser.input.[offset] in
     if prefix < 0x80 then
-      Ok (String (String.make 1 (Char.chr prefix)), offset + 1)
+      if parser.limits.max_size < 1 then Error Too_large
+      else Ok (String (String.make 1 (Char.chr prefix)), offset + 1)
     else if prefix <= 0xb7 then
       let payload_length = prefix - 0x80 in
       let payload_offset = offset + 1 in
@@ -150,7 +161,10 @@ and parse_list parser ~depth ~payload_offset ~payload_length ~limit =
 let decode ?(limits = default_limits) input =
   if limits.max_depth < 0 then invalid_arg "Rlp.decode: negative max_depth";
   if limits.max_size < 0 then invalid_arg "Rlp.decode: negative max_size";
-  let parser = { input; input_length = String.length input; limits } in
+  if limits.max_items < 0 then invalid_arg "Rlp.decode: negative max_items";
+  let parser =
+    { input; input_length = String.length input; limits; items = 0 }
+  in
   match parse_item parser ~depth:0 ~offset:0 ~limit:parser.input_length with
   | Error _ as error -> error
   | Ok (value, offset) ->

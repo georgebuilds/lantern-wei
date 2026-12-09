@@ -21,10 +21,15 @@ type error =
   | Trailing_bytes of int  (** This many bytes follow the first value. *)
   | Too_deep  (** The nesting exceeds [limits.max_depth]. *)
   | Too_large  (** A payload exceeds [limits.max_size]. *)
+  | Too_many_items  (** The value has more than [limits.max_items] items. *)
 
 type limits = {
   max_depth : int;  (** Maximum list nesting. The default is 32. *)
   max_size : int;  (** Maximum payload size in bytes. The default is 16 MiB. *)
+  max_items : int;
+      (** Maximum number of decoded values, including the top-level value. The
+          default is 4096. This bounds the list overhead that [max_size] alone
+          does not cover. *)
 }
 (** Decoder limits. *)
 
@@ -36,7 +41,9 @@ val encode : t -> string
 
 val decode : ?limits:limits -> string -> (t, error) result
 (** [decode ?limits input] parses exactly one canonical value. It rejects
-    trailing bytes rather than returning a prefix. *)
+    trailing bytes rather than returning a prefix.
+
+    Raises [Invalid_argument] when a limit is negative. *)
 
 val pp : Format.formatter -> t -> unit
 (** [pp formatter value] prints a compact diagnostic representation. Byte

@@ -45,14 +45,13 @@ conformance fixtures are a pinned subset of `ethereum/tests` with its license.
 `wei` uses `digestif` for Keccak, `zarith` for arithmetic, and the
 [`secp256k1`](https://github.com/dakk/secp256k1-ml) opam binding for signatures.
 The binding needs a system `libsecp256k1` built with the recovery, extrakeys,
-and schnorr-sig modules. `conf-secp256k1` only checks that a library exists, so
-the version matters:
+and schnorr-sig modules. Ubuntu 24.04's `libsecp256k1-dev` 0.2.0 includes those
+headers and works, as does Homebrew's current release. `conf-secp256k1` does
+not check the library version, so a distribution that strips those modules
+will fail at compile or link time.
 
-- Ubuntu 24.04 packages libsecp256k1 0.2.0, which is too old.
-- macOS Homebrew and recent distributions may work if those modules are
-  enabled.
-
-CI builds a pinned libsecp256k1 0.5.1 with
+The main CI matrix uses the system packages. A separate reference job builds a
+pinned libsecp256k1 0.8.0 with
 [`scripts/build-libsecp256k1.sh`](scripts/build-libsecp256k1.sh). To use the
 same build locally:
 
@@ -76,6 +75,9 @@ dune build @doc
 opam lint ./*.opam overlays/wei_camavel/*.opam
 knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
 ```
+
+`./scripts/check-opam-closure.sh` is meaningful in a switch that contains only
+`wei` and its dependencies. CI runs it in a fresh switch.
 
 The overlay is a separate Dune project. Build the standalone packages first,
 and then run:

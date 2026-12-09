@@ -60,6 +60,17 @@ let test_encode_quantity_negative () =
   | exception Invalid_argument _ -> ()
   | result -> Alcotest.failf "expected Invalid_argument, got %s" result
 
+let test_large_quantity () =
+  Alcotest.(check bool)
+    "single digit" true
+    (Z.equal (Z.of_int 0xa) (Hex.decode_quantity "0xa" |> check_result));
+  let payload = String.make 400_000 'f' in
+  let started = Sys.time () in
+  let value = Hex.decode_quantity ("0x" ^ payload) |> check_result in
+  let elapsed = Sys.time () -. started in
+  Alcotest.(check bool) "value is positive" true (Z.sign value > 0);
+  Alcotest.(check bool) "large quantity parses quickly" true (elapsed < 2.0)
+
 let data_roundtrip =
   QCheck.Test.make ~name:"hex data roundtrip" ~count:200 QCheck.string
     (fun text ->
@@ -73,7 +84,8 @@ let quantity_roundtrip =
         (Hex.encode_quantity number |> Hex.decode_quantity |> check_result))
 
 let qcheck name test =
-  Alcotest.test_case name `Quick (fun () -> QCheck.Test.check_exn test)
+  Alcotest.test_case name `Quick (fun () ->
+      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
 
 let tests =
   [
@@ -83,6 +95,7 @@ let tests =
     Alcotest.test_case "quantity" `Quick test_quantity;
     Alcotest.test_case "quantity errors" `Quick test_quantity_errors;
     Alcotest.test_case "negative quantity" `Quick test_encode_quantity_negative;
+    Alcotest.test_case "large quantity" `Quick test_large_quantity;
     qcheck "data roundtrip property" data_roundtrip;
     qcheck "quantity roundtrip property" quantity_roundtrip;
   ]

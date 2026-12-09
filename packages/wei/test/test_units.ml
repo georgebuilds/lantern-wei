@@ -68,7 +68,8 @@ let format_roundtrip =
       | Error _ -> false)
 
 let qcheck name test =
-  Alcotest.test_case name `Quick (fun () -> QCheck.Test.check_exn test)
+  Alcotest.test_case name `Quick (fun () ->
+      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
 
 let tests =
   [

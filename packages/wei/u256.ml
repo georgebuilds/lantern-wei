@@ -19,15 +19,31 @@ let is_decimal text =
   String.length text > 0
   && String.for_all (function '0' .. '9' -> true | _ -> false) text
 
+let is_hex_digit = function
+  | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+  | _ -> false
+
+let parse_hex text =
+  (* [0x] plus at most 64 digits is 66 characters. Reject longer input before
+     allocating a substring or a bignum. *)
+  if String.length text > 66 then Error `Invalid
+  else
+    let payload = String.sub text 2 (String.length text - 2) in
+    if
+      String.length payload = 0
+      || String.length payload > 64
+      || not (String.for_all is_hex_digit payload)
+    then Error `Invalid
+    else
+      let number = Z.of_string_base 16 (String.lowercase_ascii payload) in
+      of_z number
+
 let of_string text =
   if
     String.length text >= 2
     && text.[0] = '0'
     && (text.[1] = 'x' || text.[1] = 'X')
-  then
-    match Hex.decode_quantity text with
-    | Ok number -> of_z number
-    | Error _ -> Error `Invalid
+  then parse_hex text
   else if is_decimal text then
     match of_z (Z.of_string text) with
     | Ok number -> Ok number

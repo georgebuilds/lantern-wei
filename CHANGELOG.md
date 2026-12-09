@@ -16,3 +16,20 @@
 - Added CI steps that build a pinned libsecp256k1 with the modules the binding
   needs, check formatting, and build the documentation.
 - Added the [M1 core primitives](docs/knowledge/core-primitives.md) design note.
+
+### Fixed after review
+
+- Create the secp256k1 context eagerly so concurrent first calls from several
+  domains cannot raise `CamlinternalLazy.Undefined`, with a dedicated
+  multi-domain test.
+- Parse hex quantities with `Z.of_string_base` instead of rebuilding a bignum
+  per digit, and reject oversized hex input in `U256.of_string`.
+- Use the system libsecp256k1 in the main CI matrix. The pinned source build is
+  now a separate reference job at version 0.8.0.
+- Associate the test suite with the `wei` package and declare its test
+  dependencies, so `opam install wei --with-test` works.
+- Make `U256.of_string` and `I256.of_string` agree on `0x`/`0X`, leading
+  zeroes, and negative hex, and document the compressed public key form.
+- Add RLP `max_items`, reject `max_size = 0` single bytes, and add the missing
+  EIP-1014, CREATE nonce, scalar bound, and full-width arithmetic tests.
+- Add the clean-switch closure and oldest-allowed-dependency CI jobs.

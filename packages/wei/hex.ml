@@ -80,13 +80,11 @@ let decode_quantity text =
     else if String.length payload > 1 && payload.[0] = '0' then
       Error Leading_zero
     else
-      let rec loop index number =
-        if index = String.length payload then Ok number
-        else
-          let digit = nibble payload.[index] in
-          if digit < 0 then Error (Invalid_char (index + 2))
-          else
-            loop (index + 1)
-              (Z.add (Z.mul number (Z.of_int 16)) (Z.of_int digit))
+      let rec validate index =
+        if index = String.length payload then Ok ()
+        else if nibble payload.[index] < 0 then Error (Invalid_char (index + 2))
+        else validate (index + 1)
       in
-      loop 0 Z.zero
+      match validate 0 with
+      | Error error -> Error error
+      | Ok () -> Ok (Z.of_string_base 16 (String.lowercase_ascii payload))

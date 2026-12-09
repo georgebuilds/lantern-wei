@@ -85,6 +85,15 @@ let create_vectors =
     ( "0xdeadbeef00000000000000000000000000000000",
       42,
       "0xDA63313c2c104E17384475EF5d49E5F0787B2908" );
+    ( "0x6ac7ea33f8831ea9dcc53393aaa88b25a785dbf0",
+      127,
+      "0x06d9a77f5E4b311Bae8D559DB9CDB4dF94104aA0" );
+    ( "0x6ac7ea33f8831ea9dcc53393aaa88b25a785dbf0",
+      128,
+      "0x08e190dcB7b73F5fcDAbb43e102215c83659A76D" );
+    ( "0x6ac7ea33f8831ea9dcc53393aaa88b25a785dbf0",
+      256,
+      "0x3837C1Ae70354f670550C746580199Ac6a73Cb0a" );
   ]
 
 let test_create () =
@@ -126,6 +135,10 @@ let create2_vectors =
       "0x0000000000000000000000000000000000000000000000000000000000000000",
       "0x",
       "0xE33C0C7F7df4809055C3ebA6c09CFe4BaF1BD9e0" );
+    ( "0x00000000000000000000000000000000deadbeef",
+      "0x00000000000000000000000000000000000000000000000000000000cafebabe",
+      "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+      "0x1d8bfDC5D46DC4f61D6b6115972536eBE6A8854C" );
   ]
 
 let test_create2 () =
@@ -152,7 +165,8 @@ let checksum_roundtrip =
           |> Result.fold ~ok:(Address.equal address) ~error:(fun _ -> false))
 
 let qcheck name test =
-  Alcotest.test_case name `Quick (fun () -> QCheck.Test.check_exn test)
+  Alcotest.test_case name `Quick (fun () ->
+      QCheck.Test.check_exn ~rand:(Random.State.make_self_init ()) test)
 
 let tests =
   [

@@ -29,13 +29,21 @@
   (ocaml
    (>= 5.2.0))
   (digestif
-   (>= 1.2.0))
+   (>= 1.3.0))
   (zarith
    (>= 1.13))
   (secp256k1
-   (= 0.5.0))
-  (alcotest :with-test)
-  (qcheck-core :with-test)))
+   (and
+    (>= 0.5.0)
+    (< 0.6.0)))
+  (alcotest
+   (and
+    :with-test
+    (>= 1.7.0)))
+  (qcheck-core
+   (and
+    :with-test
+    (>= 0.25.0)))))
 
 (package
  (name wei_eio)

@@ -34,8 +34,10 @@ signer layers build on. Nothing in this layer performs IO.
   buffers to strings. A replacement binding would not change the public API.
   The system library must be built with the recovery, extrakeys, and
   schnorr-sig modules; `conf-secp256k1` only checks that a library exists, not
-  its version. CI builds a pinned libsecp256k1 0.5.1 with those modules because
-  Ubuntu 24.04 packages 0.2.0.
+  its version. Ubuntu 24.04's 0.2.0 package includes the required headers and
+  passes the suite, and Homebrew's 0.8.0 also works. The main CI matrix uses
+  the system packages. A separate reference job builds pinned libsecp256k1
+  0.8.0 with `scripts/build-libsecp256k1.sh` for reproducibility.
 
 No dependency on `ocaml-evm`, Eio, Lwt, or Camavel is allowed. `ocaml-evm`
 remains a differential-test oracle and a collaboration target.
@@ -50,8 +52,9 @@ remains a differential-test oracle and a collaboration target.
   checksums.
 - RLP rejects the long form where the short form fits, lengths with leading
   zeroes, single bytes below `0x80` written with a length prefix, and trailing
-  bytes. Decoding takes optional `max_depth` and `max_size` limits and checks
-  them before copying a payload.
+  bytes. Decoding takes optional `max_depth`, `max_size`, and `max_items`
+  limits and checks them before copying a payload. `max_items` bounds the list
+  overhead that a byte limit alone does not cover.
 
 ## Arithmetic and units
 
@@ -67,6 +70,10 @@ are zero.
 
 ## Signatures
 
+- The libsecp256k1 context is created eagerly at module initialization.
+  `Lazy.force` is not safe when several domains make the first call, and a
+  dedicated multi-domain test covers signing, verification, and recovery from
+  four domains.
 - Signing is deterministic RFC 6979 through libsecp256k1 and always produces a
   low-s signature.
 - `Signature.t` carries the recovery parity separately from `r` and `s`.
