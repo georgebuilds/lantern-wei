@@ -31,7 +31,9 @@ saw, so parsing is strict:
 - timestamps are RFC 3339 with an uppercase `T` and `Z`, checked for calendar
   validity including leap years;
 - URIs are absolute, and request IDs contain no spaces or controls;
-- optional fields appear in the EIP-4361 order and only once;
+- optional fields appear in the EIP-4361 order and only once; a duplicate is
+  reported as `Duplicate_field`, and a new field before an earlier one as
+  `Out_of_order`;
 - a trailing newline is an error, because it would change the digest.
 
 Formatting always emits the canonical text, and a parsed message round-trips
@@ -47,6 +49,16 @@ byte-for-byte.
   checks that the signature recovers to the message address.
 - `valid_nonce` is a helper for the session layer's nonce generator.
 - Accessors expose every field without letting callers mutate a message.
+
+## Parser structure
+
+`Siwe.parse_fields` is a mutable phase machine: a state ref for the required
+fields, `last_optional` and a bit set for optional order and uniqueness, and
+field refs that accumulate values. It is correct and fully tested, but a
+recursive-descent parser that carries the phase and accumulated fields as
+parameters would be easier to audit. It is a cleanup candidate for a later
+change if the independent review keeps recommending it; this release does not
+rewrite it.
 
 ## Reference vector
 

@@ -64,6 +64,19 @@ overflow and underflow raise `Overflow`, and division by zero raises
 semantics using Euclidean remainder, so negative intermediate results wrap
 correctly. `U256.mul_div` keeps a full-precision intermediate product.
 
+The fallible boundary constructors `of_z`, `of_string`, and `of_be_bytes`
+return results, while arithmetic raises. This split is deliberate: untrusted
+input is handled once at the boundary, and transaction and message builders
+can use checked arithmetic without threading a result through every
+expression. A `Result`-returning division variant is a possible future
+addition, but it is not part of this release.
+
+`of_string` caps decimal input at 78 digits, the width of a 256-bit value, and
+`I256` allows one optional leading sign. Longer decimal input returns
+`Out_of_range` before `Z.of_string` runs, so an attacker-sized string cannot
+reach the bignum parser. The 66-character hexadecimal cap is unchanged.
+Leading zeroes are accepted only within the decimal cap.
+
 `Units.parse` accumulates digits in `Z.t` without floating point and then
 range-checks the `U256`. Extra fractional digits are accepted only when they
 are zero.

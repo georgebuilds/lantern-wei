@@ -3,7 +3,14 @@
     The representation is a private [Z.t], so reads are free and construction is
     checked. Arithmetic follows Ethereum conventions: ordinary operations are
     checked and raise {!Overflow}, while operations with the [_wrapping] suffix
-    wrap modulo [2^256]. Division by zero raises [Division_by_zero]. *)
+    wrap modulo [2^256]. Division by zero raises [Division_by_zero].
+
+    The fallible boundary constructors ([of_z], [of_string], [of_be_bytes])
+    return results, while arithmetic raises. The split is deliberate: callers
+    that build a value from untrusted input handle one result at the boundary,
+    and transaction and message builders can use checked arithmetic without
+    threading a result through every expression. A result-returning division
+    variant is a possible future addition, but it is not part of this API. *)
 
 type t = private Z.t
 (** An unsigned integer in the range [0, 2^256 - 1]. *)
@@ -28,9 +35,12 @@ val of_int : int -> (t, [ `Out_of_range ]) result
 
 val of_string : string -> (t, [ `Invalid | `Out_of_range ]) result
 (** [of_string text] parses a decimal integer or a [0x]- or [0X]-prefixed
-    256-bit hexadecimal value. Hexadecimal leading zeroes are accepted, and a
-    hexadecimal input longer than 66 characters is rejected without building a
-    number. Negative hexadecimal input is rejected. *)
+    256-bit hexadecimal value. A decimal value is limited to 78 digits, the
+    width of [2^256 - 1]; longer decimal input returns [`Out_of_range] without
+    building a number. Leading zeroes are accepted within that cap. Hexadecimal
+    leading zeroes are accepted, and hexadecimal input longer than 66 characters
+    is rejected as [`Invalid] without building a number. Negative hexadecimal
+    and negative decimal input are rejected. *)
 
 val to_z : t -> Z.t
 (** [to_z number] is the arbitrary-precision view. *)

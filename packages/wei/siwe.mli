@@ -74,8 +74,10 @@ val to_string : t -> string
 
 val parse : ?limits:limits -> string -> (t, error) result
 (** [parse ?limits text] parses an EIP-4361 message. The text must be canonical:
-    a trailing newline, a CR, a missing blank line, a lowercase address, or an
-    out-of-order optional field is rejected. *)
+    a trailing newline, a CR, a missing blank line, a lowercase address, a
+    duplicate optional field, or an out-of-order optional field is rejected. A
+    duplicated optional field reports {!Duplicate_field}; a new field that
+    appears before an earlier one reports {!Out_of_order}. *)
 
 val equal : t -> t -> bool
 (** Structural equality of every message field. *)

@@ -68,9 +68,33 @@
 - Apply the OCaml 5.5 idiom bar: result-based encoding, parsing, and decoding
   in the ABI, ABI JSON, EIP-712, and transaction layers; `Abi.encode_call`,
   `Abi.encode_args`, `Typed_data.hash`, and `Typed_data.hash_struct` now return
-  results; argument slots use `Dynarray`; and `equal` and `Format` printers
-  were added for the public value types.
+  results; argument slots are accumulated in reverse before a single copy; and
+  `equal` and `Format` printers were added for the public value types.
 - Give every domain its own libsecp256k1 signing context through `Domain.DLS`.
   Concurrent signing in several domains no longer shares one context.
   `Signature.randomize` now seeds the calling domain's context and records the
   seed for domains created later; existing domains keep their own contexts.
+
+### M2 idiom review follow-up
+
+- `Siwe` now reports `Duplicate_field` when an optional field appears twice,
+  including a second `Resources` section, and no longer carries the dead
+  timestamp comparison. `Out_of_order` remains for a new field that appears
+  before an earlier one.
+- `U256.of_string` and `I256.of_string` cap decimal input at 78 digits, with
+  one optional leading sign for `I256`, and return `Out_of_range` for overlong
+  input before `Z.of_string` runs. The 66-character hexadecimal cap is
+  unchanged.
+- `Typed_data.of_json` enforces `max_depth` on struct nesting, matching
+  `of_string`, with a deep-chain boundary test.
+- Replaced the library's provably safe `Result.get_ok` and `assert false` sites
+  with the private `Internal.ok` helper, whose contract requires the caller to
+  prove that the error branch is unreachable.
+- Documented the `Abi` witness invariant and that invalid witnesses return
+  `Invalid_bits` or `Invalid_fixed_bytes` from `encode` and `decode`, and
+  documented that opening `Abi` shadows list literals through the `params`
+  constructors.
+- Recorded the owner decisions to keep the checked-arithmetic exception
+  contract with `Result` boundary parsers and to keep the `Abi.params` list
+  sugar. A result-returning division variant and distinct `Nil`/`Cons`
+  constructors are possible later additions, not part of this release.

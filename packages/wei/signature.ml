@@ -36,7 +36,7 @@ let order =
   Z.of_string
     "0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141"
 
-let order_u256 = Result.get_ok (U256.of_z order)
+let order_u256 = Internal.ok (U256.of_z order)
 let half_order = Z.shift_right order 1
 
 let validate_r r =
@@ -77,15 +77,13 @@ let compact_of_signature (signature : t) =
 let of_compact bytes =
   if String.length bytes <> 64 then Error Invalid_compact
   else
-    let r = U256.of_be_bytes (String.sub bytes 0 32) |> Result.get_ok in
+    let r = Internal.ok (U256.of_be_bytes (String.sub bytes 0 32)) in
     let s_bytes = Bytes.of_string (String.sub bytes 32 32) in
     let parity =
       if Char.code (Bytes.get s_bytes 0) land 0x80 = 0 then Even else Odd
     in
     Bytes.set s_bytes 0 (Char.chr (Char.code (Bytes.get s_bytes 0) land 0x7f));
-    let s =
-      U256.of_be_bytes (Bytes.unsafe_to_string s_bytes) |> Result.get_ok
-    in
+    let s = Internal.ok (U256.of_be_bytes (Bytes.unsafe_to_string s_bytes)) in
     match of_r_s ~r ~s ~parity with
     | Error _ -> Error Invalid_compact
     | Ok signature ->
@@ -94,8 +92,8 @@ let of_compact bytes =
 let of_bytes bytes =
   if String.length bytes <> 65 then Error (Invalid_length (String.length bytes))
   else
-    let r = U256.of_be_bytes (String.sub bytes 0 32) |> Result.get_ok in
-    let s = U256.of_be_bytes (String.sub bytes 32 32) |> Result.get_ok in
+    let r = Internal.ok (U256.of_be_bytes (String.sub bytes 0 32)) in
+    let s = Internal.ok (U256.of_be_bytes (String.sub bytes 32 32)) in
     let v = Char.code bytes.[64] in
     match v with
     | 0 | 27 -> (
@@ -176,29 +174,24 @@ let public_key_of_bytes bytes =
 let public_key_to_bytes key = key
 
 let public_key secret_key =
-  match Secp256k1_internal.public_key_of_secret secret_key with
-  | Ok key -> key
-  | Error _ -> assert false
+  Internal.ok (Secp256k1_internal.public_key_of_secret secret_key)
 
 let address_of_public_key key =
   let digest = Hash.to_bytes (Keccak.hash key) in
-  Address.of_bytes (String.sub digest 12 20) |> Result.get_ok
+  Internal.ok (Address.of_bytes (String.sub digest 12 20))
 
 let address secret_key = address_of_public_key (public_key secret_key)
 
 let sign secret_key digest =
-  match Secp256k1_internal.sign ~secret_key ~digest:(Hash.to_bytes digest) with
-  | Error _ -> assert false
-  | Ok (bytes, recovery_id) ->
-      let r = U256.of_be_bytes (String.sub bytes 0 32) |> Result.get_ok in
-      let s = U256.of_be_bytes (String.sub bytes 32 32) |> Result.get_ok in
-      let parity = if recovery_id land 1 = 0 then Even else Odd in
-      let signature =
-        match of_r_s ~r ~s ~parity with
-        | Ok signature -> signature
-        | Error _ -> assert false
-      in
-      normalize_low_s signature
+  let bytes, recovery_id =
+    Internal.ok
+      (Secp256k1_internal.sign ~secret_key ~digest:(Hash.to_bytes digest))
+  in
+  let r = Internal.ok (U256.of_be_bytes (String.sub bytes 0 32)) in
+  let s = Internal.ok (U256.of_be_bytes (String.sub bytes 32 32)) in
+  let parity = if recovery_id land 1 = 0 then Even else Odd in
+  let signature = Internal.ok (of_r_s ~r ~s ~parity) in
+  normalize_low_s signature
 
 let verify public_key digest signature =
   is_low_s signature

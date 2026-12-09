@@ -106,9 +106,7 @@ let bytes_of_z number =
     Bytes.unsafe_to_string bytes
 
 let address_of_digest digest =
-  match of_bytes (String.sub digest 12 length) with
-  | Ok address -> address
-  | Error _ -> assert false
+  Internal.ok (of_bytes (String.sub digest 12 length))
 
 let create ~sender ~nonce =
   if Z.sign nonce < 0 then invalid_arg "Address.create: negative nonce";

@@ -230,7 +230,7 @@ let rec encode_value : type a. int -> a Abi.ty -> a -> (string, error) result =
       let number = Z.of_int value in
       if Z.sign number < 0 || Z.compare number limit >= 0 then
         Error (Invalid_value { path = "value"; reason = "uint overflow" })
-      else Ok (U256.to_be_bytes (U256.of_z number |> Result.get_ok))
+      else Ok (U256.to_be_bytes (Internal.ok (U256.of_z number)))
   | Abi.Int bits ->
       let limit = Z.shift_left Z.one (bits - 1) in
       let number = I256.to_z value in
@@ -242,7 +242,7 @@ let rec encode_value : type a. int -> a Abi.ty -> a -> (string, error) result =
       let number = Z.of_int value in
       if Z.compare number (Z.neg limit) < 0 || Z.compare number limit >= 0 then
         Error (Invalid_value { path = "value"; reason = "int overflow" })
-      else Ok (I256.to_be_bytes (I256.of_z number |> Result.get_ok))
+      else Ok (I256.to_be_bytes (Internal.ok (I256.of_z number)))
   | Abi.Fixed_bytes length ->
       if String.length value <> length then
         Error
@@ -324,7 +324,7 @@ let domain_separator domain =
 
 let hash_struct descriptor value =
   let+ encoded = encode_struct 0 descriptor.descriptor value in
-  Hash.of_bytes encoded |> Result.get_ok
+  Internal.ok (Hash.of_bytes encoded)
 
 let hash domain descriptor value =
   let* message_hash = hash_struct descriptor value in
@@ -588,26 +588,28 @@ let rec encode_dynamic_value env ~limits ~path ~depth parsed json =
 and encode_dynamic_base env ~limits ~path ~depth base json =
   match base with
   | Custom name ->
-      let* def = find_def env name in
-      let* fields = json_object ~path json in
-      let* type_hash = type_hash_dynamic env name in
-      let* parts =
-        map_result
-          (fun field ->
-            let* value =
-              match List.assoc_opt field.dynamic_field_name fields with
-              | Some value -> Ok value
-              | None ->
-                  Error
-                    (Missing_field
-                       { type_ = name; field = field.dynamic_field_name })
-            in
-            encode_dynamic_value env ~limits
-              ~path:(path ^ "." ^ field.dynamic_field_name)
-              ~depth:(depth + 1) field.dynamic_field_parsed value)
-          def.dynamic_def_fields
-      in
-      Ok (keccak_bytes (Hash.to_bytes type_hash ^ String.concat "" parts))
+      if depth >= limits.max_depth then Error Too_deep
+      else
+        let* def = find_def env name in
+        let* fields = json_object ~path json in
+        let* type_hash = type_hash_dynamic env name in
+        let* parts =
+          map_result
+            (fun field ->
+              let* value =
+                match List.assoc_opt field.dynamic_field_name fields with
+                | Some value -> Ok value
+                | None ->
+                    Error
+                      (Missing_field
+                         { type_ = name; field = field.dynamic_field_name })
+              in
+              encode_dynamic_value env ~limits
+                ~path:(path ^ "." ^ field.dynamic_field_name)
+                ~depth:(depth + 1) field.dynamic_field_parsed value)
+            def.dynamic_def_fields
+        in
+        Ok (keccak_bytes (Hash.to_bytes type_hash ^ String.concat "" parts))
   | Builtin name -> (
       match name with
       | "address" ->

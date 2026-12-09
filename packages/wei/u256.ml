@@ -38,17 +38,22 @@ let parse_hex text =
       let number = Z.of_string_base 16 (String.lowercase_ascii payload) in
       of_z number
 
+(* [2^256 - 1] has 78 decimal digits. Reject longer well-formed input before
+   [Z.of_string] parses an attacker-sized bignum. *)
+let max_decimal_digits = 78
+
 let of_string text =
   if
     String.length text >= 2
     && text.[0] = '0'
     && (text.[1] = 'x' || text.[1] = 'X')
   then parse_hex text
-  else if is_decimal text then
+  else if not (is_decimal text) then Error `Invalid
+  else if String.length text > max_decimal_digits then Error `Out_of_range
+  else
     match of_z (Z.of_string text) with
     | Ok number -> Ok number
     | Error `Out_of_range -> Error `Out_of_range
-  else Error `Invalid
 
 let to_z number = number
 let to_string = Z.to_string

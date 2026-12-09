@@ -258,7 +258,7 @@ let encode_slots slots =
       | Static head -> Buffer.add_string heads head
       | Dynamic tail ->
           Buffer.add_string heads
-            (U256.to_be_bytes (U256.of_int !offset |> Result.get_ok));
+            (U256.to_be_bytes (Internal.ok (U256.of_int !offset)));
           Buffer.add_string tails tail;
           offset := !offset + String.length tail)
     slots;
@@ -266,7 +266,7 @@ let encode_slots slots =
 
 let encode_string_tail value =
   let length = String.length value in
-  U256.to_be_bytes (U256.of_int length |> Result.get_ok)
+  U256.to_be_bytes (Internal.ok (U256.of_int length))
   ^ value
   ^ zeros (padded_length length - length)
 
@@ -275,14 +275,14 @@ let encode_uint bits value =
   let limit = Z.shift_left Z.one bits in
   if Z.sign value < 0 || Z.compare value limit >= 0 then
     Error (Integer_out_of_range { bits; value = Z.to_string value })
-  else Ok (Static (U256.to_be_bytes (U256.of_z value |> Result.get_ok)))
+  else Ok (Static (U256.to_be_bytes (Internal.ok (U256.of_z value))))
 
 let encode_int bits value =
   let* bits = check_bits bits in
   let limit = Z.shift_left Z.one (bits - 1) in
   if Z.compare value (Z.neg limit) < 0 || Z.compare value limit >= 0 then
     Error (Integer_out_of_range { bits; value = Z.to_string value })
-  else Ok (Static (I256.to_be_bytes (I256.of_z value |> Result.get_ok)))
+  else Ok (Static (I256.to_be_bytes (Internal.ok (I256.of_z value))))
 
 let rec encode_slots_of_fields : type r k.
     (r, k) fields -> r -> (slot list, error) result =
@@ -317,7 +317,7 @@ and encode_slot : type a. a ty -> a -> (slot, error) result =
       let* slots = map_result (encode_slot element) value in
       Ok
         (Dynamic
-           (U256.to_be_bytes (U256.of_int (List.length value) |> Result.get_ok)
+           (U256.to_be_bytes (Internal.ok (U256.of_int (List.length value)))
            ^ encode_slots slots))
   | Fixed_array (count, element) ->
       if List.length value <> count then
@@ -389,10 +389,7 @@ let offset_of_word data ~offset ~limit =
               Error (Invalid_offset offset)
           | Some value -> Ok value))
 
-let u256_of_word bytes =
-  match U256.of_be_bytes bytes with
-  | Ok value -> value
-  | Error _ -> assert false
+let u256_of_word bytes = Internal.ok (U256.of_be_bytes bytes)
 
 let bool_of_word bytes =
   match U256.of_be_bytes bytes with
@@ -406,7 +403,7 @@ let decode_uint bits bytes =
   let limit = Z.shift_left Z.one bits in
   if Z.compare value limit >= 0 then
     Error (Integer_out_of_range { bits; value = Z.to_string value })
-  else Ok (U256.of_z value |> Result.get_ok)
+  else Ok (Internal.ok (U256.of_z value))
 
 let decode_int bits bytes =
   match I256.of_be_bytes bytes with
@@ -713,7 +710,7 @@ let indexed_topic ty value =
   match encode ty value with
   | Error _ as error -> error
   | Ok encoding ->
-      if is_value_type ty then Ok (Hash.of_bytes encoding |> Result.get_ok)
+      if is_value_type ty then Ok (Internal.ok (Hash.of_bytes encoding))
       else Ok (Keccak.hash encoding)
 
 (* Standard revert data. *)
@@ -730,11 +727,8 @@ let error_selector =
 let panic_selector =
   String.sub (Hash.to_bytes (Keccak.hash "Panic(uint256)")) 0 4
 
-let encode_reason message =
-  error_selector ^ (encode String message |> Result.get_ok)
-
-let encode_panic code =
-  panic_selector ^ (encode (Uint 256) code |> Result.get_ok)
+let encode_reason message = error_selector ^ Internal.ok (encode String message)
+let encode_panic code = panic_selector ^ Internal.ok (encode (Uint 256) code)
 
 let equal_revert left right =
   match (left, right) with
