@@ -66,9 +66,13 @@ a mismatch fails once at startup.
 1. `POST /siwe/nonce` stores a 128-bit random nonce and its creation time in the
    Camavel session under `_wei_camavel.siwe.pending`.
 2. The browser signs the canonical message that names that nonce.
-3. `POST /siwe/verify` consumes the pending state before any check, so a replay
-   cannot try again. It verifies the domain, URI, chain id, nonce, issued-at,
-   expiration, and not-before fields, then the signature.
+3. `POST /siwe/verify` reads the pending state, rejects an expired nonce, and
+   atomically claims the nonce in the application's server-side claim store
+   before parsing the message or checking its signature. The claim has
+   set-if-absent semantics and a TTL, so a captured pre-login cookie, message,
+   and signature cannot be replayed, including two concurrent verifies. It then
+   verifies the domain, URI, chain id, nonce, issued-at, expiration, and
+   not-before fields, and the signature.
 
 Ordinary signatures go through `Wei.Siwe.verify`. A recovery mismatch or an
 unparseable signature falls back to `Wei_eio.Eip1271.verify`, which calls
@@ -85,10 +89,13 @@ owns the wallet; an unlinked wallet is rejected. Wallet-only registration waits
 for a Camavel principal model that makes the email optional. Placeholder emails
 are deliberately not invented.
 
-The application supplies `accounts`, because only it knows its tables and
-transaction boundaries. The `Wei_eio` module takes the pending nonce time and
-the current time as values, so the overlay owns the clock and the network stays
-injected.
+The application supplies `accounts` and the required `claim_nonce` callback,
+because only it knows its tables and transaction boundaries. The claim store
+must be server-side and atomic: a mutex-guarded table is enough for one process,
+and a unique nonce key with `ON CONFLICT DO NOTHING` supports several. There is
+no session-only fallback; a missing or failing store rejects the login. The
+`Wei_eio` module takes the pending nonce time and the current time as values, so
+the overlay owns the clock and the network stays injected.
 
 ## Event indexer
 

@@ -97,6 +97,13 @@ gates in `docs/knowledge/release-gates.md`.
   domain, URI, chain, nonce, and time-window checks, key recovery, EIP-1271
   contract-wallet verification, wallet linking to an existing account, and
   session regeneration. Wallet-only registration is not implemented.
+- Fixed the gate 6 SIWE replay finding. Verification now atomically claims the
+  nonce in a required `claim_nonce` callback with set-if-absent semantics and a
+  TTL before any message check, so a captured pre-login cookie, message, and
+  signature cannot be replayed during the nonce TTL, including two concurrent
+  verifies. A claim store error fails closed. The tests cover sequential and
+  concurrent replays with the cookie, in-memory, SQLite, and PostgreSQL
+  database session stores.
 - Added `Wei_eio.Siwe` challenge verification, `Wei_eio.Eip1271` provider calls
   for `isValidSignature(bytes32,bytes)`, and `Wei_eio.Reorg` for the canonical
   cursor check and orphaned parent walk.

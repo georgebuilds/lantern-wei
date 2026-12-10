@@ -28,6 +28,11 @@ the four packages now has an `odoc` comment, the read-only
   `Mirage_crypto_rng`; `wss://` shares the transport's TLS setup and IP-literal
   rejection. The client stays in `wei_eio`; extraction to a second `lantern`
   package is deferred until a second real consumer exists.
+- Fixed the [SIWE](camavel-overlay.md) nonce replay finding: verification now
+  atomically claims the nonce through a required server-side `claim_nonce`
+  callback with set-if-absent semantics and a TTL before any message check. A
+  claim failure fails closed, and tests cover sequential and concurrent replays
+  with cookie, in-memory, SQLite, and PostgreSQL database session stores.
 - Added [WebSocket subscriptions](watchers.md): `Wei.Subscription` and
   `Rpc.Subscribe`/`Rpc.Unsubscribe` codecs for `newHeads` and `logs`, optional
   `~websocket` endpoints on `Watch.blocks` and `Watch.logs`, reconnects with

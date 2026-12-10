@@ -60,8 +60,16 @@ let login_with_linked_wallet () =
           ~client:
             (Siwe.Client.of_fun (fun ~address:_ ~digest:_ ~signature:_ ->
                  Alcotest.fail "an EOA login must not use EIP-1271"))
-          ~accounts:(accounts ()) ~domain:"app.example.com"
-          ~uri:"https://app.example.com/siwe" ~chain_id:Z.one ()
+          ~accounts:(accounts ())
+          ~claim_nonce:
+            (let claimed = Hashtbl.create 1 in
+             fun ~nonce ~expires_at_s:_ ->
+               if Hashtbl.mem claimed nonce then Ok false
+               else (
+                 Hashtbl.add claimed nonce ();
+                 Ok true))
+          ~domain:"app.example.com" ~uri:"https://app.example.com/siwe"
+          ~chain_id:Z.one ()
       in
       let session =
         harness.env.sessions.Session.Store.load_or_create ~clock
