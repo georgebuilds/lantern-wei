@@ -33,15 +33,20 @@ version and build.
 
 The release path includes pinned `ethereum/tests` subsets with an explicit
 skip list, an Anvil differential suite for transaction types 0, 1, 2, and 4, a
-61-entry public decoder fuzz harness, and a nightly `ocaml-evm` crosscheck. The
+63-entry public decoder fuzz harness, and a nightly `ocaml-evm` crosscheck. The
 seven release gates are tracked in `docs/knowledge/release-gates.md`. At
 preparation time the fuzzing total is 60 seconds, so gate 3 is still open.
+
+The independent gate 6 review found five confirmed findings, including a
+release blocker in the EIP-1271 selector and return-value handling. The release
+is blocked until the security fixes merge and the reviewer re-confirms.
 
 ## Security status
 
 **This release is unaudited.** Do not use it to protect production keys or real
-funds. The first release requires an independent review of the signing, RLP,
-ABI, and SIWE code, and 24 hours of accumulated decoder fuzzing without a
+funds. The independent review of the signing, RLP, ABI, and SIWE code found five
+confirmed findings, so this preparation is not a release candidate. The first
+release also requires 24 hours of accumulated decoder fuzzing without a
 failure. See `SECURITY.md` for the threat model and reporting instructions.
 
 ## Installation

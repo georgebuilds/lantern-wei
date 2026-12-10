@@ -3,6 +3,12 @@
 This procedure prepares the `wei`, `wei_eio`, and `wei_ppx` release. It is
 written for the `0.1.0` release but applies to later lockstep versions.
 
+**Current status: blocked.** The independent gate 6 review found five confirmed
+findings, including a release blocker in EIP-1271 handling, and the gate 3
+fuzzing total is 60 seconds of the required 24 hours. Do not run the tagging,
+publishing, or opam commands below until the security fixes merge, the reviewer
+re-confirms, and the fuzzing total reaches 24 hours.
+
 ## Preconditions
 
 All seven gates in `docs/knowledge/release-gates.md` must hold. The release
