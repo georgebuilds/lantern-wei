@@ -2,6 +2,11 @@
 
 ## 2026-12-09
 
+- Prepared the `0.1.0` release: the shared version is `0.1.0` in `dune-project`,
+`wei`, `wei_eio`, and `wei_ppx` release together, `CHANGELOG.md` has the 0.1.0
+section, `RELEASE_NOTES.md` has the user-facing notes, and `RELEASE.md` records
+the annotated-tag, dune-release, GitHub, and opam commands. No tag, release, or
+submission was created; the seven gates are still pending.
 - Added the documentation and release-preparation work: every public value in
 the four packages now has an `odoc` comment, the read-only
 [token balance example](example-app.md) builds with the overlay, and the

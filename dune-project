@@ -4,6 +4,8 @@
 
 (name lantern-wei)
 
+(version 0.1.0)
+
 (generate_opam_files true)
 
 ; A package may only use the libraries that it lists, so the package boundary

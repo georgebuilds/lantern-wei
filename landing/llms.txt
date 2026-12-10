@@ -102,6 +102,8 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 - A nightly `reuna-labs/ocaml-evm` crosscheck compares hex, quantities, addresses, U256, hashes, Keccak, and ABI types, selectors, encoding, and decoding.
 - `SECURITY.md` contains the threat model and the unaudited notice. The library is unaudited and must not be used for production keys or real funds before an independent review.
 
+Release preparation: the shared version is `0.1.0`, the changelog is `CHANGELOG.md`, the user-facing notes are `RELEASE_NOTES.md`, and the annotated-tag, dune-release, GitHub, and opam commands are in `RELEASE.md`. No tag or opam submission exists yet.
+
 ## Quick start
 
 Requirements: opam, OCaml 5.2 or later, Dune 3.17 or later, and a system `libsecp256k1` built with the recovery, extrakeys, and schnorr-sig modules. Ubuntu 24.04's `libsecp256k1-dev` 0.2.0 works, as does Homebrew's current release.

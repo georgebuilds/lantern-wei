@@ -5,7 +5,8 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: M7 in progress.** M1 through M6 and M3b are complete. The `wei`
+> **Status: 0.1.0 prepared, release gates pending.** M1 through M6 and M3b are
+> complete. The `wei`
 > package implements
 > Keccak-256, hex, hashes, EIP-55 addresses, U256 and I256, units, RLP,
 > secp256k1 signatures, a typed ABI codec, contract ABI JSON, transaction
@@ -236,6 +237,10 @@ also exercises generated bindings end to end, so it needs the corpus build:
 ```sh
 PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe
 ```
+
+Release preparation is documented in [`RELEASE.md`](RELEASE.md), with the
+user-facing notes in [`RELEASE_NOTES.md`](RELEASE_NOTES.md). The tag, GitHub
+release, and opam submission wait for the seven gates.
 
 The TypeScript check needs Node and the pinned viem dependency:
 
