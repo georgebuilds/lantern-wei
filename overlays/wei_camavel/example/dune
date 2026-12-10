@@ -1,0 +1,11 @@
+(executable
+ (name token_balance)
+ (libraries
+  wei
+  wei_eio
+  camavel_http
+  camavel_html
+  eio
+  eio_main
+  uri
+  zarith))

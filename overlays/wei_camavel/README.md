@@ -15,7 +15,11 @@ to opam until Camavel is.
   for each codec.
 - `Wei_camavel.Config`: `WEI_RPC_URLS`, `WEI_CHAIN_ID`, `WEI_SIWE_DOMAIN`, and
   the optional keystore-file signer configuration.
-- SIWE sessions and the event indexer follow in later M6 changes.
+- `Wei_camavel.Siwe`: single-use SIWE sessions with linked-wallet login.
+- `Wei_camavel.Indexer`: a reorg-aware, exactly-once event indexer.
+- `example/token_balance.ml`: a read-only Camavel page that shows an ERC-20
+  balance through `Wei_eio.Provider.read`. See its
+  [README](example/README.md) for the Anvil recipe.
 
 ## Configuration
 

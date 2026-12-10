@@ -5,6 +5,8 @@ type options = {
 }
 
 val default_options : string -> options
+(** [default_options module_name] uses [module_name] as the OCaml module and
+    file base name. *)
 
 val generate :
   options -> Abi_source.t -> (string * string, Bindgen_error.t) result

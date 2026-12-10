@@ -26,19 +26,26 @@ type expectation = {
   skew_s : float;  (** The allowed clock skew in seconds. *)
 }
 
+(** The reason a challenge was rejected. *)
 type error =
   | Domain_mismatch of { expected : string; actual : string }
+      (** The message domain is not the expected authority. *)
   | Uri_mismatch of { expected : string; actual : string }
+      (** The message URI is not the expected URI. *)
   | Chain_mismatch of { expected : string; actual : string }
-  | Nonce_mismatch
-  | Issued_in_future
-  | Expired_message
-  | Not_yet_valid
-  | Stale_message
-  | Invalid_signature
+      (** The message chain id is not the expected chain. *)
+  | Nonce_mismatch  (** The message nonce is not the pending nonce. *)
+  | Issued_in_future  (** The issue time is after the current time plus skew. *)
+  | Expired_message  (** The expiration time has passed. *)
+  | Not_yet_valid  (** The not-before time is still in the future. *)
+  | Stale_message  (** The message predates the nonce issue time. *)
+  | Invalid_signature  (** Recovery did not yield the message address. *)
   | Signature_check_failed of Error.t
+      (** The EIP-1271 callback failed with a provider or decode error. *)
 
 val pp_error : Format.formatter -> error -> unit
+(** [pp_error formatter error] prints a human-readable description. *)
+
 val error_to_string : error -> string
 
 val error_code : error -> string

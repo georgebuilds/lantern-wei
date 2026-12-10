@@ -2,6 +2,7 @@ open Wei
 
 (** Errors reported by the binding generator. *)
 
+(** A generator error. *)
 type t =
   | Io of { path : string; message : string }
   | Json of { path : string; message : string }

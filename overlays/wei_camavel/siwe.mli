@@ -29,6 +29,7 @@ type error =
   | Account_store_error of string
 
 val pp_error : Format.formatter -> error -> unit
+(** [pp_error formatter error] prints a human-readable description. *)
 
 val error_to_string : error -> string
 (** [error_to_string] is a human-readable diagnostic. It never includes a

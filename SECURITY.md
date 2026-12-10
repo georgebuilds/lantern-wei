@@ -5,16 +5,21 @@ messages, encodes and decodes ABI data and transactions, and handles secret
 keys in memory. Mistakes in this code can lose funds, so read this page before
 using it with valuable keys.
 
-## Status: unaudited
+## Status: unaudited, pre-release
 
-**No independent security review has been completed.** The library is at a
-pre-release milestone. The M1 and M2 code has extensive unit, property, and
-conformance tests, and its public decoders are fuzzed nightly, but tests are
-not a substitute for a review of the signing, RLP, ABI, and SIWE code.
+**This library is unaudited and has no published release. Do not use it to
+protect production keys or real funds.**
 
-Release gates require an independent reviewer to read those modules before the
-first `0.1.0` release. Until then, treat every result as a candidate, not as a
-guarantee, and run against a testnet first.
+No independent security review has been completed. The library has extensive
+unit, property, conformance, differential, and fuzzing tests, but tests are not
+a substitute for a review of the signing, RLP, ABI, and SIWE code. The first
+`0.1.0` release requires an independent reviewer to read those modules, and it
+requires 24 hours of accumulated decoder fuzzing without a failure. Neither
+condition has been met at the time of this writing.
+
+The seven release gates and their current evidence are recorded in
+`docs/knowledge/release-gates.md`. Until every gate holds, treat every result
+as a candidate, not as a guarantee, and run against a testnet first.
 
 ## Supported versions
 

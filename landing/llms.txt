@@ -15,6 +15,7 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 - **M4 — merged.** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
 - **M5 — merged.** The payload-based `Wei.Signer` interface, the deterministic `Wei.Local_signer`, the keystore v3 sublibrary, and the `Wei.Kms` DER and parity helpers.
 - **M6 — complete.** The optional `wei_camavel` overlay has contract codecs, startup configuration, Sign-In with Ethereum, and a reorg-aware event indexer with PostgreSQL and SQLite cursors. A sample application test logs in with a linked wallet and survives an indexer restart and reorganization.
+- **M7 — in progress.** The conformance fixtures have an explicit skip list, the Anvil suite covers transaction types 0, 1, 2, and 4, every public decoder has a fuzz entry, the nightly `ocaml-evm` crosscheck runs in an isolated switch, and the read-only Camavel token balance example is buildable. Release preparation is not complete: the tag, GitHub release, and opam submission wait for all seven gates.
 - **opam — not published.** There is no `opam install wei` flow yet. Build from source.
 
 ## Packages
@@ -92,6 +93,14 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 - `Wei_eio.Siwe` holds the challenge checks, `Wei_eio.Eip1271` makes the provider-backed `isValidSignature(bytes32,bytes)` call, and `Wei_eio.Reorg` walks the orphaned chain to the last common block.
 - `Wei_camavel.Indexer` keeps one cursor per contract and event, ships PostgreSQL and SQLite migrations, enqueues bounded durable jobs from a `Without_overlapping` cron task, applies events and moves the cursor in one transaction, follows up with `available_at`, indexes finalized blocks by default, and calls `on_revert` on a reorganization.
 - A sample application test logs in with a linked wallet, then survives an indexer restart and reorganization.
+
+## Testing and release evidence
+
+- The `ethereum/tests` RLP, transaction, ABI, and keystore fixtures are pinned subsets with their MIT licenses. `packages/wei/test/fixtures/CONFORMANCE.md` is the explicit skip list.
+- The Anvil differential job submits signed transaction types 0, 1, 2, and 4 and compares the node transaction, sender, access list, authorization list, hash, and receipt.
+- The public decoder fuzz harness has 63 entries. A one-second smoke run is part of `dune runtest`; the nightly workflow runs a one-hour budget and accumulates successful time toward the 24 hours required by release gate 3.
+- A nightly `reuna-labs/ocaml-evm` crosscheck compares hex, quantities, addresses, U256, hashes, Keccak, and ABI types, selectors, encoding, and decoding.
+- `SECURITY.md` contains the threat model and the unaudited notice. The library is unaudited and must not be used for production keys or real funds before an independent review.
 
 ## Quick start
 

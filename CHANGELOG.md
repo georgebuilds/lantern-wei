@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### M7 documentation and examples
+
+- Documented every public value in `wei`, `wei_eio`, `wei_ppx`, and
+  `wei_camavel` so `dune build @doc` is clean.
+- Added the read-only Camavel token balance example in
+  `overlays/wei_camavel/example`, built by the overlay CI job, with an Anvil
+  run recipe and recorded evidence.
+- Updated the root README, `llms.txt`, package guides, and the knowledge
+  bundle for the conformance, fuzzing, crosscheck, example, and release-gate
+  surfaces.
+- Reviewed the `SECURITY.md` threat model and made the unaudited, pre-release
+  notice explicit for gate 7.
+- Verified the dependency lower bounds in the OCaml 5.2 `wei-lower` switch.
+
 ### M7 conformance and fuzzing
 
 - Expanded the Anvil differential suite to submit and compare transaction types

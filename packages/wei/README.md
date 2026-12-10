@@ -3,6 +3,10 @@
 The pure Ethereum core for OCaml: primitives, ABI, transactions, messages,
 signers, and signing.
 
+M7 adds the documentation pass, the explicit conformance skip list, the
+63-entry public decoder fuzz harness, and the nightly `ocaml-evm` crosscheck.
+The package is still unaudited; see the repository `SECURITY.md`.
+
 M1 provides the primitives: Keccak-256, hex, hashes, EIP-55 addresses, U256 and
 I256, units, RLP, and secp256k1 signatures. M2 adds the typed ABI codec,
 contract ABI JSON, transaction envelopes through EIP-7702, EIP-191 and EIP-712
@@ -14,4 +18,6 @@ bindings. M5 adds the payload-based `Signer` interface, `Local_signer`, the
 must not perform IO or depend on Eio, Lwt, or Camavel.
 
 See the [repository README](../../README.md) for the system libsecp256k1
-requirement and the development checks.
+requirement, the development checks, the conformance skip policy, and the
+release gates. The public API is documented with `odoc`; build it with
+`dune build @doc`.

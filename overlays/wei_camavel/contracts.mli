@@ -12,7 +12,10 @@
     string, because a JSON number loses precision above 2^53. *)
 
 module Wire = Camavel_shared.Contract.Wire
+(** The Camavel wire codec module. *)
+
 module Contract = Camavel_shared.Contract
+(** The Camavel contract module. *)
 
 val address : Wei.Address.t Contract.t
 (** [address] encodes {!Wei.Address.t} as an EIP-55 checksummed string. *)

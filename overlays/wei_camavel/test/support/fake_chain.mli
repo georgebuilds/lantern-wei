@@ -1,9 +1,13 @@
 (** A fake canonical chain with retained orphaned blocks, for indexer tests. *)
 
 type block
+(** A block retained by the fake chain. *)
+
 type t
+(** A fake canonical chain. *)
 
 val create : unit -> t
+(** [create ()] is an empty chain. *)
 
 val set_chain :
   t ->
@@ -23,4 +27,7 @@ val address : int -> Wei.Address.t
 (** A deterministic test address. *)
 
 val number : block -> int64
+(** [number block] is the block number. *)
+
 val hash : block -> Wei.Hash.t
+(** [hash block] is the block hash. *)
