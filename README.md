@@ -5,9 +5,8 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: 0.1.0 prepared, release gates pending.** M1 through M6 and M3b are
-> complete. The `wei`
-> package implements
+> **Status: 0.1.0 prepared, release blocked.** M1 through M6 and M3b are
+> complete. The `wei` package implements
 > Keccak-256, hex, hashes, EIP-55 addresses, U256 and I256, units, RLP,
 > secp256k1 signatures, a typed ABI codec, contract ABI JSON, transaction
 > envelopes through EIP-7702, EIP-191 and EIP-712 message hashing, EIP-4361
@@ -24,7 +23,10 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 > Camavel overlay has contract codecs, configuration, Sign-In with Ethereum,
 > and a reorg-aware event indexer. M7 adds the conformance and fuzzing suites,
 > the documentation and example application, and release preparation. Nothing
-> is published on opam yet, and the library is unaudited.
+> is published on opam yet, and the library is unaudited. The independent gate 6
+> review found five confirmed findings, so the release is blocked until the
+> security fixes merge and the reviewer re-confirms. Gate 3 also remains open at
+> 60 seconds of accumulated fuzzing.
 
 ## Packages
 

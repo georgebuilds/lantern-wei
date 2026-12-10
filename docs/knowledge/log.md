@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- Recorded the independent gate 6 review failure: five confirmed findings,
+  including a release blocker in EIP-1271 selector and return-value handling.
+  The release stays blocked until the security-fix workstream merges and the
+  reviewer re-confirms. No tag, GitHub release, or opam submission was created.
 - Prepared the `0.1.0` release: the shared version is `0.1.0` in `dune-project`,
 `wei`, `wei_eio`, and `wei_ppx` release together, `CHANGELOG.md` has the 0.1.0
 section, `RELEASE_NOTES.md` has the user-facing notes, and `RELEASE.md` records

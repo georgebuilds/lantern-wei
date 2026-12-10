@@ -15,6 +15,9 @@ gates in `docs/knowledge/release-gates.md`.
 - Kept `wei_camavel` out of the 0.1.0 release until Camavel is in opam.
 - Verified the nightly fuzz and `ocaml-evm` crosscheck workflows by manual
   dispatch; the fuzz run contributed 60 seconds to the gate 3 total.
+- Recorded the independent gate 6 review findings (F1 through F5) and marked
+  the release blocked. The security fixes are owned separately; no tag, GitHub
+  release, or opam submission was created.
 
 ### M7 documentation and examples
 
