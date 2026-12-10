@@ -40,8 +40,9 @@ carries the total across runs with the GitHub Actions cache. A failed run exits
 before the total is updated, so it does not count. The workflow also writes the
 current total to its step summary and uploads it as an artifact.
 
-The budget starts at zero when this workflow is first merged. Gate 3 is **not
-met** until 24 successful hours have accumulated. The release pull request must
+The budget starts at zero when this workflow is first merged and was 60 seconds
+after the manual verification run on 2026-12-10. Gate 3 is **not met** until 24
+successful hours have accumulated. The release pull request must
 report the actual accumulated total; it must not describe the gate as met
 before that total reaches 24 hours.
 

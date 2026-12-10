@@ -34,7 +34,8 @@ version and build.
 The release path includes pinned `ethereum/tests` subsets with an explicit
 skip list, an Anvil differential suite for transaction types 0, 1, 2, and 4, a
 61-entry public decoder fuzz harness, and a nightly `ocaml-evm` crosscheck. The
-seven release gates are tracked in `docs/knowledge/release-gates.md`.
+seven release gates are tracked in `docs/knowledge/release-gates.md`. At
+preparation time the fuzzing total is 60 seconds, so gate 3 is still open.
 
 ## Security status
 

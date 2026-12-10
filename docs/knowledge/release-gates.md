@@ -17,7 +17,7 @@ evidence.
 | --- | --- | --- | --- |
 | 1 | Every conformance fixture passes, or is in a skip list with a reason | Met | [`conformance.md`](conformance.md) and `packages/wei/test/fixtures/CONFORMANCE.md` |
 | 2 | The differential suite agrees with Anvil for types 0, 1, 2, and 4 | Met | [`differential.md`](differential.md) and the `anvil` CI job |
-| 3 | Every public decoder accumulates 24 hours of fuzzing without a failure | Not met | 0 h accumulated when 0.1.0 was prepared; the nightly workflow starts after merge. See [`fuzzing.md`](fuzzing.md) |
+| 3 | Every public decoder accumulates 24 hours of fuzzing without a failure | Not met | 60 s (0.02 h) accumulated by a manual workflow verification on 2026-12-10; the nightly runs continue from that total. See [`fuzzing.md`](fuzzing.md) |
 | 4 | Every public value is documented and `odoc` builds without warnings | Met | The documentation pass added comments to every public value; `dune build @doc` passes in CI |
 | 5 | The dependency lower bounds build | Pending | The local OCaml 5.2 `wei-lower` switch builds and tests; the `oldest-deps` CI job must also be green on the release commit |
 | 6 | An independent reviewer reads signing, RLP, ABI, and SIWE | Not met | No independent review report is recorded yet |
@@ -29,7 +29,8 @@ to the total. Gate 6 needs a person, not a test. Gate 5 needs a clean switch
 with the lower bounds pinned and must be green on the release commit.
 
 The release pull request reports the actual accumulated fuzzing time and must
-not claim gate 3 before 24 hours. The tag and the opam submission wait for the
+not claim gate 3 before 24 hours. At preparation time the total is 60 seconds
+from one manual workflow run. The tag and the opam submission wait for the
 coordinator's confirmation that all seven gates hold.
 
 ## Release preparation

@@ -13,6 +13,8 @@ gates in `docs/knowledge/release-gates.md`.
 - Added `RELEASE_NOTES.md` and `RELEASE.md` with the annotated-tag,
   `dune-release`, GitHub release, and opam submission commands.
 - Kept `wei_camavel` out of the 0.1.0 release until Camavel is in opam.
+- Verified the nightly fuzz and `ocaml-evm` crosscheck workflows by manual
+  dispatch; the fuzz run contributed 60 seconds to the gate 3 total.
 
 ### M7 documentation and examples
 
