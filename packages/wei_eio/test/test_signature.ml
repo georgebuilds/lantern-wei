@@ -60,12 +60,21 @@ let signature = String.make 65 '\001'
 
 let expected_call =
   match
-    Abi.encode_call ~selector:"0x1626ba7e"
+    Abi.encode_call ~selector:"\x16\x26\xba\x7e"
       Abi.[ Fixed_bytes 32; Bytes ]
       (Hash.to_bytes digest) signature
   with
   | Ok data -> data
   | Error error -> Alcotest.failf "encode: %a" Abi.pp_error error
+
+let test_literal_selector () =
+  Alcotest.(check string)
+    "the selector is the four raw bytes 0x1626ba7e" "0x1626ba7e"
+    (Hex.encode (String.sub expected_call 0 4));
+  Alcotest.(check bool)
+    "the calldata does not start with the ASCII string 0x1626ba7e" false
+    (String.length expected_call >= 10
+    && String.equal (String.sub expected_call 0 10) "0x1626ba7e")
 
 let call_data body =
   match request_params body with
@@ -89,12 +98,55 @@ let test_magic_value () =
          Wei_eio.Eip1271.verify provider ~address:contract ~digest ~signature
        with
       | Ok true -> ()
-      | Ok false -> Alcotest.fail "the magic value should be accepted"
+      | Ok false ->
+          Alcotest.fail
+            "a 32-byte magic value followed by zero padding should be accepted"
       | Error error -> Alcotest.failf "verify: %a" Error.pp error);
       Alcotest.(check (option string))
         "calldata"
         (Some (Hex.encode expected_call))
         !seen
+
+let test_echoed_input () =
+  let transport = mock (fun body -> result body (`String (call_data body))) in
+  match Wei_eio.Provider.create transport with
+  | Error error -> Alcotest.failf "provider: %a" Error.pp error
+  | Ok provider -> (
+      match
+        Wei_eio.Eip1271.verify provider ~address:contract ~digest ~signature
+      with
+      | Ok false -> ()
+      | Ok true ->
+          Alcotest.fail
+            "echoed calldata longer than 32 bytes must not be accepted"
+      | Error error -> Alcotest.failf "verify: %a" Error.pp error)
+
+let test_nonzero_padding () =
+  let transport =
+    mock (fun body -> result body (`String ("0x1626ba7e" ^ String.make 56 'f')))
+  in
+  match Wei_eio.Provider.create transport with
+  | Error error -> Alcotest.failf "provider: %a" Error.pp error
+  | Ok provider -> (
+      match
+        Wei_eio.Eip1271.verify provider ~address:contract ~digest ~signature
+      with
+      | Ok false -> ()
+      | Ok true ->
+          Alcotest.fail "a magic value with non-zero padding must be rejected"
+      | Error error -> Alcotest.failf "verify: %a" Error.pp error)
+
+let test_short_magic () =
+  let transport = mock (fun body -> result body (`String "0x1626ba7e")) in
+  match Wei_eio.Provider.create transport with
+  | Error error -> Alcotest.failf "provider: %a" Error.pp error
+  | Ok provider -> (
+      match
+        Wei_eio.Eip1271.verify provider ~address:contract ~digest ~signature
+      with
+      | Ok false -> ()
+      | Ok true -> Alcotest.fail "a four-byte return value must not be accepted"
+      | Error error -> Alcotest.failf "verify: %a" Error.pp error)
 
 let test_other_value () =
   let transport =
@@ -148,7 +200,11 @@ let () =
     [
       ( "eip1271",
         [
+          Alcotest.test_case "literal selector" `Quick test_literal_selector;
           Alcotest.test_case "magic value" `Quick test_magic_value;
+          Alcotest.test_case "echoed input" `Quick test_echoed_input;
+          Alcotest.test_case "non-zero padding" `Quick test_nonzero_padding;
+          Alcotest.test_case "short magic value" `Quick test_short_magic;
           Alcotest.test_case "other return value" `Quick test_other_value;
           Alcotest.test_case "revert is false" `Quick test_revert_is_false;
           Alcotest.test_case "transport error" `Quick test_transport_error;

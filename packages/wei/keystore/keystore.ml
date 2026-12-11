@@ -28,6 +28,7 @@ type limits = {
   max_ciphertext : int;
   max_salt : int;
   max_kdf_memory : int;
+  max_scrypt_rp_memory : int;
   max_pbkdf2_iterations : int;
   max_scrypt_p : int;
 }
@@ -39,6 +40,7 @@ let default_limits =
     max_ciphertext = 1024;
     max_salt = 1024;
     max_kdf_memory = 256 lsl 20;
+    max_scrypt_rp_memory = 1 lsl 20;
     max_pbkdf2_iterations = 10_000_000;
     max_scrypt_p = 16;
   }
@@ -251,7 +253,20 @@ let validate_scrypt limits (params : scrypt) =
                Printf.sprintf "memory exceeds the limit of %d bytes"
                  limits.max_kdf_memory;
            })
-    else validate_salt limits "kdfparams.salt" params.salt
+    else
+      let rp_memory =
+        Z.mul (Z.of_int 128) (Z.mul (Z.of_int params.r) (Z.of_int params.p))
+      in
+      if Z.compare rp_memory (Z.of_int limits.max_scrypt_rp_memory) > 0 then
+        Error
+          (Unsupported_kdf_params
+             {
+               kdf = "scrypt";
+               reason =
+                 Printf.sprintf "128 * r * p exceeds the limit of %d bytes"
+                   limits.max_scrypt_rp_memory;
+             })
+      else validate_salt limits "kdfparams.salt" params.salt
 
 let validate_pbkdf2 limits (params : pbkdf2) =
   if params.dklen <> 32 then
@@ -335,6 +350,7 @@ let validate_limits limits =
   if
     limits.max_bytes < 0 || limits.max_depth < 0 || limits.max_ciphertext < 0
     || limits.max_salt < 0 || limits.max_kdf_memory < 0
+    || limits.max_scrypt_rp_memory < 0
     || limits.max_pbkdf2_iterations < 0
     || limits.max_scrypt_p < 0
   then invalid_arg "Keystore: limits must not be negative"

@@ -80,7 +80,7 @@ The `wei` package currently exports:
 - `Wei.Siwe`: strict EIP-4361 formatting, parsing, hashing, signing, and
   signature verification.
 - `Wei.Block`, `Wei.Log`, and `Wei.Receipt`: pure block, log, and receipt
-  values with bounded JSON decoding.
+  values with strict JSON decoding.
 - `Wei.Rpc`: a typed JSON-RPC request GADT and pure encoders and decoders for
   chain, state, fee, call, transaction, receipt, log, block, and subscription
   methods. `Wei.Rpc.Call`, `Wei.Rpc.Transaction`, and `Wei.Rpc.Fee_history`
@@ -116,7 +116,8 @@ The `wei` package currently exports:
   nonce, and time-window checks, key recovery, and an injected EIP-1271
   fallback.
 - `Wei_eio.Eip1271`: a provider-backed `isValidSignature(bytes32,bytes)` call
-  that accepts only the EIP-1271 magic value and treats a revert as false.
+  that sends the raw four-byte selector, accepts only the 32-byte magic value
+  followed by 28 zero bytes, and treats a revert as false.
 - `Wei_eio.Reorg`: canonical cursor check plus an orphaned parent walk that
   returns the reverted blocks newest first and the last common block.
 - `wei-bindgen`: the `ocaml` subcommand generates typed calls, event modules,

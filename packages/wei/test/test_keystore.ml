@@ -71,6 +71,30 @@ let expect_any_error label = function
   | Error _ -> ()
   | Ok _ -> Alcotest.failf "%s: accepted" label
 
+let keystore_json ~n ~r ~p =
+  Printf.sprintf
+    {|{"version":3,"crypto":{"cipher":"aes-128-ctr","cipherparams":{"iv":"%s"},"ciphertext":"%s","kdf":"scrypt","kdfparams":{"n":%d,"r":%d,"p":%d,"dklen":32,"salt":"00"},"mac":"%s"}}|}
+    (String.make 32 '0') (String.make 64 '0') n r p (String.make 64 '0')
+
+let test_scrypt_parallel_memory () =
+  (match Keystore.of_string (keystore_json ~n:262144 ~r:8 ~p:1) with
+  | Ok _ -> ()
+  | Error error ->
+      Alcotest.failf "the common geth scrypt parameters were rejected: %a"
+        Keystore.pp_error error);
+  let started = Sys.time () in
+  (match Keystore.of_string (keystore_json ~n:2 ~r:(1 lsl 20) ~p:15) with
+  | Error (Keystore.Unsupported_kdf_params { kdf = "scrypt"; reason = _ }) -> ()
+  | Error error ->
+      Alcotest.failf "n=2, r=2^20, p=15: unexpected error: %a" Keystore.pp_error
+        error
+  | Ok _ ->
+      Alcotest.fail
+        "n=2, r=2^20, p=15 was accepted even though 128*r*p is 1920 MiB");
+  Alcotest.(check bool)
+    "the rejection happens during parsing, before any KDF work" true
+    (Sys.time () -. started < 1.0)
+
 let test_vectors () =
   let fixture = json_of_file "fixtures/keystoretests/basic_tests.json" in
   match fixture with
@@ -341,4 +365,5 @@ let tests =
     Alcotest.test_case "Crypto spelling" `Slow test_crypto_spelling;
     Alcotest.test_case "round trip" `Slow test_round_trip;
     Alcotest.test_case "limits" `Quick test_limits;
+    Alcotest.test_case "scrypt r * p memory" `Quick test_scrypt_parallel_memory;
   ]
