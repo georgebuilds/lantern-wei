@@ -7,8 +7,9 @@
   with zero padding, with literal calldata, echoed-input, non-zero-padding,
   short-return, and Anvil wallet tests.
 - Bounded [EIP-712](messages.md) encoding: type hashes are cached once per
-  document, custom types resolve to definition indices at parse time, and
-  array dimensions are capped and reversed once at parse time.
+  document, custom types and fields resolve through indices, and the type
+  graph is validated in one pass. Array dimensions are capped and reversed
+  once at parse time.
 - Hardened the [keystore](signers.md) scrypt check with a separate `128 * r * p`
   working-memory limit, and corrected the security claims in `SECURITY.md`, the
   README, and the knowledge bundle.

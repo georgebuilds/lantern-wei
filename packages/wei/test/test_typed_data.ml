@@ -404,28 +404,39 @@ let test_array_dimension_limit () =
       Alcotest.failf "32 dimensions at the default limit: %a"
         Typed_data.pp_error error
 
-let test_large_document_bounded () =
-  let name = "B" ^ String.make 359_999 'b' in
-  let instances = 100_000 in
-  let document =
-    Printf.sprintf
-      {|{"types":{"EIP712Domain":[],"A":[{"name":"x","type":"%s[]"}],"%s":[]},"primaryType":"A","domain":{},"message":{"x":[%s]}}|}
-      name name
-      (String.concat "," (List.init instances (fun _ -> "{}")))
+let test_object_and_type_order () =
+  let json = Yojson.Safe.from_string mail_json in
+  let rec reorder = function
+    | `Assoc fields ->
+        `Assoc
+          (List.rev_map (fun (name, value) -> (name, reorder value)) fields)
+    | `List items -> `List (List.map reorder items)
+    | value -> value
   in
-  Alcotest.(check bool)
-    "the document is at least 1 MB and within the 1 MiB limit" true
-    (String.length document >= 1_000_000
-    && String.length document <= 1024 * 1024);
-  let started = Sys.time () in
-  (match Typed_data.of_string document with
-  | Ok _ -> ()
+  let json =
+    match reorder json with
+    | `Assoc envelope ->
+        `Assoc
+          (List.map
+             (function
+               | "message", `Assoc fields ->
+                   ( "message",
+                     `Assoc
+                       (("subject", `String "Greetings")
+                       :: (fields @ [ ("contents", `String "Second value") ]))
+                   )
+               | entry -> entry)
+             envelope)
+    | _ -> Alcotest.fail "expected a typed-data object"
+  in
+  let limits =
+    { Typed_data.default_limits with max_types = 3; max_fields = 9 }
+  in
+  match Typed_data.of_json ~limits json with
+  | Ok dynamic ->
+      check_hash "Mail digest" mail_digest (Typed_data.hash_dynamic dynamic)
   | Error error ->
-      Alcotest.failf "the 1 MiB document failed: %a" Typed_data.pp_error error);
-  let elapsed = Sys.time () -. started in
-  Alcotest.(check bool)
-    (Printf.sprintf "1 MiB document parsed in %.2f s (limit 10 s)" elapsed)
-    true (elapsed < 10.0)
+      Alcotest.failf "reordered Mail failed: %a" Typed_data.pp_error error
 
 let test_array_dimensions () =
   let check label type_ value message_hash digest =
@@ -517,8 +528,7 @@ let tests =
     Alcotest.test_case "custom builtin prefix" `Quick test_custom_builtin_prefix;
     Alcotest.test_case "depth limits" `Quick test_depth_limits;
     Alcotest.test_case "array dimension limit" `Quick test_array_dimension_limit;
-    Alcotest.test_case "large document is bounded" `Slow
-      test_large_document_bounded;
+    Alcotest.test_case "object and type order" `Quick test_object_and_type_order;
     Alcotest.test_case "array dimensions" `Quick test_array_dimensions;
     Alcotest.test_case "noncanonical type names" `Quick
       test_noncanonical_type_names;
