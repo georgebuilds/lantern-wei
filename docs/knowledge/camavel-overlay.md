@@ -114,7 +114,8 @@ one of the shipped migrations into the application:
 `Without_overlapping` and enqueues the durable job. The job fetches a bounded
 range with `eth_getLogs`, decodes each log, and runs `on_event` and the cursor
 upsert inside one transaction. A repeated job reads the advanced cursor and
-does not apply the events again.
+does not apply the events again. If the header at the end of the range is
+unavailable, the job returns an error before applying any events or reverts.
 
 The job enqueues its successor with `available_at = now + poll_interval_s` when
 it has not reached the target, so latency does not depend on the one-minute

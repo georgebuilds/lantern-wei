@@ -285,22 +285,21 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
           Z.sub current.number (Z.of_int reorg_depth)
         else Z.zero
   in
-  let limit =
+  let resolve_limit () =
     match filter.Log.to_block with
-    | None | Some Block.Latest | Some Block.Pending -> None
-    | Some Block.Earliest -> Some Z.zero
-    | Some (Block.Number number) -> Some number
-    | Some ((Block.Safe | Block.Finalized) as tag) -> (
-        match resolve_number provider tag with
-        | Ok number -> Some number
-        | Error _ -> None)
+    | None | Some Block.Latest | Some Block.Pending -> Ok None
+    | Some Block.Earliest -> Ok (Some Z.zero)
+    | Some (Block.Number number) -> Ok (Some number)
+    | Some ((Block.Safe | Block.Finalized) as tag) ->
+        Result.map Option.some (resolve_number provider tag)
   in
-  let rec loop (next : Z.t) (last : Block.header option) =
+  let limit = resolve_limit () in
+  let rec loop limit (next : Z.t) (last : Block.header option) =
     let next = rewind next last in
     match Provider.request provider Rpc.Block_number with
     | Error _ ->
         wait ();
-        loop next last
+        loop limit next last
     | Ok head -> (
         let reorg =
           match last with
@@ -320,13 +319,13 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         match reorg with
         | `Unknown ->
             wait ();
-            loop next last
+            loop limit next last
         | `Reorg current -> (
             match fetch_by_number provider current.number with
             | Error _ ->
                 wait ();
-                loop next last
-            | Ok current -> loop (handle_reorg current) None)
+                loop limit next last
+            | Ok current -> loop limit (handle_reorg current) None)
         | `Ok -> (
             let after_limit =
               match limit with
@@ -339,7 +338,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
             if after_limit then ()
             else if Z.compare next to_ > 0 then (
               wait ();
-              loop next last)
+              loop limit next last)
             else
               let last_of_poll =
                 Z.add next (Z.of_int (max_blocks_per_poll - 1))
@@ -356,7 +355,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
               match Provider.request provider (Rpc.Logs request_filter) with
               | Error _ ->
                   wait ();
-                  loop next last
+                  loop limit next last
               | Ok logs -> (
                   let logs_by_block = Hashtbl.create 16 in
                   List.iter
@@ -392,10 +391,10 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                   let last = emit_block next last in
                   match last with
                   | Some header when Z.compare header.number next >= 0 ->
-                      loop (Z.add header.number Z.one) last
+                      loop limit (Z.add header.number Z.one) last
                   | _ ->
                       wait ();
-                      loop next last)))
+                      loop limit next last)))
   in
   let start =
     match filter.Log.from_block with
@@ -416,10 +415,16 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
   if Z.sign start < 0 then
     invalid_arg "Watch.logs: from_block must not be negative";
   (match limit with
-  | Some number when Z.sign number < 0 ->
+  | Ok (Some number) when Z.sign number < 0 ->
       invalid_arg "Watch.logs: to_block must not be negative"
   | _ -> ());
   wakeup :=
     subscription_wakeup ~sw ~clock ?websocket ~kind:(Subscription.Logs filter)
       ~reconnects ();
-  Eio.Fiber.fork ~sw (fun () -> loop start None)
+  let rec start_with_limit = function
+    | Ok limit -> loop limit start None
+    | Error _ ->
+        Eio.Time.sleep clock poll_interval_s;
+        start_with_limit (resolve_limit ())
+  in
+  Eio.Fiber.fork ~sw (fun () -> start_with_limit limit)

@@ -306,12 +306,60 @@ let test_logs_retry_delay () =
         Eio.Switch.fail sw Exit
       with Exit -> ())
 
+let test_logs_retry_finalized_stop () =
+  let first = make_block ~number:0 ~parent:zero_hash () in
+  let second = make_block ~number:1 ~parent:first.hash () in
+  let chain =
+    ref
+      [
+        { first with logs = [ make_log ~block:first 0 ] };
+        { second with logs = [ make_log ~block:second 0 ] };
+      ]
+  in
+  let upstream = transport chain in
+  let finality_requests = ref 0 in
+  let transport =
+    Wei_eio.Transport.of_fun ~name:"finality" (fun body ->
+        match (request_method body, request_params body) with
+        | "eth_getBlockByNumber", `String "finalized" :: _ ->
+            incr finality_requests;
+            let block =
+              if !finality_requests = 1 then `Null
+              else Block.to_json (as_block first)
+            in
+            Ok (result body block)
+        | _ ->
+            Wei_eio.Transport.send upstream body
+            |> Result.map_error (fun error -> error.Wei.Error.reason))
+  in
+  with_transport transport (fun env provider ->
+      let seen = ref [] in
+      let filter =
+        Log.filter ~from_block:Block.Earliest ~to_block:Block.Finalized ()
+      in
+      (try
+         Eio.Switch.run @@ fun sw ->
+         Wei_eio.Watch.logs ~sw ~clock:env#clock ~poll_interval_s:0.01 provider
+           filter (fun change -> seen := change :: !seen);
+         Eio.Time.sleep env#clock 0.1;
+         Eio.Switch.fail sw Exit
+       with Exit -> ());
+      Alcotest.(check int) "finalized lookups" 2 !finality_requests;
+      match !seen with
+      | [ Log.Added log ] ->
+          Alcotest.(check string)
+            "only the finalized block" "0"
+            (Z.to_string log.block_number)
+      | _ -> Alcotest.fail "expected one finalized log")
+
 let tests =
   [
     Alcotest.test_case "blocks" `Quick test_blocks;
     Alcotest.test_case "blocks reorg" `Quick test_blocks_reorg;
     Alcotest.test_case "logs reorg" `Quick test_logs_reorg;
     Alcotest.test_case "logs retry delay" `Quick test_logs_retry_delay;
+    Alcotest.test_case "retry finalized stop" `Quick
+      test_logs_retry_finalized_stop;
   ]
 
 let () = Alcotest.run "wei_eio_watch" [ ("watch", tests) ]

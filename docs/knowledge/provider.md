@@ -39,8 +39,11 @@ address with `eth_call`, and decodes the results. A failed sub-call becomes
 `wait_for_receipt` polls `eth_getTransactionReceipt`. `confirmations = 1`
 returns as soon as the transaction is mined; a larger value waits until the
 head is at least `receipt.block_number + confirmations - 1`. A retryable
-transport error is retried until the deadline, and a deadline becomes a
-transport `Timeout`.
+transport error is retried within the same deadline. The deadline covers
+poll sleeps and in-flight receipt and confirmation requests, and expiry
+returns a transport `Timeout`. Eio can interrupt a cancellation-aware
+transport in flight. A synchronous custom transport is checked when it
+returns, so a late result also yields `Timeout`.
 
 `eth_sendRawTransaction` has one special case: if the node answers with
 "already known" or "known transaction", the provider returns the hash computed
