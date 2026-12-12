@@ -45,7 +45,9 @@ Watch.logs ~sw ~clock ~reorg_depth ~max_blocks_per_poll ~websocket provider
 `filter.from_block` selects the start. `None` and `Latest` start at the current
 head; `Earliest` starts at zero; `Safe` and `Finalized` resolve the tag to a
 number. `filter.to_block` is an optional stop; `None` and `Latest` follow the
-head. A `block_hash` filter is rejected because a single block is not a stream.
+head. For a `Safe` or `Finalized` stop, a failed tag lookup is retried at the
+poll interval before processing logs. A `block_hash` filter is rejected because
+a single block is not a stream.
 
 Each poll verifies that the last processed block is still canonical. If it is
 not, the watcher finds the highest cached block that is on the new chain,
@@ -93,10 +95,9 @@ cancelled.
 ## Errors and cancellation
 
 A provider error is retried on the next poll; the watcher does not stop. The
-watcher runs in a fiber on `sw`, so cancelling the switch stops it. A
-`Receipt_timeout`-like separate stop condition is not needed: the switch is the
-lifetime. A WebSocket transport error only ends the subscription fiber; the
-polling fiber keeps running. On a graceful stop the subscriber sends
+watcher runs in a fiber on `sw`, so cancelling the switch stops it. A WebSocket
+transport error only ends the subscription fiber; the polling fiber keeps
+running. On a graceful stop the subscriber sends
 `eth_unsubscribe` and a close frame before closing the socket.
 
 ## Tests

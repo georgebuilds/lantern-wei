@@ -91,8 +91,9 @@ val logs :
     [filter.from_block] selects the first block. [None] and [Latest] start at
     the current head; [Earliest] starts at zero; [Safe] and [Finalized] resolve
     the tag to a number. [filter.to_block] is an optional stop; [None] and
-    [Latest] follow the head. [filter.block_hash] is rejected because a single
-    block is not a stream.
+    [Latest] follow the head. If resolving a [Safe] or [Finalized] stop fails,
+    the lookup is retried at the poll interval before processing logs.
+    [filter.block_hash] is rejected because a single block is not a stream.
 
     [reorg_depth] defaults to 64 blocks and [max_blocks_per_poll] to 100. A
     range is split across polls so a long backfill does not allocate one huge

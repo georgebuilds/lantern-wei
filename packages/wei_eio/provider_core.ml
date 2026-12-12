@@ -139,8 +139,6 @@ let multicall provider ?block batch =
                          reason = Format.asprintf "%a" Multicall.pp_error error;
                        }))))
 
-exception Receipt_timeout
-
 let timeout_error provider =
   Error
     (Error.Transport
@@ -152,17 +150,7 @@ let wait_for_receipt provider ~clock ?(confirmations = 1)
     invalid_arg "Provider.wait_for_receipt: confirmations must be positive";
   if poll_interval_s <= 0. then
     invalid_arg "Provider.wait_for_receipt: poll_interval_s must be positive";
-  let deadline =
-    Option.map (fun seconds -> Eio.Time.now clock +. seconds) timeout_s
-  in
-  let wait () =
-    match deadline with
-    | None -> Eio.Time.sleep clock poll_interval_s
-    | Some deadline ->
-        let now = Eio.Time.now clock in
-        if now >= deadline then raise Receipt_timeout;
-        Eio.Time.sleep clock (Float.min poll_interval_s (deadline -. now))
-  in
+  let wait () = Eio.Time.sleep clock poll_interval_s in
   let rec loop () =
     match request provider (Rpc.Receipt_by_hash hash) with
     | Error error when Error.is_retryable error ->
@@ -189,7 +177,12 @@ let wait_for_receipt provider ~clock ?(confirmations = 1)
                 wait ();
                 loop ()))
   in
-  try loop () with Receipt_timeout -> timeout_error provider
+  match timeout_s with
+  | None -> loop ()
+  | Some seconds -> (
+      match Eio.Time.with_timeout clock seconds (fun () -> Ok (loop ())) with
+      | Ok result -> result
+      | Error `Timeout -> timeout_error provider)
 
 let create ?chain_id transport =
   let endpoints = Transport.endpoints transport in

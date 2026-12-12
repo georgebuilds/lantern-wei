@@ -54,9 +54,9 @@ val wait_for_receipt :
 (** [wait_for_receipt provider hash] polls [eth_getTransactionReceipt] until the
     transaction is mined. [confirmations] defaults to 1; a larger value waits
     until the head is at least [receipt.block_number + confirmations - 1].
-    [poll_interval_s] defaults to 1.0 s. A timeout is returned as a transport
-    {!Error.Timeout}. A retryable transport error is retried until the deadline.
-*)
+    [poll_interval_s] defaults to 1.0 s. [timeout_s] covers polling and its RPC
+    calls. Expiry returns a transport {!Error.Timeout}. A retryable transport
+    error is retried within the same deadline. *)
 
 val chain_id : t -> Z.t
 (** [chain_id provider] is the chain id observed at startup. *)
