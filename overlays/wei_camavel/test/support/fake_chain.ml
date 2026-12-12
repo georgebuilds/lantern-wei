@@ -151,7 +151,7 @@ let quantity text =
 
 let block_json block = Wei.Block.to_json (as_block block)
 
-let transport t =
+let transport ?(block_available = fun _ -> true) t =
   Wei_eio.Transport.of_fun ~name:"fake-chain" (fun body ->
       Ok
         (match request_method body with
@@ -175,7 +175,11 @@ let transport t =
                     | Some block -> result body (block_json block)
                     | None -> result body `Null)
                 | Ok (Wei.Block.Number number) -> (
-                    match find_number t (Z.to_int64 number) with
+                    let number = Z.to_int64 number in
+                    match
+                      if block_available number then find_number t number
+                      else None
+                    with
                     | Some block -> result body (block_json block)
                     | None -> result body `Null)
                 | _ -> result body `Null)

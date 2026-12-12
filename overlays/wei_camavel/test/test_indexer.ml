@@ -24,16 +24,19 @@ let initial_entries =
 
 let four_block_entries = initial_entries @ [ (4L, 104, [ transfer 4 5 40 ]) ]
 
-let make_provider chain =
-  match Provider.create (Fake_chain.transport chain) with
+let make_provider ?block_available chain =
+  match Provider.create (Fake_chain.transport ?block_available chain) with
   | Ok provider -> provider
   | Error error -> Alcotest.failf "provider: %a" Wei.Error.pp error
 
-let make_indexer ?(finality = `Latest) ?(name = "test-transfers") chain ledger =
-  Indexer.make ~name ~provider:(make_provider chain) ~contract:token
+let make_indexer ?(finality = `Latest) ?(name = "test-transfers") ?(range = 100)
+    ?(start_block = 0L) ?block_available chain ledger =
+  Indexer.make ~name
+    ~provider:(make_provider ?block_available chain)
+    ~contract:token
     ~event:(module Transfer)
     ~on_event:(Ledger.on_event ledger) ~on_revert:(Ledger.on_revert ledger)
-    ~finality ~range:100 ()
+    ~finality ~range ~start_block ()
 
 let migrations_dir =
   match
@@ -111,6 +114,37 @@ let test_finalized_default pool =
       (Ledger.total_applications ledger))
     ()
 
+let test_requires_range_end_hash pool =
+  let chain = Fake_chain.create () in
+  Fake_chain.set_chain chain ~finalized:1L
+    (List.filter (fun (n, _, _) -> n = 1L) initial_entries);
+  let hide_header = ref false in
+  let block_available number = not (!hide_header && number = 2L) in
+  let ledger = Ledger.create () in
+  let indexer =
+    make_indexer ~range:1 ~start_block:1L ~block_available chain ledger
+  in
+  run indexer pool;
+  Fake_chain.set_chain chain ~finalized:3L initial_entries;
+  hide_header := true;
+  let outcome = Indexer.run indexer pool in
+  Alcotest.(check int)
+    "only the prior range applied" 1
+    (Ledger.total_applications ledger);
+  (match outcome with
+  | Error message ->
+      Alcotest.(check string) "lookup failure" "block 2 is unavailable" message
+  | Ok () -> Alcotest.fail "the range needs a cursor hash");
+  hide_header := false;
+  Fake_chain.set_chain chain ~finalized:2L
+    (List.filter (fun (n, _, _) -> n <= 2L) initial_entries);
+  run indexer pool;
+  Fake_chain.set_chain chain ~finalized:3L initial_entries;
+  run indexer pool;
+  Alcotest.(check int)
+    "each block applied once after retry" 3
+    (Ledger.total_applications ledger)
+
 let () =
   Alcotest.run "wei_camavel_indexer"
     [
@@ -120,5 +154,8 @@ let () =
         @ Db_harness.dual_dialect_cases ~migrations_dir "reorganization"
             (fun _dialect pool -> test_reorganization pool)
         @ Db_harness.dual_dialect_cases ~migrations_dir "finalized default"
-            (fun _dialect pool -> test_finalized_default pool) );
+            (fun _dialect pool -> test_finalized_default pool)
+        @ Db_harness.dual_dialect_cases ~migrations_dir
+            "requires range end hash" (fun _dialect pool ->
+              test_requires_range_end_hash pool) );
     ]

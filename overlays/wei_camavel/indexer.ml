@@ -202,21 +202,22 @@ let make_plan indexer ~before ~reverts ~rewind_to ~from_block
     ~(target : Block.header) =
   let target_number = target_number target in
   let to_block = range_end indexer from_block target_number in
-  let cursor_after =
-    if Int64.compare to_block from_block < 0 then rewind_to
+  let ( let* ) = Result.bind in
+  let* cursor_after =
+    if Int64.compare to_block from_block < 0 then Ok rewind_to
     else
-      match hash_at indexer target to_block with
-      | Ok hash -> Some { number = to_block; hash }
-      | Error _ -> None
+      let* hash = hash_at indexer target to_block in
+      Ok (Some { number = to_block; hash })
   in
-  {
-    reverts;
-    before;
-    from_block;
-    to_block;
-    cursor_after;
-    follow = Int64.compare to_block target_number < 0;
-  }
+  Ok
+    {
+      reverts;
+      before;
+      from_block;
+      to_block;
+      cursor_after;
+      follow = Int64.compare to_block target_number < 0;
+    }
 
 let build_plan indexer pool =
   let ( let* ) = Result.bind in
@@ -224,9 +225,8 @@ let build_plan indexer pool =
   let* target = target_header indexer in
   match before with
   | None ->
-      Ok
-        (make_plan indexer ~before:None ~reverts:[] ~rewind_to:None
-           ~from_block:indexer.start_block ~target)
+      make_plan indexer ~before:None ~reverts:[] ~rewind_to:None
+        ~from_block:indexer.start_block ~target
   | Some cursor ->
       let* reverts, common =
         match
@@ -248,7 +248,7 @@ let build_plan indexer pool =
             | Some common -> Int64.succ common.number
             | None -> indexer.start_block)
       in
-      Ok (make_plan indexer ~before ~reverts ~rewind_to ~from_block ~target)
+      make_plan indexer ~before ~reverts ~rewind_to ~from_block ~target
 
 let decode_logs indexer logs =
   let (Pack ((module E), on_event)) = indexer.packed in
