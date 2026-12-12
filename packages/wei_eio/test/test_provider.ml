@@ -272,6 +272,29 @@ let test_wait_for_receipt_slow_rpc () =
               Alcotest.failf "unexpected error: %a" Wei.Error.pp error
           | Ok _ -> Alcotest.fail "a late confirmation must time out"))
 
+let test_wait_for_receipt_late_synchronous_rpc () =
+  Eio_mock.Backend.run_full (fun _env ->
+      let clock = Eio_mock.Clock.make () in
+      let transport =
+        chain_transport (fun body ->
+            match request_method body with
+            | "eth_getTransactionReceipt" ->
+                Eio_mock.Clock.set_time clock 1.;
+                result body receipt_json
+            | method_ -> Alcotest.failf "unexpected method %s" method_)
+      in
+      match Wei_eio.Provider.create transport with
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok provider -> (
+          match
+            Wei_eio.Provider.wait_for_receipt ~clock ~timeout_s:0.05 provider
+              (hash ("0x" ^ String.make 64 'a'))
+          with
+          | Error (Wei.Error.Transport { reason = Wei.Error.Timeout; _ }) -> ()
+          | Error error ->
+              Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+          | Ok _ -> Alcotest.fail "a late synchronous receipt must time out"))
+
 let test_all_endpoints_chain_id () =
   let first = mock (fun body -> result body (`String "0x1")) in
   let second = mock (fun body -> result body (`String "0x2")) in
@@ -327,6 +350,8 @@ let tests =
       test_wait_for_receipt_timeout;
     Alcotest.test_case "receipt timeout during RPC" `Quick
       test_wait_for_receipt_slow_rpc;
+    Alcotest.test_case "receipt timeout after synchronous RPC" `Quick
+      test_wait_for_receipt_late_synchronous_rpc;
   ]
 
 let () = Alcotest.run "wei_eio_provider" [ ("provider", tests) ]

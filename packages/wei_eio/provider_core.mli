@@ -56,7 +56,8 @@ val wait_for_receipt :
     until the head is at least [receipt.block_number + confirmations - 1].
     [poll_interval_s] defaults to 1.0 s. [timeout_s] covers polling and its RPC
     calls. Expiry returns a transport {!Error.Timeout}. A retryable transport
-    error is retried within the same deadline. *)
+    error is retried within the same deadline. Interrupting an in-flight call
+    requires a transport that cooperates with Eio cancellation. *)
 
 val chain_id : t -> Z.t
 (** [chain_id provider] is the chain id observed at startup. *)

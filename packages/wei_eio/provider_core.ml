@@ -150,9 +150,21 @@ let wait_for_receipt provider ~clock ?(confirmations = 1)
     invalid_arg "Provider.wait_for_receipt: confirmations must be positive";
   if poll_interval_s <= 0. then
     invalid_arg "Provider.wait_for_receipt: poll_interval_s must be positive";
+  let deadline =
+    Option.map (fun seconds -> Eio.Time.now clock +. seconds) timeout_s
+  in
+  let exception Receipt_timeout in
+  let poll : type a. a Rpc.request -> (a, Error.t) result =
+   fun rpc ->
+    let result = request provider rpc in
+    (match deadline with
+    | Some at when Eio.Time.now clock >= at -> raise Receipt_timeout
+    | _ -> ());
+    result
+  in
   let wait () = Eio.Time.sleep clock poll_interval_s in
   let rec loop () =
-    match request provider (Rpc.Receipt_by_hash hash) with
+    match poll (Rpc.Receipt_by_hash hash) with
     | Error error when Error.is_retryable error ->
         wait ();
         loop ()
@@ -163,7 +175,7 @@ let wait_for_receipt provider ~clock ?(confirmations = 1)
     | Ok (Some receipt) -> (
         if confirmations <= 1 then Ok receipt
         else
-          match request provider Rpc.Block_number with
+          match poll Rpc.Block_number with
           | Error error when Error.is_retryable error ->
               wait ();
               loop ()
@@ -177,12 +189,14 @@ let wait_for_receipt provider ~clock ?(confirmations = 1)
                 wait ();
                 loop ()))
   in
-  match timeout_s with
+  match deadline with
   | None -> loop ()
-  | Some seconds -> (
-      match Eio.Time.with_timeout clock seconds (fun () -> Ok (loop ())) with
-      | Ok result -> result
-      | Error `Timeout -> timeout_error provider)
+  | Some at ->
+      Eio.Fiber.first
+        (fun () ->
+          Eio.Time.sleep_until clock at;
+          timeout_error provider)
+        (fun () -> try loop () with Receipt_timeout -> timeout_error provider)
 
 let create ?chain_id transport =
   let endpoints = Transport.endpoints transport in
