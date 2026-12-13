@@ -70,10 +70,19 @@ returns a transport `Timeout`. Eio can interrupt a cancellation-aware
 transport in flight. A synchronous custom transport is checked when it
 returns, so a late result also yields `Timeout`.
 
-`eth_sendRawTransaction` has one special case: if the node answers with
-"already known" or "known transaction", the provider returns the hash computed
-from the raw bytes instead of an error. The bytes and the hash are fixed, so a
-resend after a timeout is safe.
+For `eth_sendRawTransaction`, the provider returns the hash of the submitted raw
+bytes when the RPC error has a recognized duplicate code and message. It trims
+surrounding whitespace and compares the whole message case-insensitively.
+
+| RPC code | Duplicate message |
+| --- | --- |
+| `-32000` | `already known`, `AlreadyKnown`, or `known transaction` |
+| `-32000` | `known transaction: <hash>` with the full hash of the submitted bytes, optionally prefixed by `0x` |
+| `-32010` | `AlreadyKnown` |
+| `1000` | `Already known transaction` |
+
+Other RPC errors, including `unknown transaction` and reports naming a different
+hash, reach the caller as errors.
 
 ## Nonce manager
 
@@ -113,8 +122,8 @@ record is the seam that M5 fills.
 ## Tests
 
 `test_provider.ml` covers chain id checks, balance decoding, block replacement,
-Multicall success and failure, already-known submission, receipt polling with
-confirmations, and receipt timeout.
+Multicall success and failure, accepted duplicate submissions, rejected
+duplicate lookalikes, receipt polling with confirmations, and receipt timeout.
 
 The provider mocks exercise all five pinned reads across a modeled reorg,
 including retained and unavailable state, and check exact request replay
@@ -124,7 +133,7 @@ fallback after a successful body read while a non-2xx or oversized response
 can advance to the next endpoint. CI runs the installed legacy compile checks
 and Geth transcript replay. [State-read conformance evidence](conformance.md)
 
-`test_wallet.ml` covers sequential nonces, nonce-error resync, already-known
-submission, signer failure without nonce consumption, and two fibers receiving
-different nonces under one address mutex. The signer is a local test key; the
-wallet does not own the key.
+`test_wallet.ml` covers sequential nonces, nonce-error resync, nonce advancement
+after a duplicate acknowledgment, nonce reuse after a rejected submission or
+signer failure, and two fibers receiving different nonces under one address
+mutex. The signer is a local test key; the wallet does not own the key.

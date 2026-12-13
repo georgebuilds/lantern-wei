@@ -3,22 +3,23 @@ module Error = Wei.Error
 
 type t = { transport : Transport.t; next_id : int Atomic.t; chain_id : Z.t }
 
-let lowercase_contains text needle =
-  let text = String.lowercase_ascii text in
-  let needle = String.lowercase_ascii needle in
-  let text_length = String.length text
-  and needle_length = String.length needle in
-  let rec search index =
-    if index + needle_length > text_length then false
-    else if String.sub text index needle_length = needle then true
-    else search (index + 1)
-  in
-  needle_length = 0 || search 0
-
-let already_known message =
-  lowercase_contains message "already known"
-  || lowercase_contains message "known transaction"
-  || lowercase_contains message "alreadyknown"
+let duplicate_submission_hash ~raw ~code message =
+  let message = String.lowercase_ascii (String.trim message) in
+  let legacy_prefix = "known transaction: " in
+  match (code, message) with
+  | -32000, ("already known" | "alreadyknown" | "known transaction")
+  | -32010, "alreadyknown"
+  | 1000, "already known transaction" ->
+      Some (Keccak.hash raw)
+  | -32000, message when String.starts_with ~prefix:legacy_prefix message ->
+      (* Older Geth includes the full transaction hash without a 0x prefix. *)
+      let hash = Keccak.hash raw in
+      let hex = Hash.to_hex hash in
+      let digits = String.sub hex 2 (String.length hex - 2) in
+      if message = legacy_prefix ^ digits || message = legacy_prefix ^ hex then
+        Some hash
+      else None
+  | _ -> None
 
 let send transport envelope decode_response =
   let envelope = Yojson.Safe.to_string envelope in
@@ -41,9 +42,11 @@ let send_request : type a.
   send transport (Rpc.encode ~id request) (fun json : (a, Error.t) result ->
       let result = Rpc.decode_response ~id request json in
       match (request, result) with
-      | Rpc.Send_raw_transaction raw, Error (Error.Rpc { message; _ })
-        when already_known message ->
-          Ok (Keccak.hash raw)
+      | Rpc.Send_raw_transaction raw, Error (Error.Rpc { code; message; _ })
+        -> (
+          match duplicate_submission_hash ~raw ~code message with
+          | Some hash -> Ok hash
+          | None -> result)
       | _ -> result)
 
 let next_id provider = Atomic.fetch_and_add provider.next_id 1

@@ -180,23 +180,60 @@ let test_multicall_failure () =
       | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
       | Ok _ -> Alcotest.fail "a failed sub-call should fail")
 
-let test_already_known () =
-  let raw = "\x02\x01\x02" in
+let submit_with_rpc_error ~raw code message =
   let transport =
     chain_transport (fun body ->
         if request_method body = "eth_sendRawTransaction" then
-          error body (-32000) "already known"
+          error body code message
         else Alcotest.failf "unexpected method %s" (request_method body))
   in
   match Wei_eio.Provider.create transport with
   | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
-  | Ok provider -> (
-      match
-        Wei_eio.Provider.request provider (Rpc.Send_raw_transaction raw)
-      with
-      | Ok hash ->
-          Alcotest.(check bool) "hash" true (Hash.equal hash (Keccak.hash raw))
+  | Ok provider ->
+      Wei_eio.Provider.request provider (Rpc.Send_raw_transaction raw)
+
+let test_already_known () =
+  let raw = "\x02\x01\x02" in
+  let expected = Keccak.hash raw in
+  let hex = Hash.to_hex expected in
+  List.iter
+    (fun (code, message) ->
+      match submit_with_rpc_error ~raw code message with
+      | Ok hash -> Alcotest.(check string) message hex (Hash.to_hex hash)
       | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error)
+    [
+      (-32000, "already known");
+      (-32000, "  AlreadyKnown\r\n");
+      (-32010, "AlreadyKnown");
+      (-32000, "known transaction");
+      (-32000, "known transaction: " ^ String.sub hex 2 64);
+      (-32000, "Known transaction: " ^ hex);
+      (1000, "Already known transaction");
+    ]
+
+let test_submit_rejection () =
+  let raw = "\x02\x01\x02" in
+  let hex = Hash.to_hex (Keccak.hash raw) in
+  List.iter
+    (fun (code, message) ->
+      match submit_with_rpc_error ~raw code message with
+      | Error (Wei.Error.Rpc rejected) ->
+          Alcotest.(check int) message code rejected.code;
+          Alcotest.(check string) "RPC message" message rejected.message
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok _ -> Alcotest.failf "unexpected acknowledgment for %S" message)
+    [
+      (-32000, "unknown transaction");
+      (-32602, "Unknown transaction type not supported");
+      (-32000, "not an already known transaction");
+      (-32000, "AlreadyKnown status unavailable");
+      (-32000, "known transaction: " ^ hex ^ "; rejected");
+      (-32000, "known transaction: 0x1234");
+      (-32000, "known transaction: " ^ Hash.to_hex Hash.zero);
+      (-32603, "already known");
+      (-32005, "already known");
+      (-32000, "replacement transaction underpriced");
+    ]
 
 let test_wait_for_receipt () =
   Eio_mock.Backend.run_full (fun env ->
@@ -658,6 +695,7 @@ let tests =
     Alcotest.test_case "multicall" `Quick test_multicall;
     Alcotest.test_case "multicall failure" `Quick test_multicall_failure;
     Alcotest.test_case "already known" `Quick test_already_known;
+    Alcotest.test_case "raw submission rejection" `Quick test_submit_rejection;
     Alcotest.test_case "wait for receipt" `Quick test_wait_for_receipt;
     Alcotest.test_case "wait for receipt timeout" `Quick
       test_wait_for_receipt_timeout;
