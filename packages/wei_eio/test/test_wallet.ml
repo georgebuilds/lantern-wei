@@ -171,13 +171,40 @@ let test_already_known () =
   let state = create_state () in
   state.next_error <- Some (-32000, "already known");
   with_wallet state (fun wallet ->
-      match Wei_eio.Wallet.write_builder wallet ~build with
+      (match Wei_eio.Wallet.write_builder wallet ~build with
       | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
       | Ok (_, hash_) ->
           Alcotest.(check int) "sends" 1 state.sends;
           Alcotest.(check bool)
             "hash" true
-            (Hash.equal hash_ (Keccak.hash (List.hd state.sent))))
+            (Hash.equal hash_ (Keccak.hash (List.hd state.sent))));
+      match Wei_eio.Wallet.write_builder wallet ~build with
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok _ ->
+          Alcotest.(check int) "pending reads" 1 state.pending_reads;
+          Alcotest.(check (list string))
+            "nonces" [ "0"; "1" ]
+            (List.rev_map nonce_of_raw state.sent))
+
+let test_rejected_submission_keeps_nonce () =
+  let state = create_state () in
+  state.next_error <- Some (-32000, "unknown transaction");
+  with_wallet state (fun wallet ->
+      (match Wei_eio.Wallet.write_builder wallet ~build with
+      | Error
+          (Wei.Error.Rpc { code = -32000; message = "unknown transaction"; _ })
+        ->
+          ()
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok _ -> Alcotest.fail "the node rejected the transaction");
+      Alcotest.(check int) "sends before retry" 1 state.sends;
+      match Wei_eio.Wallet.write_builder wallet ~build with
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok _ ->
+          Alcotest.(check int) "pending reads" 1 state.pending_reads;
+          Alcotest.(check (list string))
+            "reused nonce" [ "0"; "0" ]
+            (List.rev_map nonce_of_raw state.sent))
 
 let test_signer_failure_keeps_nonce () =
   let state = create_state () in
@@ -236,6 +263,8 @@ let tests =
     Alcotest.test_case "sequential nonces" `Quick test_sequential_nonces;
     Alcotest.test_case "nonce error resync" `Quick test_nonce_error_resync;
     Alcotest.test_case "already known" `Quick test_already_known;
+    Alcotest.test_case "rejected submission keeps nonce" `Quick
+      test_rejected_submission_keeps_nonce;
     Alcotest.test_case "signer failure" `Quick test_signer_failure_keeps_nonce;
     Alcotest.test_case "concurrent nonces" `Quick test_concurrent_nonces;
   ]
