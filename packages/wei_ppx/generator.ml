@@ -362,11 +362,14 @@ let mutability_parameter = function
   | Abi_json.Payable -> "`Payable"
 
 let comment_text text =
-  let buffer = Buffer.create (String.length text) in
-  String.iter
-    (fun character ->
+  let length = String.length text in
+  let buffer = Buffer.create length in
+  String.iteri
+    (fun index character ->
       match character with
       | '\n' | '\r' -> Buffer.add_char buffer ' '
+      | '(' when index + 1 < length && text.[index + 1] = '*' ->
+          Buffer.add_string buffer "( "
       | '*' -> Buffer.add_string buffer "* "
       | character -> Buffer.add_char buffer character)
     text;
@@ -1082,6 +1085,40 @@ let valid_module_name name =
               | _ -> false))
           name)
 
+let check_identifier ~kind name =
+  if not (Naming.is_solidity_identifier name) then
+    invalid_arg (Printf.sprintf "invalid Solidity %s identifier %S" kind name)
+
+let rec check_param_identifiers ~context (param : Abi_json.param) =
+  if param.name <> "" && not (Naming.is_solidity_identifier param.name) then
+    invalid_arg
+      (Printf.sprintf "invalid Solidity parameter identifier %S in %s"
+         param.name context);
+  List.iter (check_param_identifiers ~context) param.components
+
+let validate_contract_identifiers (contract : Abi_json.contract) =
+  List.iter
+    (function
+      | Abi_json.Function function_ ->
+          check_identifier ~kind:"function" function_.name;
+          let context = Printf.sprintf "function %S" function_.name in
+          List.iter (check_param_identifiers ~context) function_.inputs;
+          List.iter (check_param_identifiers ~context) function_.outputs
+      | Abi_json.Event event ->
+          check_identifier ~kind:"event" event.name;
+          let context = Printf.sprintf "event %S" event.name in
+          List.iter (check_param_identifiers ~context) event.inputs
+      | Abi_json.Custom_error error ->
+          check_identifier ~kind:"error" error.name;
+          let context = Printf.sprintf "error %S" error.name in
+          List.iter (check_param_identifiers ~context) error.inputs
+      | Abi_json.Constructor constructor ->
+          List.iter
+            (check_param_identifiers ~context:"constructor")
+            constructor.inputs
+      | Abi_json.Fallback _ | Abi_json.Receive _ -> ())
+    contract.entries
+
 let generate options (source : Abi_source.t) =
   if not (valid_module_name options.module_name) then
     Error
@@ -1101,6 +1138,7 @@ let generate options (source : Abi_source.t) =
     in
     match
       try
+        validate_contract_identifiers source.abi;
         let functions = build_functions context source.abi in
         let events = build_events context source.abi in
         let errors = build_errors context source.abi in

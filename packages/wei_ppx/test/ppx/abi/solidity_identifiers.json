@@ -1,0 +1,41 @@
+[
+  {
+    "type": "function",
+    "name": "init$v2",
+    "inputs": [
+      { "name": "$target", "type": "address" },
+      { "name": "_amount", "type": "uint256" }
+    ],
+    "outputs": [{ "name": "$ok", "type": "bool" }],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "_",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "view"
+  },
+  {
+    "type": "event",
+    "name": "$Initialized",
+    "inputs": [{ "name": "$sender", "type": "address", "indexed": true }],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "_Updated",
+    "inputs": [{ "name": "_value", "type": "uint256", "indexed": false }],
+    "anonymous": false
+  },
+  {
+    "type": "error",
+    "name": "$Unauthorized",
+    "inputs": [{ "name": "$caller", "type": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "_Paused",
+    "inputs": []
+  }
+]
