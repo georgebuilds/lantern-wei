@@ -62,7 +62,9 @@ subscription. The private `Ws_subscription` module owns the connection, sends
 `eth_subscribe`, matches the subscription id, and calls the watcher's wake
 function for each notification. It sends `eth_unsubscribe` and a close frame on
 a graceful stop. A dropped connection is retried with exponential backoff and
-jitter.
+jitter; the attempt counter persists across premature post-subscribe disconnects
+and resets once a subscribed connection has stayed healthy for at least
+`max_delay_s`.
 
 The subscription is only a low-latency signal. The polling watcher fetches the
 header and `eth_getLogs` range, keeps its parent-hash history, and decides which

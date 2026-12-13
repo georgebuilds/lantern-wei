@@ -73,8 +73,10 @@ as retryable; other provider requests return it.
 
 The delay for attempt `n` is `min(base * 2^(n-1), max) + jitter`. The jitter is
 derived from the endpoint label and attempt number, so a test is reproducible
-and two endpoints do not retry in lock step. A numeric `Retry-After` raises the
-delay to at least the server's request.
+and two endpoints do not retry in lock step. A finite non-negative numeric
+`Retry-After` raises the delay to at least the server's request, bounded by
+`max_retry_after_s` (which defaults to the larger of `default_max_retry_after_s`
+at 60 s and `policy.max_delay_s`); non-finite values are ignored.
 
 `fallback` tries endpoints in order. A transport error moves to the next
 endpoint; a JSON-RPC error is returned immediately. With `rank` enabled, the

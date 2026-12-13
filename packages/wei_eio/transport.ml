@@ -16,7 +16,8 @@ let retry_after headers =
   | None -> None
   | Some value -> (
       match float_of_string_opt (String.trim value) with
-      | Some seconds when seconds >= 0. -> Some seconds
+      | Some seconds when Float.is_finite seconds && seconds >= 0. ->
+          Some seconds
       | _ -> None)
 
 let name_of_uri uri =
@@ -29,7 +30,7 @@ let http ~net ~clock ?https ?(headers = []) ?timeout_s
   if max_response_bytes <= 0 then
     invalid_arg "Transport.http: max_response_bytes must be positive";
   (match timeout_s with
-  | Some seconds when seconds <= 0. ->
+  | Some seconds when (not (Float.is_finite seconds)) || seconds <= 0. ->
       invalid_arg "Transport.http: timeout_s must be positive"
   | _ -> ());
   let scheme =
@@ -155,25 +156,47 @@ type policy = {
 let default_policy =
   { max_attempts = 3; base_delay_s = 0.1; max_delay_s = 2.0; jitter_s = 0.05 }
 
+let default_max_retry_after_s = 60.0
+
 let jitter_fraction ~name ~attempt =
   let value = Hashtbl.hash (name, attempt) land 0xffff in
   float_of_int value /. 65535.0
 
-let backoff ~policy ~name ~attempt error =
-  let exponential = policy.base_delay_s *. (2. ** float_of_int (attempt - 1)) in
-  let exponential = Float.min exponential policy.max_delay_s in
+let backoff ~policy ~max_retry_after_s ~name ~attempt error =
+  let exponential =
+    if attempt > 62 then policy.max_delay_s
+    else
+      let raw = policy.base_delay_s *. (2. ** float_of_int (attempt - 1)) in
+      Float.min raw policy.max_delay_s
+  in
   let jitter = jitter_fraction ~name ~attempt *. policy.jitter_s in
   let delay = exponential +. jitter in
   match error.Error.reason with
-  | Error.Http_status { retry_after_s = Some seconds; _ } ->
-      Float.max delay seconds
+  | Error.Http_status { retry_after_s = Some seconds; _ }
+    when Float.is_finite seconds && seconds >= 0. ->
+      Float.max delay (Float.min seconds max_retry_after_s)
   | _ -> delay
 
-let retry ~clock ?(policy = default_policy) transport =
+let valid_non_negative_delay value = Float.is_finite value && value >= 0.
+
+let retry ~clock ?(policy = default_policy) ?max_retry_after_s transport =
   if policy.max_attempts < 1 then
     invalid_arg "Transport.retry: max_attempts must be positive";
-  if policy.base_delay_s < 0. || policy.max_delay_s < 0. || policy.jitter_s < 0.
-  then invalid_arg "Transport.retry: delays must not be negative";
+  if
+    not
+      (valid_non_negative_delay policy.base_delay_s
+      && valid_non_negative_delay policy.max_delay_s
+      && valid_non_negative_delay policy.jitter_s)
+  then invalid_arg "Transport.retry: delays must be finite and non-negative";
+  let max_retry_after_s =
+    match max_retry_after_s with
+    | None -> Float.max default_max_retry_after_s policy.max_delay_s
+    | Some cap ->
+        if not (valid_non_negative_delay cap) then
+          invalid_arg
+            "Transport.retry: max_retry_after_s must be finite and non-negative"
+        else cap
+  in
   let send body =
     let rec attempt number =
       match transport.send body with
@@ -185,7 +208,8 @@ let retry ~clock ?(policy = default_policy) transport =
           then result
           else (
             Eio.Time.sleep clock
-              (backoff ~policy ~name:transport.name ~attempt:number error);
+              (backoff ~policy ~max_retry_after_s ~name:transport.name
+                 ~attempt:number error);
             attempt (number + 1))
     in
     attempt 1

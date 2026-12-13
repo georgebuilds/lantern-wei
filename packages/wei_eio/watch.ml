@@ -47,7 +47,8 @@ let wait ~clock ~poll_interval_s wakeup =
       |> ignore
 
 let check_positive_float name value =
-  if value <= 0. then invalid_arg ("Watch." ^ name ^ " must be positive")
+  if (not (Float.is_finite value)) || value <= 0. then
+    invalid_arg ("Watch." ^ name ^ " must be positive")
 
 let check_positive_int name value =
   if value <= 0 then invalid_arg ("Watch." ^ name ^ " must be positive")
@@ -156,15 +157,22 @@ let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                   remember header;
                   loop (Z.add header.number Z.one) (Some header)))
   in
-  let start =
+  let resolve_start () =
     match from with
-    | Some number -> number
-    | None -> (
-        match Provider.request provider Rpc.Block_number with
-        | Error _ -> Z.zero
-        | Ok head -> Z.add head Z.one)
+    | Some number -> Ok number
+    | None ->
+        Result.map
+          (fun head -> Z.add head Z.one)
+          (Provider.request provider Rpc.Block_number)
   in
-  Eio.Fiber.fork ~sw (fun () -> loop start None)
+  let initial_start = resolve_start () in
+  let rec start_loop = function
+    | Ok start -> loop start None
+    | Error _ ->
+        Eio.Time.sleep clock poll_interval_s;
+        start_loop (resolve_start ())
+  in
+  Eio.Fiber.fork ~sw (fun () -> start_loop initial_start)
 
 let resolve_number provider = function
   | Block.Number number -> Ok number
@@ -196,6 +204,14 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
       invalid_arg
         "Watch.logs: a block_hash filter is a single block, not a stream"
   | None -> ());
+  (match filter.Log.from_block with
+  | Some (Block.Number number) when Z.sign number < 0 ->
+      invalid_arg "Watch.logs: from_block must not be negative"
+  | _ -> ());
+  (match filter.Log.to_block with
+  | Some (Block.Number number) when Z.sign number < 0 ->
+      invalid_arg "Watch.logs: to_block must not be negative"
+  | _ -> ());
   let reconnects = Atomic.make 0 in
   let wakeup = ref None in
   let wait () = wait ~clock ~poll_interval_s !wakeup in
@@ -396,35 +412,34 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                       wait ();
                       loop limit next last)))
   in
-  let start =
+  let resolve_start () =
     match filter.Log.from_block with
-    | None | Some Block.Latest | Some Block.Pending -> (
-        match Provider.request provider Rpc.Block_number with
-        | Error _ -> Z.zero
-        | Ok head -> head)
-    | Some Block.Earliest -> Z.zero
-    | Some (Block.Number number) -> number
-    | Some ((Block.Safe | Block.Finalized) as tag) -> (
-        match resolve_number provider tag with
-        | Ok number -> number
-        | Error _ -> (
-            match Provider.request provider Rpc.Block_number with
-            | Ok head -> head
-            | Error _ -> Z.zero))
+    | None | Some Block.Latest | Some Block.Pending ->
+        Provider.request provider Rpc.Block_number
+    | Some Block.Earliest -> Ok Z.zero
+    | Some (Block.Number number) -> Ok number
+    | Some ((Block.Safe | Block.Finalized) as tag) ->
+        resolve_number provider tag
   in
-  if Z.sign start < 0 then
-    invalid_arg "Watch.logs: from_block must not be negative";
-  (match limit with
-  | Ok (Some number) when Z.sign number < 0 ->
-      invalid_arg "Watch.logs: to_block must not be negative"
-  | _ -> ());
+  let initial_start = resolve_start () in
   wakeup :=
     subscription_wakeup ~sw ~clock ?websocket ~kind:(Subscription.Logs filter)
       ~reconnects ();
-  let rec start_with_limit = function
-    | Ok limit -> loop limit start None
-    | Error _ ->
+  let rec start_loop start_result limit_result =
+    match (start_result, limit_result) with
+    | Ok start, Ok limit -> loop limit start None
+    | _ ->
         Eio.Time.sleep clock poll_interval_s;
-        start_with_limit (resolve_limit ())
+        let start_result =
+          match start_result with
+          | Ok _ as resolved -> resolved
+          | Error _ -> resolve_start ()
+        in
+        let limit_result =
+          match limit_result with
+          | Ok _ as resolved -> resolved
+          | Error _ -> resolve_limit ()
+        in
+        start_loop start_result limit_result
   in
-  Eio.Fiber.fork ~sw (fun () -> start_with_limit limit)
+  Eio.Fiber.fork ~sw (fun () -> start_loop initial_start limit)

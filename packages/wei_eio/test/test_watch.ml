@@ -352,6 +352,139 @@ let test_logs_retry_finalized_stop () =
             (Z.to_string log.block_number)
       | _ -> Alcotest.fail "expected one finalized log")
 
+let test_blocks_retry_initial_head () =
+  let chain =
+    ref
+      [
+        make_block ~number:0 ~parent:zero_hash ();
+        make_block ~number:1 ~parent:(hash_of_int 0) ();
+        make_block ~number:2 ~parent:(hash_of_int 1) ();
+      ]
+  in
+  let upstream = transport chain in
+  let head_calls = ref 0 in
+  let transport =
+    Wei_eio.Transport.of_fun ~name:"initial-head" (fun body ->
+        match request_method body with
+        | "eth_blockNumber" ->
+            incr head_calls;
+            if !head_calls = 1 then Error Wei.Error.Timeout
+            else
+              Wei_eio.Transport.send upstream body
+              |> Result.map_error (fun error -> error.Wei.Error.reason)
+        | _ ->
+            Wei_eio.Transport.send upstream body
+            |> Result.map_error (fun error -> error.Wei.Error.reason))
+  in
+  with_transport transport (fun env provider ->
+      let seen = ref [] in
+      (try
+         Eio.Switch.run @@ fun sw ->
+         Wei_eio.Watch.blocks ~sw ~clock:env#clock ~poll_interval_s:0.01
+           provider (fun header -> seen := header :: !seen);
+         Eio.Time.sleep env#clock 0.05;
+         Alcotest.(check int) "no history replay" 0 (List.length !seen);
+         chain := !chain @ [ make_block ~number:3 ~parent:(hash_of_int 2) () ];
+         wait_for env 1 seen;
+         Eio.Switch.fail sw Exit
+       with Exit -> ());
+      Alcotest.(check (list string))
+        "only new block after recovered head" [ "3" ]
+        (List.map Z.to_string (numbers (List.rev !seen))))
+
+let test_logs_retry_initial_head () =
+  let first = make_block ~number:0 ~parent:zero_hash () in
+  let second = make_block ~number:1 ~parent:first.hash () in
+  let chain =
+    ref
+      [
+        { first with logs = [ make_log ~block:first 0 ] };
+        { second with logs = [ make_log ~block:second 0 ] };
+      ]
+  in
+  let upstream = transport chain in
+  let head_calls = ref 0 in
+  let transport =
+    Wei_eio.Transport.of_fun ~name:"logs-initial-head" (fun body ->
+        match request_method body with
+        | "eth_blockNumber" ->
+            incr head_calls;
+            if !head_calls = 1 then Error Wei.Error.Timeout
+            else
+              Wei_eio.Transport.send upstream body
+              |> Result.map_error (fun error -> error.Wei.Error.reason)
+        | _ ->
+            Wei_eio.Transport.send upstream body
+            |> Result.map_error (fun error -> error.Wei.Error.reason))
+  in
+  with_transport transport (fun env provider ->
+      let seen = ref [] in
+      let filter = Log.filter ~from_block:Block.Latest () in
+      (try
+         Eio.Switch.run @@ fun sw ->
+         Wei_eio.Watch.logs ~sw ~clock:env#clock ~poll_interval_s:0.01 provider
+           filter (fun change -> seen := change :: !seen);
+         wait_for env 1 seen;
+         Eio.Time.sleep env#clock 0.03;
+         Eio.Switch.fail sw Exit
+       with Exit -> ());
+      match List.rev !seen with
+      | [ Log.Added log ] ->
+          Alcotest.(check string)
+            "starts at current head without replaying block 0" "1"
+            (Z.to_string log.block_number)
+      | _ -> Alcotest.fail "expected only the head block log")
+
+let test_logs_retry_finalized_start () =
+  let block0 = make_block ~number:0 ~parent:zero_hash () in
+  let block1 = make_block ~number:1 ~parent:block0.hash () in
+  let block2 = make_block ~number:2 ~parent:block1.hash () in
+  let chain =
+    ref
+      [
+        { block0 with logs = [ make_log ~block:block0 0 ] };
+        { block1 with logs = [ make_log ~block:block1 0 ] };
+        { block2 with logs = [ make_log ~block:block2 0 ] };
+      ]
+  in
+  let upstream = transport chain in
+  let finality_requests = ref 0 in
+  let transport =
+    Wei_eio.Transport.of_fun ~name:"finality-start" (fun body ->
+        match (request_method body, request_params body) with
+        | "eth_getBlockByNumber", `String "finalized" :: _ ->
+            incr finality_requests;
+            let block =
+              if !finality_requests = 1 then `Null
+              else Block.to_json (as_block block1)
+            in
+            Ok (result body block)
+        | _ ->
+            Wei_eio.Transport.send upstream body
+            |> Result.map_error (fun error -> error.Wei.Error.reason))
+  in
+  with_transport transport (fun env provider ->
+      let seen = ref [] in
+      let filter = Log.filter ~from_block:Block.Finalized () in
+      (try
+         Eio.Switch.run @@ fun sw ->
+         Wei_eio.Watch.logs ~sw ~clock:env#clock ~poll_interval_s:0.01 provider
+           filter (fun change -> seen := change :: !seen);
+         wait_for env 2 seen;
+         Eio.Switch.fail sw Exit
+       with Exit -> ());
+      Alcotest.(check bool)
+        "retried finalized start lookup" true (!finality_requests >= 2);
+      let block_numbers =
+        List.filter_map
+          (function
+            | Log.Added log -> Some (Z.to_string log.block_number)
+            | Log.Removed _ -> None)
+          (List.rev !seen)
+      in
+      Alcotest.(check (list string))
+        "neither replays block 0 nor skips block 1" [ "1"; "2" ] block_numbers)
+
 let tests =
   [
     Alcotest.test_case "blocks" `Quick test_blocks;
@@ -360,6 +493,12 @@ let tests =
     Alcotest.test_case "logs retry delay" `Quick test_logs_retry_delay;
     Alcotest.test_case "retry finalized stop" `Quick
       test_logs_retry_finalized_stop;
+    Alcotest.test_case "blocks retry initial head" `Quick
+      test_blocks_retry_initial_head;
+    Alcotest.test_case "logs retry initial head" `Quick
+      test_logs_retry_initial_head;
+    Alcotest.test_case "logs retry finalized start" `Quick
+      test_logs_retry_finalized_start;
   ]
 
 let () = Alcotest.run "wei_eio_watch" [ ("watch", tests) ]

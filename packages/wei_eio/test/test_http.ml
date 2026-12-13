@@ -67,7 +67,31 @@ let () =
             ()
         | Error error ->
             Alcotest.failf "unexpected error: %a" Wei.Error.pp_transport error
-        | Ok _ -> Alcotest.fail "a 503 should fail")
+        | Ok _ -> Alcotest.fail "a 503 should fail");
+    List.iter
+      (fun bad_header ->
+        with_server ~net
+          ~callback:(fun _conn _request _body ->
+            respond_string
+              ~headers:(Http.Header.of_list [ ("retry-after", bad_header) ])
+              ~status:`Service_unavailable "unavailable")
+          (fun url ->
+            let transport =
+              Wei_eio.Transport.http ~net ~clock (Uri.of_string url)
+            in
+            match Wei_eio.Transport.send transport body with
+            | Error
+                {
+                  Wei.Error.reason =
+                    Wei.Error.Http_status { status = 503; retry_after_s = None };
+                  _;
+                } ->
+                ()
+            | Error error ->
+                Alcotest.failf "header %S was not rejected: %a" bad_header
+                  Wei.Error.pp_transport error
+            | Ok _ -> Alcotest.fail "a 503 should fail"))
+      [ "inf"; "NaN"; "-5"; "1e400" ]
   in
   let test_http_oversized () =
     with_server ~net
