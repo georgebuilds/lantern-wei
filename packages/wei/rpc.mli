@@ -185,3 +185,42 @@ val at_block : Block.tag -> 'a request -> 'a request
 (** [at_block tag request] replaces the block tag of a state read. It affects
     {!Balance}, {!Nonce}, {!module-Call}, and {!Estimate_gas}; other requests
     are returned unchanged. *)
+
+module State_block : sig
+  (** A block selector for the state-read family. Tags, including numbered
+      blocks, use the usual string encoding. Hashes use an EIP-1898 object. *)
+  type t =
+    | Tag of Block.tag
+    | Hash of { hash : Hash.t; require_canonical : bool option }
+
+  val by_hash : ?require_canonical:bool -> Hash.t -> t
+  (** [by_hash hash] omits [requireCanonical]. An explicit Boolean is sent
+      unchanged. Omission and [false] permit the node to serve retained
+      noncanonical state. [true] checks canonicality in that node's view at
+      evaluation time. State availability depends on the node. *)
+end
+
+(** A typed state read. Its selector is supplied separately. *)
+type _ state_read =
+  | Read_call : Call.t -> string state_read
+      (** [eth_call], returning raw bytes. *)
+  | Read_balance : Address.t -> U256.t state_read  (** [eth_getBalance]. *)
+  | Read_nonce : Address.t -> Z.t state_read  (** [eth_getTransactionCount]. *)
+  | Read_code : Address.t -> string state_read
+      (** [eth_getCode], returning raw code bytes. *)
+
+val encode_state :
+  id:int -> block:State_block.t -> 'a state_read -> Yojson.Safe.t
+(** Encode a complete JSON-RPC request with an explicit block selector. *)
+
+val decode_state_response :
+  id:int ->
+  block:State_block.t ->
+  'a state_read ->
+  Yojson.Safe.t ->
+  ('a, Error.t) result
+(** Decode a complete response using the same request id and selector. All five
+    reads require a non-null result. For a hash-selected call, code [3] with
+    valid revert DATA yields {!Error.Reverted}. Tag-selected calls use the
+    legacy {!decode_response} revert policy. Other RPC errors retain the
+    endpoint's code, message and recognized data. *)

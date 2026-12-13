@@ -118,6 +118,8 @@ let corpus =
     "0x000102030405060708090a0b0c0d0e0f";
     "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
     "0x0000000000000000000000000000000000000000000000000000000000000001";
+    {|{"jsonrpc":"2.0","id":1,"error":{"code":3,"message":"execution reverted","data":"0x"}}|};
+    {|{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"not canonical","data":{"data":"0x00ab"}}}|};
     "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
     "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
     "1.5";
@@ -214,6 +216,9 @@ let sample_multicall : Wei.U256.t Wei.Multicall.t =
     Fun.id
 
 let sample_rpc_call = Wei.Rpc.Call.make ~to_:Wei.Address.zero ~data:"" ()
+
+let sample_state_block =
+  Wei.Rpc.State_block.by_hash ~require_canonical:true Wei.Hash.zero
 
 let topics_of_input input =
   let rec chunks offset acc =
@@ -383,6 +388,14 @@ let decoders =
         with_json
           (fun json ->
             ignore (Wei.Rpc.decode_response ~id:1 Wei.Rpc.Block_number json))
+          input );
+    ( "rpc.pinned_call",
+      fun input ->
+        with_json
+          (fun json ->
+            ignore
+              (Wei.Rpc.decode_state_response ~id:1 ~block:sample_state_block
+                 (Wei.Rpc.Read_call sample_rpc_call) json))
           input );
     ( "subscription.notification",
       fun input ->

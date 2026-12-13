@@ -150,11 +150,86 @@ let () =
       "hostname endpoint" "example.com"
       (Wei_eio.Transport.name hostname)
   in
+  let test_state_http_boundary () =
+    let module T = Wei_eio.Transport in
+    let module P = Wei_eio.Provider in
+    let block = Rpc.State_block.by_hash ~require_canonical:true Hash.zero in
+    let query = Rpc.Read_balance Address.zero in
+    let expected =
+      Rpc.encode_state ~id:1 ~block query |> Yojson.Safe.to_string
+    in
+    let chain_envelope =
+      Rpc.encode ~id:1 Rpc.Chain_id |> Yojson.Safe.to_string
+    in
+    let rejection =
+      {|{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"not canonical","data":"0x0001"}}|}
+    in
+    let check status response fallback =
+      let seen = ref [] in
+      let callback leaf ~status response _conn _request body =
+        let request = Eio.Buf_read.(take_all (of_flow ~max_size:4096 body)) in
+        if request = chain_envelope then
+          respond_string ~status:`OK {|{"jsonrpc":"2.0","id":1,"result":"0x1"}|}
+        else (
+          seen := (leaf, request) :: !seen;
+          respond_string ~status response)
+      in
+      with_server ~net ~callback:(callback "primary" ~status response)
+        (fun primary_url ->
+          with_server ~net
+            ~callback:
+              (callback "secondary" ~status:`OK
+                 {|{"jsonrpc":"2.0","id":1,"result":"0x2"}|})
+            (fun secondary_url ->
+              let http url =
+                T.http ~net ~clock ~max_response_bytes:150 (Uri.of_string url)
+              in
+              let provider =
+                match
+                  P.create (T.fallback [ http primary_url; http secondary_url ])
+                with
+                | Ok provider -> provider
+                | Error error -> Alcotest.failf "startup: %a" Error.pp error
+              in
+              Alcotest.(check int)
+                "state sends before request" 0 (List.length !seen);
+              (match P.request_state provider ~block query with
+              | Ok value when fallback ->
+                  Alcotest.(check string)
+                    "secondary balance" "0x2" (U256.to_hex value)
+              | Error
+                  (Error.Rpc
+                     {
+                       code = -32000;
+                       message = "not canonical";
+                       data = Some "0x0001";
+                     })
+                when not fallback ->
+                  ()
+              | Error error ->
+                  Alcotest.failf "unexpected upstream error: %a" Error.pp error
+              | Ok _ -> Alcotest.fail "the semantic rejection was swallowed");
+              let calls = List.rev !seen in
+              Alcotest.(check (list string))
+                "HTTP calls after startup"
+                (if fallback then [ "primary"; "secondary" ] else [ "primary" ])
+                (List.map fst calls);
+              List.iter
+                (fun (_, request) ->
+                  Alcotest.(check string) "same pinned request" expected request)
+                calls))
+    in
+    check `OK rejection false;
+    check `Service_unavailable rejection true;
+    check `OK (rejection ^ String.make 151 ' ') true
+  in
   Alcotest.run "wei_eio_http"
     [
       ( "http",
         [
           Alcotest.test_case "success" `Quick test_http_success;
+          Alcotest.test_case "state HTTP fallback boundary" `Quick
+            test_state_http_boundary;
           Alcotest.test_case "status" `Quick test_http_status;
           Alcotest.test_case "oversized" `Quick test_http_oversized;
           Alcotest.test_case "limit boundary" `Quick test_http_limit_boundary;

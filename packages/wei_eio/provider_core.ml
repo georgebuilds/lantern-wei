@@ -20,10 +20,8 @@ let already_known message =
   || lowercase_contains message "known transaction"
   || lowercase_contains message "alreadyknown"
 
-let send_request : type a.
-    Transport.t -> int -> a Rpc.request -> (a, Error.t) result =
- fun transport id request ->
-  let envelope = Rpc.encode ~id request |> Yojson.Safe.to_string in
+let send transport envelope decode_response =
+  let envelope = Yojson.Safe.to_string envelope in
   match Transport.send transport envelope with
   | Error transport_error -> Error (Error.Transport transport_error)
   | Ok body -> (
@@ -35,20 +33,29 @@ let send_request : type a.
                  endpoint = Transport.name transport;
                  reason = Malformed_response message;
                })
-      | json -> (
-          match request with
-          | Rpc.Send_raw_transaction raw -> (
-              match Rpc.decode_response ~id request json with
-              | Ok _ as result -> result
-              | Error (Error.Rpc { message; _ }) when already_known message ->
-                  Ok (Keccak.hash raw)
-              | Error _ as error -> error)
-          | _ -> Rpc.decode_response ~id request json))
+      | json -> decode_response json)
 
-let request : type a. t -> a Rpc.request -> (a, Error.t) result =
- fun provider request ->
-  let id = Atomic.fetch_and_add provider.next_id 1 in
-  send_request provider.transport id request
+let send_request : type a.
+    Transport.t -> int -> a Rpc.request -> (a, Error.t) result =
+ fun transport id request ->
+  send transport (Rpc.encode ~id request) (fun json : (a, Error.t) result ->
+      let result = Rpc.decode_response ~id request json in
+      match (request, result) with
+      | Rpc.Send_raw_transaction raw, Error (Error.Rpc { message; _ })
+        when already_known message ->
+          Ok (Keccak.hash raw)
+      | _ -> result)
+
+let next_id provider = Atomic.fetch_and_add provider.next_id 1
+
+let request provider request =
+  send_request provider.transport (next_id provider) request
+
+let request_state provider ~block query =
+  let id = next_id provider in
+  send provider.transport
+    (Rpc.encode_state ~id ~block query)
+    (Rpc.decode_state_response ~id ~block query)
 
 let request_at provider ?block rpc_request =
   match block with
