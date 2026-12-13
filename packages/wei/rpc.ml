@@ -508,6 +508,21 @@ type _ request =
   | Block_by_number : { number : Block.tag } -> Block.t option request
   | Block_by_hash : { hash : Hash.t } -> Block.t option request
 
+module State_block = struct
+  type t =
+    | Tag of Block.tag
+    | Hash of { hash : Hash.t; require_canonical : bool option }
+
+  let by_hash ?require_canonical hash = Hash { hash; require_canonical }
+end
+
+type _ state_read =
+  | Read_call : Call.t -> string state_read
+  | Read_balance : Address.t -> U256.t state_read
+  | Read_nonce : Address.t -> Z.t state_read
+  | Read_code : Address.t -> string state_read
+  | Read_storage : { address : Address.t; slot : U256.t } -> U256.t state_read
+
 let method_ : type a. a request -> string = function
   | Chain_id -> "eth_chainId"
   | Block_number -> "eth_blockNumber"
@@ -530,6 +545,35 @@ let address_json address = `String (Address.to_hex address)
 let hash_json hash = `String (Hash.to_hex hash)
 let quantity_json value = `String (Hex.encode_quantity value)
 let tag_json tag = `String (Block.encode_tag tag)
+
+let state_block_json = function
+  | State_block.Tag tag -> tag_json tag
+  | State_block.Hash { hash; require_canonical } ->
+      let flags =
+        match require_canonical with
+        | None -> []
+        | Some flag -> [ ("requireCanonical", `Bool flag) ]
+      in
+      `Assoc (("blockHash", hash_json hash) :: flags)
+
+let state_method : type a. a state_read -> string = function
+  | Read_call _ -> "eth_call"
+  | Read_balance _ -> "eth_getBalance"
+  | Read_nonce _ -> "eth_getTransactionCount"
+  | Read_code _ -> "eth_getCode"
+  | Read_storage _ -> "eth_getStorageAt"
+
+let state_params : type a.
+    block:State_block.t -> a state_read -> Yojson.Safe.t list =
+ fun ~block query ->
+  let block = state_block_json block in
+  match query with
+  | Read_call call -> [ Call.to_json call; block ]
+  | Read_balance address -> [ address_json address; block ]
+  | Read_nonce address -> [ address_json address; block ]
+  | Read_code address -> [ address_json address; block ]
+  | Read_storage { address; slot } ->
+      [ address_json address; `String (U256.to_hex slot); block ]
 
 let params : type a. a request -> Yojson.Safe.t list = function
   | Chain_id | Block_number | Gas_price -> []
@@ -556,14 +600,20 @@ let params : type a. a request -> Yojson.Safe.t list = function
   | Block_by_number { number } -> [ tag_json number; `Bool false ]
   | Block_by_hash { hash } -> [ hash_json hash; `Bool false ]
 
-let encode ~id request =
+let encode_envelope ~id ~method_ params =
   `Assoc
     [
       ("jsonrpc", `String "2.0");
       ("id", `Int id);
-      ("method", `String (method_ request));
-      ("params", `List (params request));
+      ("method", `String method_);
+      ("params", `List params);
     ]
+
+let encode ~id request =
+  encode_envelope ~id ~method_:(method_ request) (params request)
+
+let encode_state ~id ~block query =
+  encode_envelope ~id ~method_:(state_method query) (state_params ~block query)
 
 let decode_error method_ reason = Error (Error.Decode { method_; reason })
 
@@ -606,15 +656,34 @@ let decode : type a. a request -> Yojson.Safe.t -> (a, Error.t) result =
   | Block_by_number _ -> lift method_ (Json.option Block.of_json json)
   | Block_by_hash _ -> lift method_ (Json.option Block.of_json json)
 
-let classify_revert method_ data =
-  match method_ with
-  | "eth_call" | "eth_estimateGas" -> (
-      match data with
-      | Some text -> (
-          match Hex.decode text with
-          | Ok bytes -> Some (Abi.decode_revert bytes)
-          | Error _ -> None)
-      | None -> None)
+let storage_word = function
+  | `String text
+    when String.length text = 66 && String.starts_with ~prefix:"0x" text ->
+      let* bytes = Json.data "result" (`String text) in
+      Result.map_error
+        (fun _ -> "result must be 32 bytes")
+        (U256.of_be_bytes bytes)
+  | _ -> Error "result must be 0x-prefixed DATA of exactly 32 bytes"
+
+let decode_state : type a. a state_read -> Yojson.Safe.t -> (a, Error.t) result
+    =
+ fun query json ->
+  let method_ = state_method query in
+  match query with
+  | Read_call _ -> lift method_ (Json.data "result" json)
+  | Read_code _ -> lift method_ (Json.data "result" json)
+  | Read_balance _ -> lift method_ (Json.u256 "result" json)
+  | Read_nonce _ -> lift method_ (Json.quantity "result" json)
+  | Read_storage _ -> lift method_ (storage_word json)
+
+type revert_policy = Any_code | Code_3 | No_revert
+
+let classify_revert policy ~code data =
+  match data with
+  | Some text when policy = Any_code || (policy = Code_3 && code = 3) -> (
+      match Hex.decode text with
+      | Ok bytes -> Some (Abi.decode_revert bytes)
+      | Error _ -> None)
   | _ -> None
 
 let data_of_error_data = function
@@ -625,7 +694,7 @@ let data_of_error_data = function
       | _ -> None)
   | _ -> None
 
-let rpc_error_of_json method_ = function
+let rpc_error_of_json ~method_ ~revert_policy = function
   | `Assoc fields -> (
       let code =
         match List.assoc_opt "code" fields with
@@ -644,15 +713,14 @@ let rpc_error_of_json method_ = function
         | Some value -> data_of_error_data value
         | None -> None
       in
-      match classify_revert method_ data with
+      match classify_revert revert_policy ~code data with
       | Some revert -> Error (Error.Reverted revert)
       | None -> Error (Error.Rpc { code; message; data }))
   | _ ->
       Error
         (Error.Decode { method_; reason = "the error member is not an object" })
 
-let decode_response ~id request json =
-  let method_ = method_ request in
+let decode_envelope ~id ~method_ ~revert_policy decode_result json =
   match json with
   | `Assoc fields -> (
       let jsonrpc =
@@ -688,15 +756,40 @@ let decode_response ~id request json =
             match List.assoc_opt "error" fields with
             | Some `Null | None -> (
                 match List.assoc_opt "result" fields with
-                | Some result -> decode request result
+                | Some result -> decode_result result
                 | None ->
                     Error
                       (Error.Decode
                          { method_; reason = "the response has no result" }))
-            | Some error -> rpc_error_of_json method_ error))
+            | Some error -> rpc_error_of_json ~method_ ~revert_policy error))
   | _ ->
       Error
         (Error.Decode { method_; reason = "the response is not a JSON object" })
+
+let decode_response : type a.
+    id:int -> a request -> Yojson.Safe.t -> (a, Error.t) result =
+ fun ~id request json ->
+  let revert_policy =
+    match request with Call _ | Estimate_gas _ -> Any_code | _ -> No_revert
+  in
+  decode_envelope ~id ~method_:(method_ request) ~revert_policy (decode request)
+    json
+
+let decode_state_response : type a.
+    id:int ->
+    block:State_block.t ->
+    a state_read ->
+    Yojson.Safe.t ->
+    (a, Error.t) result =
+ fun ~id ~block query json ->
+  let revert_policy =
+    match (query, block) with
+    | Read_call _, State_block.Tag _ -> Any_code
+    | Read_call _, State_block.Hash _ -> Code_3
+    | _ -> No_revert
+  in
+  decode_envelope ~id ~method_:(state_method query) ~revert_policy
+    (decode_state query) json
 
 let at_block : type a. Block.tag -> a request -> a request =
  fun tag request ->

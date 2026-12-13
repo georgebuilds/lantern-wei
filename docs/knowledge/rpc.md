@@ -40,6 +40,36 @@ Covered methods: `eth_chainId`, `eth_blockNumber`, `eth_getBalance`,
 `Rpc.at_block` replaces the block tag of a state read. It affects only the
 requests that have a block parameter; other requests are returned unchanged.
 
+## State reads at a block hash
+
+`Rpc.state_read` is a separate typed family. Use `Rpc.encode_state ~id ~block`
+and `Rpc.decode_state_response ~id ~block` for pure JSON-RPC codecs, or
+[`Provider.request_state`](provider.md) for Eio dispatch. An explicit
+`Rpc.State_block.Tag` sends a named or numbered block as a string. For a hash,
+`Rpc.State_block.by_hash hash` sends `{"blockHash":"0x…"}`. Supplying
+`~require_canonical:false` or `~require_canonical:true` adds the Boolean
+`requireCanonical` field.
+
+| State read | RPC method | Decoded result |
+| --- | --- | --- |
+| `Read_call` | `eth_call` | Raw DATA bytes, including empty `0x` |
+| `Read_balance` | `eth_getBalance` | Minimal QUANTITY in the `U256.t` range |
+| `Read_nonce` | `eth_getTransactionCount` | Minimal QUANTITY decoded as `Z.t` |
+| `Read_code` | `eth_getCode` | Raw DATA bytes, preserving leading zeros |
+| `Read_storage` | `eth_getStorageAt` | Exactly 32 DATA bytes interpreted as big-endian `U256.t` |
+
+Pass the already-derived storage slot as a `U256.t`. Wei sends it as a minimal
+quantity between the address and block selector. An unset slot returns a
+32-byte zero word. `U256.to_be_bytes` recovers the original word.
+A JSON `null` result is a decode error for each of the five reads.
+
+A hash-selected call yields `Error.Reverted` for code 3 with valid revert DATA,
+including `0x`. Tag-selected calls use the same classification as legacy
+`Rpc.Call`. Other RPC failures preserve the endpoint's code, message and
+recognized error data. A missing hash, a noncanonical hash and unavailable
+state can yield different errors depending on the node.
+[EIP-1898](https://eips.ethereum.org/EIPS/eip-1898)
+
 ## Subscriptions
 
 `Wei.Subscription` holds the pure subscription codecs. `kind` is `New_heads` or

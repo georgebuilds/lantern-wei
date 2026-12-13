@@ -42,6 +42,45 @@ writes the current lists for comparison with the checked-in document.
 
 `RLPTests`, `ABITests`, and `KeyStoreTests` have no skipped fixtures.
 
+## EIP-1898 state reads
+
+The Anvil differential job prints the version and runs a fresh loopback node.
+Its pinned-history case verifies independently expected call, balance, nonce,
+code and storage values at three canonical blocks. It compares 45 raw results
+with the same 45 typed reads and checks 15 unknown-hash failures. The local
+run used Anvil 1.10.1 (`7c15a1dd0ca75f2b4d6d7961ac55aacbe5cf6378`).
+That version resolves state reads by height and does not enforce
+`requireCanonical` in that path. [Anvil hash-to-height resolution](https://github.com/foundry-rs/foundry/blob/7c15a1dd0ca75f2b4d6d7961ac55aacbe5cf6378/crates/anvil/src/eth/backend/mem/mod.rs#L2820-L2846)
+
+The separate Geth experiment in `scripts/conformance/pinned-geth.go`
+uses Geth `d8087aba2b926c19ef230de0717b6ddae061b7da` with hash-based archival
+state. It inserts two executed siblings at height 1, selects the first and
+then the second, and verifies both headers and state roots remain available.
+After the switch, all five reads return the first sibling's distinct values
+with omitted and false canonicality, and reject it with true. All five
+accept true on the new canonical sibling. The versioned transcript includes
+both hashes, both roots, by-number resolution and all 25 reads.
+
+Two fresh in-memory runs with Go 1.25.5 produced the same transcript at
+`packages/wei_eio/test/fixtures/geth/pinned-state.tsv`.
+Regenerate it with `./scripts/conformance/pinned-geth.sh`. The experiment
+requires Go and jq, with the public Geth module and its dependencies cached
+for an offline rerun. The CI build matrix and oldest-dependencies job run
+`./scripts/check-installed-rpc.sh` after installing the OCaml dependencies.
+The script uses the committed transcript and an in-process transport to
+replay through installed `Provider.request_state` without a network or node.
+It checks the legacy exhaustive match and negative pin compile case, and
+compiles generated bindings from the installed generator. Run the same
+script inside the Wei development switch to reproduce those checks locally.
+
+The pure tests cover exact selector fields, wire order, strict quantities,
+raw bytes, storage widths and the pinned call revert policy. The provider
+mocks cover reorg, pruning and transport replay. The loopback HTTP tests
+distinguish semantic rejection in an accepted body from a non-2xx response
+or an oversized 200 response. The fuzz registry includes pinned call and
+storage result targets and seeds. Existing accumulated fuzz budget does not
+cover these additions.
+
 ## Gate status
 
 Gate 1 is met when the conformance tests are green on the release commit and

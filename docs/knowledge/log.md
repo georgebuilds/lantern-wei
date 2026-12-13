@@ -1,5 +1,10 @@
 # Activity Log
 
+## 2026-12-13
+
+- Added [typed EIP-1898 state reads](rpc.md) and recorded
+  [canonical-history and retained-orphan conformance evidence](conformance.md).
+
 ## 2026-12-09
 
 - Fixed the gate 6 release blocker in [EIP-1271](camavel-overlay.md): the call

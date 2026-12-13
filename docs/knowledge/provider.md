@@ -17,6 +17,7 @@ typed requests from `Wei.Rpc`, so no JSON is assembled by hand.
 Provider.create : ?chain_id:Z.t -> Transport.t -> (t, Error.t) result
 Provider.request : t -> 'a Rpc.request -> ('a, Error.t) result
 Provider.request_at : t -> ?block:Block.tag -> 'a Rpc.request -> ('a, Error.t) result
+Provider.request_state : t -> block:Rpc.State_block.t -> 'a Rpc.state_read -> ('a, Error.t) result
 Provider.read : t -> ?block:Block.tag -> ([< `View | `Pure ], 'a) Call.t -> ('a, Error.t) result
 Provider.multicall : t -> ?block:Block.tag -> 'a Multicall.t -> ('a, Error.t) result
 Provider.wait_for_receipt : t -> clock:_ Eio.Time.clock -> ... -> Hash.t -> (Receipt.t, Error.t) result
@@ -28,9 +29,33 @@ fallback, so a provider cannot start against a mixed set of endpoints. A
 mismatch is `Error.Decode`, and a failed endpoint fails startup. The provider
 keeps one transport and an atomic request id counter.
 
-`read` is `request` with the block tag replaced on the requests that have one.
+`request_at` is `request` with the block tag replaced on the requests that have one.
 It affects `eth_getBalance`, `eth_getTransactionCount`, `eth_call`, and
 `eth_estimateGas`. Other requests are unchanged.
+
+Use `request_state` to send a [typed state read](rpc.md) with a mandatory
+selector.
+
+```ocaml
+let code_at provider block_hash address =
+  let block = Wei.Rpc.State_block.by_hash ~require_canonical:true block_hash in
+  Wei_eio.Provider.request_state provider ~block (Wei.Rpc.Read_code address)
+```
+
+Omitted or false canonicality permits the endpoint to serve retained orphan
+state. True asks it to check canonicality in its own view at evaluation time.
+Availability depends on method support and retained state. Chain ID checks do
+not synchronize views across endpoints, and successful results supply no
+independent proof of block selection or finality.
+
+Retry and fallback reuse the complete serialized request, including the id,
+hash and canonicality field. Retry handles retryable transport failures.
+Fallback advances on transport errors, including a non-2xx HTTP response, an
+oversized response or a timeout while reading the body. Once `Transport.send`
+returns `Ok body`, decoding starts and fallback ends, including for RPC errors,
+reverts, malformed JSON, mismatched ids and null results. A non-2xx HTTP
+response is handled as a transport failure even if its body contains a
+JSON-RPC error.
 
 `multicall` encodes the applicative tree, calls the canonical Multicall3
 address with `eth_call`, and decodes the results. A failed sub-call becomes
@@ -90,6 +115,14 @@ record is the seam that M5 fills.
 `test_provider.ml` covers chain id checks, balance decoding, block replacement,
 Multicall success and failure, already-known submission, receipt polling with
 confirmations, and receipt timeout.
+
+The provider mocks exercise all five pinned reads across a modeled reorg,
+including retained and unavailable state, and check exact request replay
+through retry and fallback. They also cover the legacy `request_at` tag
+overrides. The loopback HTTP tests check that a JSON-RPC rejection ends
+fallback after a successful body read while a non-2xx or oversized response
+can advance to the next endpoint. CI runs the installed legacy compile checks
+and Geth transcript replay. [State-read conformance evidence](conformance.md)
 
 `test_wallet.ml` covers sequential nonces, nonce-error resync, already-known
 submission, signer failure without nonce consumption, and two fibers receiving

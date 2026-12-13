@@ -53,6 +53,7 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 ## M3 (merged)
 
 - Typed JSON-RPC request values with pure, recorded-JSON codecs for chain, state, fee, call, transaction, receipt, log, and block methods.
+- `Rpc.state_read` and `Provider.request_state` support EIP-1898 selectors for call, balance, nonce, code and storage reads.
 - Multicall3 `aggregate3` and `aggregate3Value` with an applicative API and per-call outcomes.
 - `wei_eio` HTTP transport with `tls-eio`, system certificates, transport-only fallback, retries with jitter, and `Retry-After`.
 - Chain-checked provider, receipt polling, per-address nonce manager, and a write pipeline behind a caller-provided signer.
@@ -98,7 +99,8 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 
 - The `ethereum/tests` RLP, transaction, ABI, and keystore fixtures are pinned subsets with their MIT licenses. `packages/wei/test/fixtures/CONFORMANCE.md` is the explicit skip list.
 - The Anvil differential job submits signed transaction types 0, 1, 2, and 4 and compares the node transaction, sender, access list, authorization list, hash, and receipt.
-- The public decoder fuzz harness has 63 entries. A one-second smoke run is part of `dune runtest`; the nightly workflow runs a one-hour budget and accumulates successful time toward the 24 hours required by release gate 3.
+- Anvil compares five hash-selected state reads at canonical blocks. The installed RPC check replays the recorded Geth retained-orphan responses offline and checks legacy source compatibility.
+- The public decoder fuzz harness has 65 entries. A one-second smoke run is part of `dune runtest`; the nightly workflow runs a one-hour budget and accumulates successful time toward the 24 hours required by release gate 3.
 - A nightly `reuna-labs/ocaml-evm` crosscheck compares hex, quantities, addresses, U256, hashes, Keccak, and ABI types, selectors, encoding, and decoding.
 - `SECURITY.md` contains the threat model and the unaudited notice. The library is unaudited and must not be used for production keys or real funds before an independent review.
 

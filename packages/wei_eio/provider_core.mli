@@ -25,6 +25,12 @@ val request_at : t -> ?block:Block.tag -> 'a Rpc.request -> ('a, Error.t) result
 (** [request_at provider ?block request] is {!request} with the block tag
     replaced on the requests that have one. Other requests are unchanged. *)
 
+val request_state :
+  t -> block:Rpc.State_block.t -> 'a Rpc.state_read -> ('a, Error.t) result
+(** Send a state read at the supplied block. Transport retries and fallback
+    replay the same request, including its selector. An [Ok] body from the
+    transport goes directly to decoding and ends transport fallback. *)
+
 val read :
   t ->
   ?block:Block.tag ->

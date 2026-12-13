@@ -56,7 +56,14 @@ let balance =
 
 `Provider.create` checks `eth_chainId` before the provider is returned.
 `Provider.read` takes a typed `Wei.Call.t`; `Provider.request_at` is the raw
-`Rpc.request` variant with a block tag. `Provider.multicall` runs a
+`Rpc.request` variant with a block tag. For EIP-1898 state reads, call
+`Provider.request_state provider ~block query` with a `Rpc.state_read`.
+A hash selector can be built with `Rpc.State_block.by_hash`, and
+`~require_canonical:true` asks the endpoint to check its canonical chain at
+evaluation time. See the [provider guide](../../docs/knowledge/provider.md)
+for selector, retention and fallback behavior.
+
+`Provider.multicall` runs a
 `Wei.Multicall.t` through `eth_call`, and `Provider.wait_for_receipt` polls
 for a receipt with an optional confirmation count.
 

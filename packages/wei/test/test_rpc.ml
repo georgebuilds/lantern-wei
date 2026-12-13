@@ -485,9 +485,236 @@ let test_subscription_params () =
       Alcotest.(check bool) "topics kept" true (List.mem_assoc "topics" fields)
   | _ -> Alcotest.fail "the logs subscription parameters are malformed"
 
+let state_hash_text = "0x00" ^ String.make 62 'a'
+let state_hash = hash state_hash_text
+let state_block = Rpc.State_block.by_hash state_hash
+let state_call = Rpc.Call.make ~to_:Address.zero ~data:"\x00\xab" ()
+let zero_address = `String ("0x" ^ String.make 40 '0')
+
+let check_state_wire query method_ args =
+  let pin ?require_canonical flags =
+    ( Rpc.State_block.by_hash ?require_canonical state_hash,
+      `Assoc (("blockHash", `String state_hash_text) :: flags) )
+  in
+  let tag (tag, expected) = (Rpc.State_block.Tag tag, `String expected) in
+  let selectors =
+    [
+      pin [];
+      pin ~require_canonical:false [ ("requireCanonical", `Bool false) ];
+      pin ~require_canonical:true [ ("requireCanonical", `Bool true) ];
+    ]
+    @ List.map tag
+        [
+          (Block.Earliest, "earliest");
+          (Block.Latest, "latest");
+          (Block.Pending, "pending");
+          (Block.Safe, "safe");
+          (Block.Finalized, "finalized");
+          (Block.Number Z.zero, "0x0");
+          (Block.Number (Z.of_int 16), "0x10");
+        ]
+  in
+  List.iter
+    (fun (block, selector) ->
+      check_json method_
+        (`Assoc
+           [
+             ("jsonrpc", `String "2.0");
+             ("id", `Int 7);
+             ("method", `String method_);
+             ("params", `List (args @ [ selector ]));
+           ])
+        (Rpc.encode_state ~id:7 ~block query))
+    selectors
+
+let test_state_wire () =
+  check_state_wire (Rpc.Read_call state_call) "eth_call"
+    [ `Assoc [ ("to", zero_address); ("data", `String "0x00ab") ] ];
+  check_state_wire (Rpc.Read_balance Address.zero) "eth_getBalance"
+    [ zero_address ];
+  check_state_wire (Rpc.Read_nonce Address.zero) "eth_getTransactionCount"
+    [ zero_address ];
+  check_state_wire (Rpc.Read_code Address.zero) "eth_getCode" [ zero_address ];
+  Alcotest.(check bool)
+    "short hash rejected" true
+    (Result.is_error (Hash.of_hex "0x00"))
+
+let decode_state query result =
+  Rpc.decode_state_response ~id:7 ~block:state_block query
+    (`Assoc [ ("jsonrpc", `String "2.0"); ("id", `Int 7); ("result", result) ])
+
+let expect_state_decode query result =
+  match decode_state query result with
+  | Error (Error.Decode _) -> ()
+  | Error error -> Alcotest.failf "expected decode error: %a" Error.pp error
+  | Ok _ -> Alcotest.failf "accepted %s" (Yojson.Safe.to_string result)
+
+let test_state_results () =
+  let data query =
+    List.iter
+      (fun (input, bytes) ->
+        Alcotest.(check string)
+          input bytes
+          (Result.get_ok (decode_state query (`String input))))
+      [ ("0x", ""); ("0x00", "\x00"); ("0x0001", "\x00\x01") ];
+    List.iter
+      (expect_state_decode query)
+      [ `String "0x1"; `String "0001"; `String "0xzz"; `Null ]
+  in
+  data (Rpc.Read_call state_call);
+  data (Rpc.Read_code Address.zero);
+  let balance = Rpc.Read_balance Address.zero
+  and nonce = Rpc.Read_nonce Address.zero in
+  List.iter
+    (fun (text, value) ->
+      Alcotest.(check string)
+        text value
+        (U256.to_string (Result.get_ok (decode_state balance (`String text)))))
+    [
+      ("0x0", "0");
+      ("0xf", "15");
+      ("0x" ^ String.make 64 'f', U256.to_string U256.max_value);
+    ];
+  List.iter
+    (fun (text, decimal) ->
+      Alcotest.(check string)
+        text decimal
+        (Z.to_string (Result.get_ok (decode_state nonce (`String text)))))
+    [
+      ("0x0", "0"); ("0x1", "1"); ("0xffffffffffffffff", "18446744073709551615");
+    ];
+  List.iter
+    (fun value ->
+      expect_state_decode balance value;
+      expect_state_decode nonce value)
+    [ `String "0x"; `String "0x00"; `String "0x01"; `String "0xz"; `Null ];
+  expect_state_decode balance (`String ("0x1" ^ String.make 64 '0'))
+
+let test_storage_wire () =
+  let key =
+    "0xad3228b676f7d3cd4284a5443f17f1962b36e491b30a40b2405849e597ba5fb5"
+  in
+  List.iter
+    (fun (slot, text) ->
+      check_state_wire
+        (Rpc.Read_storage { address = Address.zero; slot })
+        "eth_getStorageAt"
+        [ zero_address; `String text ])
+    [
+      (U256.zero, "0x0");
+      (U256.one, "0x1");
+      (U256.max_value, "0x" ^ String.make 64 'f');
+      (Result.get_ok (U256.of_string key), key);
+    ];
+  Alcotest.(check bool)
+    "slot overflow rejected" true
+    (Result.is_error (U256.of_z (Z.shift_left Z.one 256)))
+
+let test_storage_word () =
+  let query = Rpc.Read_storage { address = Address.zero; slot = U256.one } in
+  List.iter
+    (fun text ->
+      let value = Result.get_ok (decode_state query (`String text)) in
+      Alcotest.(check string)
+        "exact word" text
+        (Hex.encode (U256.to_be_bytes value)))
+    [
+      "0x" ^ String.make 64 '0';
+      "0x" ^ String.make 62 '0' ^ "42";
+      "0x" ^ String.make 64 'f';
+    ];
+  List.iter
+    (expect_state_decode query)
+    [
+      `String ("0x" ^ String.make 62 '0');
+      `String ("0x" ^ String.make 66 '0');
+      `String ("0X" ^ String.make 64 '0');
+      `String ("0xg" ^ String.make 63 '0');
+      `String "0x01";
+      `String "0x1";
+      `Int 0;
+      `Null;
+    ]
+
+let test_state_envelope () =
+  let decode =
+    Rpc.decode_state_response ~id:7 ~block:state_block
+      (Rpc.Read_code Address.zero)
+  in
+  List.iter
+    (fun input ->
+      match decode (Yojson.Safe.from_string input) with
+      | Ok "" -> ()
+      | _ -> Alcotest.failf "expected empty bytes for %s" input)
+    [
+      {|{"id":"7","result":"0x","error":null}|};
+      {|{"jsonrpc":"2.0","id":7,"result":"0x"}|};
+    ];
+  List.iter
+    (fun input ->
+      match decode (Yojson.Safe.from_string input) with
+      | Error (Error.Decode _) -> ()
+      | _ -> Alcotest.failf "expected decode error for %s" input)
+    [
+      {|{"id":8,"result":"0x"}|};
+      {|{"id":7,"jsonrpc":"1.0","result":"0x"}|};
+      {|{"id":7}|};
+      {|{"id":7,"error":false,"result":"0x"}|};
+      "[]";
+    ]
+
+let test_state_revert_policy () =
+  let query = Rpc.Read_call state_call in
+  let reply code data =
+    `Assoc
+      [
+        ("id", `Int 7);
+        ("result", `String "0x");
+        ( "error",
+          `Assoc
+            ([ ("code", `Int code); ("message", `String "node failure") ] @ data)
+        );
+      ]
+  in
+  let decode block = Rpc.decode_state_response ~id:7 ~block query in
+  let expect_rpc code data expected_data =
+    match decode state_block (reply code data) with
+    | Error (Error.Rpc { code = actual; message = "node failure"; data }) ->
+        Alcotest.(check int) "code" code actual;
+        Alcotest.(check (option string)) "data" expected_data data
+    | _ -> Alcotest.fail "expected original JSON-RPC error"
+  in
+  let hex = [ ("data", `Assoc [ ("data", `String "0x00ab") ]) ] in
+  let expect_revert bytes = function
+    | Error (Error.Reverted revert) ->
+        Alcotest.(check bool)
+          "revert bytes" true
+          (Abi.equal_revert (Abi.decode_revert bytes) revert)
+    | _ -> Alcotest.fail "expected revert"
+  in
+  expect_rpc (-32000) hex (Some "0x00ab");
+  expect_rpc (-32001) [ ("data", `String "0x00ab") ] (Some "0x00ab");
+  expect_rpc 3 [] None;
+  expect_rpc 3 [ ("data", `String "0x1") ] (Some "0x1");
+  expect_revert "\x00\xab" (decode state_block (reply 3 hex));
+  expect_revert "" (decode state_block (reply 3 [ ("data", `String "0x") ]));
+  expect_revert "\x00\xab"
+    (decode (Rpc.State_block.Tag Block.Latest) (reply (-32000) hex));
+  expect_revert "\x00\xab"
+    (Rpc.decode_response ~id:7
+       (Rpc.Call { call = state_call; block = Block.Latest })
+       (reply (-32000) hex))
+
 let tests =
   [
     Alcotest.test_case "tags" `Quick test_tag_roundtrip;
+    Alcotest.test_case "state read envelopes" `Quick test_state_wire;
+    Alcotest.test_case "state DATA and quantities" `Quick test_state_results;
+    Alcotest.test_case "state response envelope" `Quick test_state_envelope;
+    Alcotest.test_case "state call revert policy" `Quick
+      test_state_revert_policy;
+    Alcotest.test_case "storage slot wire quantities" `Quick test_storage_wire;
+    Alcotest.test_case "storage result word width" `Quick test_storage_word;
     Alcotest.test_case "receipt without status" `Quick
       test_receipt_without_status;
     Alcotest.test_case "high-s authorization" `Quick test_high_s_authorization;
