@@ -15,6 +15,7 @@ cp "$root"/packages/wei_eio/test/compat/*.ml .
 cp "$root"/packages/wei_eio/test/test_provider.ml .
 
 ocamlfind ocamlc -package wei_eio -w +8 -warn-error +8 -c legacy_consumer.ml
+echo "Installed legacy exhaustive request match compiled with warning 8 fatal"
 if ocamlfind ocamlc -package wei_eio -c pin_at_legacy.ml > rejection.log 2>&1; then
   echo "request_at unexpectedly accepted a hash pin" >&2
   exit 1
@@ -24,6 +25,7 @@ if ! grep -Fq 'Rpc.State_block.t' rejection.log ||
   cat rejection.log >&2
   exit 1
 fi
+echo "Installed request_at rejected a hash selector with the expected type error"
 ocamlfind ocamlopt -package digestif.c,wei_eio,eio.mock,alcotest -linkpkg -open Wei \
   -o test_provider test_provider.ml
 ./test_provider

@@ -15,7 +15,7 @@ and random JSON generation for the JSON codecs.
 
 ## Coverage
 
-The harness names 63 decoder entries. It covers:
+The harness registers 65 decoder entries. It covers:
 
 - hex data and quantity, hashes, addresses, U256 and I256 bit strings;
 - units and decimal parsing;
@@ -24,8 +24,9 @@ The harness names 63 decoder entries. It covers:
   and keystore v3 JSON;
 - block tags, block headers and blocks, logs, topics, receipts, and transaction
   objects;
-- the typed RPC request decoders, full response decoding, subscription
-  notifications, events, calls, and Multicall3 results.
+- typed RPC decoding, including the hash-selected call and fixed-width
+  storage branches of `Rpc.decode_state_response`;
+- subscription notifications, events, calls, and Multicall3 results.
 
 `test/fuzz/fuzz_smoke.ml` runs a one-second CPU-time slice as an ordinary
 `dune runtest` case, so a pull request catches a decoder that starts raising.
@@ -45,6 +46,9 @@ after the manual verification run on 2026-12-10. Gate 3 is **not met** until 24
 successful hours have accumulated. The release pull request must
 report the actual accumulated total; it must not describe the gate as met
 before that total reaches 24 hours.
+
+Time accumulated before the pinned call and storage targets were added
+provides no runtime evidence for those two targets.
 
 ## Reproducing a failure
 

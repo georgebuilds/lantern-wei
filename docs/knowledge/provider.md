@@ -116,6 +116,14 @@ record is the seam that M5 fills.
 Multicall success and failure, already-known submission, receipt polling with
 confirmations, and receipt timeout.
 
+The provider mocks exercise all five pinned reads across a modeled reorg,
+including retained and unavailable state, and check exact request replay
+through retry and fallback. They also cover the legacy `request_at` tag
+overrides. The loopback HTTP tests check that a JSON-RPC rejection ends
+fallback after a successful body read while a non-2xx or oversized response
+can advance to the next endpoint. CI runs the installed legacy compile checks
+and Geth transcript replay. [State-read conformance evidence](conformance.md)
+
 `test_wallet.ml` covers sequential nonces, nonce-error resync, already-known
 submission, signer failure without nonce consumption, and two fibers receiving
 different nonces under one address mutex. The signer is a local test key; the

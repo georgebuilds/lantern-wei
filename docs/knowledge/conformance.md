@@ -65,10 +65,13 @@ Two fresh in-memory runs with Go 1.25.5 produced the same transcript at
 `packages/wei_eio/test/fixtures/geth/pinned-state.tsv`.
 Regenerate it with `./scripts/conformance/pinned-geth.sh`. The experiment
 requires Go and jq, with the public Geth module and its dependencies cached
-for an offline rerun. Run `./scripts/check-installed-rpc.sh` inside the Wei
-development switch to replay the transcript via installed
-`Provider.request_state`, check the legacy exhaustive match and negative pin
-compile case, and compile generated bindings from the installed generator.
+for an offline rerun. The CI build matrix and oldest-dependencies job run
+`./scripts/check-installed-rpc.sh` after installing the OCaml dependencies.
+The script uses the committed transcript and an in-process transport to
+replay through installed `Provider.request_state` without a network or node.
+It checks the legacy exhaustive match and negative pin compile case, and
+compiles generated bindings from the installed generator. Run the same
+script inside the Wei development switch to reproduce those checks locally.
 
 The pure tests cover exact selector fields, wire order, strict quantities,
 raw bytes, storage widths and the pinned call revert policy. The provider

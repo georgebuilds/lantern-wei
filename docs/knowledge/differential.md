@@ -34,6 +34,7 @@ port, and sends `SIGTERM` in a `Fun.protect` finalizer.
 | Multicall3 | `anvil_setCode` of the canonical runtime, then `aggregate3` |
 | `aggregate3Value` | the same runtime with a zero-value call |
 | Block reads | by number and by hash |
+| Pinned canonical history | Compare the five raw and typed EIP-1898 results across three canonical heights and check unknown-hash failures |
 | Receipt | `eth_sendTransaction` from an unlocked Anvil account, then `wait_for_receipt` |
 | Logs | a runtime that emits `LOG0`, then `eth_getLogs` |
 | Generated balance | `WeiTestToken.balance_of` through `Provider.read` |
@@ -60,8 +61,13 @@ keeps the differential suite independent of a deployment transaction.
 ## CI
 
 The `anvil` job installs Foundry with `foundry-rs/foundry-toolchain`, installs
-the OCaml dependencies, builds the packages, and runs the test executable. The
-oldest-dependencies job pins the Eio 1.6, cohttp-eio 6.0.0, tls 2.0.1,
+the OCaml dependencies, builds the packages, and runs the test executable
+against a fresh loopback node to exercise the local-only pinned-history case.
+The installed RPC check replays recorded Geth
+retained-orphan responses in the build matrix and the oldest-dependencies
+job. [State-read conformance evidence](conformance.md)
+
+The oldest-dependencies job pins the Eio 1.6, cohttp-eio 6.0.0, tls 2.0.1,
 tls-eio 2.0.1, ca-certs 1.0.1, domain-name 0.4.1, and mirage-crypto-rng 1.2.0
 lower bounds.
 

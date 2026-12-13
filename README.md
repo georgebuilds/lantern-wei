@@ -160,11 +160,13 @@ it with `@all`.
 
 The pinned `ethereum/tests` fixtures are checked on every push. The explicit
 skip list records each skipped fixture and its reason. The Anvil job runs a
-local node and now covers transaction types 0, 1, 2, and 4. A nightly workflow
-runs `reuna-labs/ocaml-evm` in a dedicated opam switch and compares the hex,
-address, U256, hash, Keccak, and ABI layers.
+local node and covers transaction types 0, 1, 2, and 4 and the five EIP-1898
+reads at canonical blocks. CI also checks installed legacy RPC compatibility
+and replays the recorded Geth retained-orphan responses offline. A nightly
+workflow runs `reuna-labs/ocaml-evm` in a dedicated opam switch and compares the
+hex, address, U256, hash, Keccak, and ABI layers.
 
-The public decoders share one mutational fuzz harness with 63 entries. A
+The public decoders share one mutational fuzz harness with 65 entries. A
 one-second slice runs in the ordinary test suite, and a nightly workflow runs a
 one-hour budget. Release gate 3 requires 24 accumulated hours without a
 failure; the accumulated total is recorded in the workflow summary and is not

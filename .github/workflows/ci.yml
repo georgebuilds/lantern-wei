@@ -52,6 +52,11 @@ jobs:
       - name: Check package boundaries
         run: ./scripts/check-package-boundaries.sh
 
+      - name: Check installed RPC compatibility and replay Geth fixture
+        env:
+          DUNE_PROFILE: ci
+        run: opam exec -- ./scripts/check-installed-rpc.sh
+
       - name: Lint opam files
         run: opam lint ./*.opam overlays/wei_camavel/*.opam
 
@@ -182,6 +187,11 @@ jobs:
 
       - name: Build and test
         run: opam exec -- dune build --profile ci @all @install @runtest
+
+      - name: Check installed RPC compatibility and replay Geth fixture
+        env:
+          DUNE_PROFILE: ci
+        run: opam exec -- ./scripts/check-installed-rpc.sh
 
   anvil:
     name: Anvil differential
