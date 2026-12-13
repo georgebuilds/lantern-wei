@@ -86,3 +86,17 @@ cover these additions.
 Gate 1 is met when the conformance tests are green on the release commit and
 the skip list above still matches. The suite runs on every supported OCaml
 version in the CI matrix for `wei`.
+
+## When CI runs the conformance suite
+
+PRs and main pushes can skip the OCaml matrix and its companion jobs for
+edits to existing Markdown concepts directly under `docs/knowledge/` or
+the visible headline in `landing/index.html`. The Knowledge bundle job
+still runs strict validation. The index also configures that validator, so
+an index edit runs the full suite. Pages still deploys landing changes on main.
+
+CI compares the entire PR and the prospective merge against its base, or
+the complete before/after range on a push. Other site edits, installed docs
+(including the root README and changelog), package files, workflow edits,
+manual runs and unavailable comparisons run the full suite. Release gate
+evidence requires a full run on the exact candidate.

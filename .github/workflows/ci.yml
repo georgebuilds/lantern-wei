@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   build:
+    needs: knowledge
+    if: ${{ !cancelled() && needs.knowledge.outputs.prose != 'true' }}
     name: OCaml ${{ matrix.ocaml }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -61,6 +63,8 @@ jobs:
         run: opam lint ./*.opam overlays/wei_camavel/*.opam
 
   overlay:
+    needs: knowledge
+    if: ${{ !cancelled() && needs.knowledge.outputs.prose != 'true' }}
     name: Camavel overlay
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -111,6 +115,8 @@ jobs:
             opam exec -- dune runtest --root overlays/wei_camavel
 
   libsecp256k1-reference:
+    needs: knowledge
+    if: ${{ !cancelled() && needs.knowledge.outputs.prose != 'true' }}
     name: libsecp256k1 0.8.0 reference
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -137,6 +143,8 @@ jobs:
         run: opam exec -- dune build --profile ci @all @install @runtest
 
   closure:
+    needs: knowledge
+    if: ${{ !cancelled() && needs.knowledge.outputs.prose != 'true' }}
     name: Clean switch closure
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -158,6 +166,8 @@ jobs:
         run: ./scripts/check-opam-closure.sh
 
   oldest-deps:
+    needs: knowledge
+    if: ${{ !cancelled() && needs.knowledge.outputs.prose != 'true' }}
     name: Oldest allowed dependencies
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -194,6 +204,8 @@ jobs:
         run: opam exec -- ./scripts/check-installed-rpc.sh
 
   anvil:
+    needs: knowledge
+    if: ${{ !cancelled() && needs.knowledge.outputs.prose != 'true' }}
     name: Anvil differential
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -221,6 +233,8 @@ jobs:
           env -u WEI_ANVIL_URL ANVIL_BIN=anvil opam exec -- dune exec packages/wei_eio/test/test_anvil.exe
 
   typescript:
+    needs: knowledge
+    if: ${{ !cancelled() && needs.knowledge.outputs.prose != 'true' }}
     name: TypeScript ABI against viem
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -251,8 +265,20 @@ jobs:
     name: Knowledge bundle
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      prose: ${{ steps.classify.outputs.prose }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify the complete change
+        id: classify
+        run: |
+          prose=$(python3 scripts/ci-prose.py) || prose=false
+          echo "prose=$prose" >> "$GITHUB_OUTPUT"
+          echo "Prose-only change: $prose"
 
       - uses: actions/setup-go@v7
         with:
