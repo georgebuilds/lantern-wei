@@ -100,3 +100,5 @@ the complete before/after range on a push. Other site edits, installed docs
 (including the root README and changelog), package files, workflow edits,
 manual runs and unavailable comparisons run the full suite. Release gate
 evidence requires a full run on the exact candidate.
+
+[Unresolved concept](missing-ci-fixture.md)
