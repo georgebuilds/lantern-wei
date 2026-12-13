@@ -521,6 +521,7 @@ type _ state_read =
   | Read_balance : Address.t -> U256.t state_read
   | Read_nonce : Address.t -> Z.t state_read
   | Read_code : Address.t -> string state_read
+  | Read_storage : { address : Address.t; slot : U256.t } -> U256.t state_read
 
 let method_ : type a. a request -> string = function
   | Chain_id -> "eth_chainId"
@@ -560,6 +561,7 @@ let state_method : type a. a state_read -> string = function
   | Read_balance _ -> "eth_getBalance"
   | Read_nonce _ -> "eth_getTransactionCount"
   | Read_code _ -> "eth_getCode"
+  | Read_storage _ -> "eth_getStorageAt"
 
 let state_params : type a.
     block:State_block.t -> a state_read -> Yojson.Safe.t list =
@@ -570,6 +572,8 @@ let state_params : type a.
   | Read_balance address -> [ address_json address; block ]
   | Read_nonce address -> [ address_json address; block ]
   | Read_code address -> [ address_json address; block ]
+  | Read_storage { address; slot } ->
+      [ address_json address; `String (U256.to_hex slot); block ]
 
 let params : type a. a request -> Yojson.Safe.t list = function
   | Chain_id | Block_number | Gas_price -> []
@@ -652,6 +656,15 @@ let decode : type a. a request -> Yojson.Safe.t -> (a, Error.t) result =
   | Block_by_number _ -> lift method_ (Json.option Block.of_json json)
   | Block_by_hash _ -> lift method_ (Json.option Block.of_json json)
 
+let storage_word = function
+  | `String text
+    when String.length text = 66 && String.starts_with ~prefix:"0x" text ->
+      let* bytes = Json.data "result" (`String text) in
+      Result.map_error
+        (fun _ -> "result must be 32 bytes")
+        (U256.of_be_bytes bytes)
+  | _ -> Error "result must be 0x-prefixed DATA of exactly 32 bytes"
+
 let decode_state : type a. a state_read -> Yojson.Safe.t -> (a, Error.t) result
     =
  fun query json ->
@@ -661,6 +674,7 @@ let decode_state : type a. a state_read -> Yojson.Safe.t -> (a, Error.t) result
   | Read_code _ -> lift method_ (Json.data "result" json)
   | Read_balance _ -> lift method_ (Json.u256 "result" json)
   | Read_nonce _ -> lift method_ (Json.quantity "result" json)
+  | Read_storage _ -> lift method_ (storage_word json)
 
 type revert_policy = Any_code | Code_3 | No_revert
 

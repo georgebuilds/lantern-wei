@@ -120,6 +120,8 @@ let corpus =
     "0x0000000000000000000000000000000000000000000000000000000000000001";
     {|{"jsonrpc":"2.0","id":1,"error":{"code":3,"message":"execution reverted","data":"0x"}}|};
     {|{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"not canonical","data":{"data":"0x00ab"}}}|};
+    {|{"jsonrpc":"2.0","id":1,"result":"0x0000000000000000000000000000000000000000000000000000000000000001"}|};
+    {|{"jsonrpc":"2.0","id":1,"result":"0x01"}|};
     "0x2c7536e3605d9c16a7a3d7b1898e529396a65c23";
     "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed";
     "1.5";
@@ -396,6 +398,16 @@ let decoders =
             ignore
               (Wei.Rpc.decode_state_response ~id:1 ~block:sample_state_block
                  (Wei.Rpc.Read_call sample_rpc_call) json))
+          input );
+    ( "rpc.storage_word",
+      fun input ->
+        with_json
+          (fun json ->
+            ignore
+              (Wei.Rpc.decode_state_response ~id:1 ~block:sample_state_block
+                 (Wei.Rpc.Read_storage
+                    { address = Wei.Address.zero; slot = Wei.U256.zero })
+                 json))
           input );
     ( "subscription.notification",
       fun input ->

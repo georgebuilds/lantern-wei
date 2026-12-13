@@ -208,6 +208,10 @@ type _ state_read =
   | Read_nonce : Address.t -> Z.t state_read  (** [eth_getTransactionCount]. *)
   | Read_code : Address.t -> string state_read
       (** [eth_getCode], returning raw code bytes. *)
+  | Read_storage : { address : Address.t; slot : U256.t } -> U256.t state_read
+      (** [eth_getStorageAt]. Supply the derived slot as a quantity. The result
+          is a 32-byte DATA word interpreted as an unsigned big-endian integer.
+      *)
 
 val encode_state :
   id:int -> block:State_block.t -> 'a state_read -> Yojson.Safe.t

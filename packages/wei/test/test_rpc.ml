@@ -590,6 +590,52 @@ let test_state_results () =
     [ `String "0x"; `String "0x00"; `String "0x01"; `String "0xz"; `Null ];
   expect_state_decode balance (`String ("0x1" ^ String.make 64 '0'))
 
+let test_storage_wire () =
+  let key =
+    "0xad3228b676f7d3cd4284a5443f17f1962b36e491b30a40b2405849e597ba5fb5"
+  in
+  List.iter
+    (fun (slot, text) ->
+      check_state_wire
+        (Rpc.Read_storage { address = Address.zero; slot })
+        "eth_getStorageAt"
+        [ zero_address; `String text ])
+    [
+      (U256.zero, "0x0");
+      (U256.one, "0x1");
+      (U256.max_value, "0x" ^ String.make 64 'f');
+      (Result.get_ok (U256.of_string key), key);
+    ];
+  Alcotest.(check bool)
+    "slot overflow rejected" true
+    (Result.is_error (U256.of_z (Z.shift_left Z.one 256)))
+
+let test_storage_word () =
+  let query = Rpc.Read_storage { address = Address.zero; slot = U256.one } in
+  List.iter
+    (fun text ->
+      let value = Result.get_ok (decode_state query (`String text)) in
+      Alcotest.(check string)
+        "exact word" text
+        (Hex.encode (U256.to_be_bytes value)))
+    [
+      "0x" ^ String.make 64 '0';
+      "0x" ^ String.make 62 '0' ^ "42";
+      "0x" ^ String.make 64 'f';
+    ];
+  List.iter
+    (expect_state_decode query)
+    [
+      `String ("0x" ^ String.make 62 '0');
+      `String ("0x" ^ String.make 66 '0');
+      `String ("0X" ^ String.make 64 '0');
+      `String ("0xg" ^ String.make 63 '0');
+      `String "0x01";
+      `String "0x1";
+      `Int 0;
+      `Null;
+    ]
+
 let test_state_envelope () =
   let decode =
     Rpc.decode_state_response ~id:7 ~block:state_block
@@ -667,6 +713,8 @@ let tests =
     Alcotest.test_case "state response envelope" `Quick test_state_envelope;
     Alcotest.test_case "state call revert policy" `Quick
       test_state_revert_policy;
+    Alcotest.test_case "storage slot wire quantities" `Quick test_storage_wire;
+    Alcotest.test_case "storage result word width" `Quick test_storage_word;
     Alcotest.test_case "receipt without status" `Quick
       test_receipt_without_status;
     Alcotest.test_case "high-s authorization" `Quick test_high_s_authorization;
