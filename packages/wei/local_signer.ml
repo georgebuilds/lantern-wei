@@ -55,9 +55,22 @@ let copy_key signer =
   bytes
 
 let digest_for_sign payload =
-  match Signer.digest payload with
-  | digest -> Ok digest
-  | exception Invalid_argument message -> Error (Error.Signer message)
+  let preflight =
+    match payload with
+    | Signer.Transaction unsigned -> (
+        match Transaction.validate_for_signing unsigned with
+        | Ok () -> Ok ()
+        | Error error ->
+            Error
+              (Error.Signer (Format.asprintf "%a" Transaction.pp_error error)))
+    | Signer.Message _ | Signer.Typed_data _ | Signer.Authorization _ -> Ok ()
+  in
+  match preflight with
+  | Error _ as error -> error
+  | Ok () -> (
+      match Signer.digest payload with
+      | digest -> Ok digest
+      | exception Invalid_argument message -> Error (Error.Signer message))
 
 let sign signer payload =
   with_lock signer (fun () ->

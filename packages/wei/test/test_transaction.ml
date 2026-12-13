@@ -329,9 +329,144 @@ let test_7702 () =
           let empty =
             Transaction.Eip7702 { transaction with authorization_list = [] }
           in
-          match Transaction.validate empty with
+          (match Transaction.validate empty with
           | Error Transaction.Empty_authorization_list -> ()
-          | _ -> Alcotest.fail "empty authorization list was accepted")
+          | _ -> Alcotest.fail "empty authorization list was accepted");
+          let key = signing_key () in
+          let expected_sender = Signature.address key in
+          let delegate = address "0x000000000000000000000000000000000000beef" in
+          let auth_same_chain =
+            Transaction.sign_authorization ~secret_key:key
+              ~chain_id:transaction.chain_id ~address:delegate ~nonce:U256.zero
+            |> Result.get_ok
+          in
+          let auth_zero_chain =
+            Transaction.sign_authorization ~secret_key:key ~chain_id:U256.zero
+              ~address:delegate ~nonce:U256.one
+            |> Result.get_ok
+          in
+          let auth_other_chain =
+            Transaction.sign_authorization ~secret_key:key ~chain_id:(u256 "10")
+              ~address:delegate ~nonce:(u256 "2")
+            |> Result.get_ok
+          in
+          let valid_for_signing =
+            Transaction.Eip7702
+              {
+                transaction with
+                authorization_list = [ auth_same_chain; auth_zero_chain ];
+              }
+          in
+          (match Transaction.validate_for_signing valid_for_signing with
+          | Ok () -> ()
+          | Error error ->
+              Alcotest.failf "valid authorizations rejected: %a"
+                Transaction.pp_error error);
+          let valid_digest =
+            Transaction.signing_hash valid_for_signing |> Result.get_ok
+          in
+          (match
+             Transaction.sign_with valid_for_signing
+               (Signature.sign key valid_digest)
+           with
+          | Ok _ -> ()
+          | Error error ->
+              Alcotest.failf "sign_with rejected matching/zero chains: %a"
+                Transaction.pp_error error);
+          let mismatched =
+            Transaction.Eip7702
+              {
+                transaction with
+                authorization_list = [ auth_other_chain; auth_zero_chain ];
+              }
+          in
+          (* Consensus envelope rules still allow a wrong-chain authorization,
+             because EIP-7702 skips that tuple while executing the envelope. *)
+          (match Transaction.validate mismatched with
+          | Ok () -> ()
+          | Error error ->
+              Alcotest.failf "consensus validate rejected envelope: %a"
+                Transaction.pp_error error);
+          let mismatched_digest =
+            Transaction.signing_hash mismatched |> Result.get_ok
+          in
+          let mismatched_sig = Signature.sign key mismatched_digest in
+          (match Transaction.validate_for_signing mismatched with
+          | Error
+              (Transaction.Authorization_chain_id_mismatch { expected; actual })
+            ->
+              Alcotest.(check string)
+                "expected tx chain"
+                (U256.to_string transaction.chain_id)
+                (U256.to_string expected);
+              Alcotest.(check string)
+                "actual auth chain" "10" (U256.to_string actual)
+          | _ ->
+              Alcotest.fail
+                "validate_for_signing accepted wrong-chain authorization");
+          (match Transaction.sign_with mismatched mismatched_sig with
+          | Error
+              (Transaction.Authorization_chain_id_mismatch { expected; actual })
+            ->
+              Alcotest.(check bool)
+                "mismatch error fields" true
+                (U256.equal expected transaction.chain_id
+                && U256.equal actual (u256 "10"))
+          | _ -> Alcotest.fail "sign_with accepted wrong-chain authorization");
+          let rlp_auth (auth : Transaction.authorization) =
+            Rlp.List
+              ([
+                 rlp_uint auth.chain_id;
+                 Rlp.String (Address.to_bytes auth.address);
+                 rlp_uint auth.nonce;
+               ]
+              @ signature_fields auth.signature)
+          in
+          let rlp_access (entry : Transaction.access) =
+            Rlp.List
+              [
+                Rlp.String (Address.to_bytes entry.address);
+                Rlp.List
+                  (List.map
+                     (fun key -> Rlp.String (Hash.to_bytes key))
+                     entry.storage_keys);
+              ]
+          in
+          let wire_payload =
+            Rlp.List
+              ([
+                 rlp_uint transaction.chain_id;
+                 rlp_uint transaction.nonce;
+                 rlp_uint transaction.max_priority_fee_per_gas;
+                 rlp_uint transaction.max_fee_per_gas;
+                 rlp_uint transaction.gas;
+                 Rlp.String (Address.to_bytes transaction.to_);
+                 rlp_uint transaction.value;
+                 Rlp.String transaction.data;
+                 Rlp.List (List.map rlp_access transaction.access_list);
+                 Rlp.List
+                   [ rlp_auth auth_other_chain; rlp_auth auth_zero_chain ];
+               ]
+              @ signature_fields mismatched_sig)
+          in
+          let wire_bytes = "\004" ^ Rlp.encode wire_payload in
+          match Transaction.decode wire_bytes with
+          | Error error ->
+              Alcotest.failf
+                "consensus decode rejected wrong-chain authorization: %a"
+                Transaction.pp_error error
+          | Ok decoded -> (
+              Alcotest.(check string)
+                "wrong-chain authorization roundtrips" (Hex.encode wire_bytes)
+                (Hex.encode (Transaction.encode decoded));
+              match Transaction.sender decoded with
+              | Ok recovered ->
+                  Alcotest.(check bool)
+                    "sender recovers on wrong-chain authorization envelope" true
+                    (Address.equal recovered expected_sender)
+              | Error error ->
+                  Alcotest.failf "sender failed on decoded envelope: %a"
+                    Transaction.pp_error error))
       | _ -> Alcotest.fail "7702 decoded to the wrong variant")
 
 let test_decode_errors () =

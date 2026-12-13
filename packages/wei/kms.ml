@@ -41,14 +41,31 @@ let signer ~address ~sign_der =
     Signer.address;
     sign =
       (fun payload ->
-        match Signer.digest payload with
-        | digest -> (
-            match sign_der ~digest with
-            | Error _ as error -> error
-            | Ok der -> (
-                match signature_of_der ~digest ~der ~expected:address with
-                | Ok signature -> Ok signature
-                | Error error ->
-                    Error (Error.Signer (Format.asprintf "%a" pp_error error))))
-        | exception Invalid_argument message -> Error (Error.Signer message));
+        let preflight =
+          match payload with
+          | Signer.Transaction unsigned -> (
+              match Transaction.validate_for_signing unsigned with
+              | Ok () -> Ok ()
+              | Error error ->
+                  Error
+                    (Error.Signer
+                       (Format.asprintf "%a" Transaction.pp_error error)))
+          | Signer.Message _ | Signer.Typed_data _ | Signer.Authorization _ ->
+              Ok ()
+        in
+        match preflight with
+        | Error _ as error -> error
+        | Ok () -> (
+            match Signer.digest payload with
+            | digest -> (
+                match sign_der ~digest with
+                | Error _ as error -> error
+                | Ok der -> (
+                    match signature_of_der ~digest ~der ~expected:address with
+                    | Ok signature -> Ok signature
+                    | Error error ->
+                        Error
+                          (Error.Signer (Format.asprintf "%a" pp_error error))))
+            | exception Invalid_argument message -> Error (Error.Signer message)
+            ));
   }
