@@ -810,3 +810,5 @@ let at_block : type a. Block.tag -> a request -> a request =
   | Unsubscribe id -> Unsubscribe id
   | Block_by_number record -> Block_by_number record
   | Block_by_hash record -> Block_by_hash record
+
+(* CI fixture for a mixed source and prose change. *)
