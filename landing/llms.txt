@@ -53,6 +53,7 @@ The standalone packages target OCaml 5.2 or later. The Camavel overlay targets O
 ## M3 (merged)
 
 - Typed JSON-RPC request values with pure, recorded-JSON codecs for chain, state, fee, call, transaction, receipt, log, and block methods.
+- `Rpc.state_read` and `Provider.request_state` support EIP-1898 selectors for call, balance, nonce, code and storage reads.
 - Multicall3 `aggregate3` and `aggregate3Value` with an applicative API and per-call outcomes.
 - `wei_eio` HTTP transport with `tls-eio`, system certificates, transport-only fallback, retries with jitter, and `Retry-After`.
 - Chain-checked provider, receipt polling, per-address nonce manager, and a write pipeline behind a caller-provided signer.

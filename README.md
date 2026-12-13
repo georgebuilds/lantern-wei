@@ -88,6 +88,8 @@ The `wei` package currently exports:
 - `Wei.Subscription`: `newHeads` and `logs` subscription parameters and the
   `eth_subscription` notification decoder, including the node's `removed` flag
   for a log.
+- `Wei.Rpc.state_read` and `Wei_eio.Provider.request_state` support EIP-1898
+  block selectors for call, balance, nonce, code and storage reads.
 - `Wei.Error`: transport, JSON-RPC, revert, decode, encode, and signer errors,
   with endpoint labels that never carry a URL.
 - `Wei.Call` and `Wei.Contract`: typed contract calls with a mutability index,

@@ -206,7 +206,9 @@ jobs:
         run: opam exec -- dune build --profile ci @all @install
 
       - name: Run the Anvil differential suite
-        run: opam exec -- dune exec packages/wei_eio/test/test_anvil.exe
+        run: |
+          anvil --version
+          env -u WEI_ANVIL_URL ANVIL_BIN=anvil opam exec -- dune exec packages/wei_eio/test/test_anvil.exe
 
   typescript:
     name: TypeScript ABI against viem

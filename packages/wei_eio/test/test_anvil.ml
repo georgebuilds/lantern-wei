@@ -347,7 +347,163 @@ let submit_transaction ~provider ~clock ~wallet ~label ~build =
   | Ok (signed, node_hash) ->
       check_expected_fields ~label ~provider ~clock ~signed ~node_hash
 
-let run_suite ~clock ~transport =
+let test_pinned_history ~clock ~transport ~provider () =
+  let module P = Wei_eio.Provider in
+  let expect_ok = function
+    | Ok value -> value
+    | Error error -> Alcotest.failf "state fixture: %a" Error.pp error
+  in
+  let sender = address account in
+  let current_header () =
+    match
+      expect_ok
+        (P.request provider (Rpc.Block_by_number { number = Block.Latest }))
+    with
+    | Some block -> block.Block.header
+    | None -> Alcotest.fail "the local head is missing"
+  in
+  let transact fields value =
+    let tx =
+      raw transport "eth_sendTransaction"
+        [
+          `Assoc
+            ([
+               ("from", `String account);
+               ("value", `String value);
+               ("gas", `String "0x249f0");
+             ]
+            @ fields);
+        ]
+      |> string_result |> hash
+    in
+    let receipt =
+      expect_ok (P.wait_for_receipt ~clock ~poll_interval_s:0.05 provider tx)
+    in
+    Alcotest.(check bool)
+      "fixture transaction succeeded" true
+      (Receipt.succeeded receipt);
+    receipt
+  in
+  let a = current_header () in
+  let nonce_a =
+    expect_ok
+      (P.request_at provider ~block:(Block.Number a.number)
+         (Rpc.Nonce { address = sender; block = Block.Latest }))
+  in
+  let runtime = "0x60005460005260206000f3" in
+  (* Store 0x2a in slot 0 and deploy the SLOAD/RETURN runtime. *)
+  let init = "0x602a600055600b6011600039600b6000f3" ^ strip_0x runtime in
+  let deployment = transact [ ("data", `String init) ] "0x11" in
+  let contract = Option.get deployment.Receipt.contract_address in
+  let b = current_header () in
+  ignore (transact [ ("to", `String (Address.to_hex contract)) ] "0x3");
+  let c = current_header () in
+  Alcotest.(check bool)
+    "A, B and C are distinct ordered blocks" true
+    (Z.compare a.number b.number < 0
+    && Z.compare b.number c.number < 0
+    && Hash.equal b.hash deployment.block_hash);
+  let state_word = "0x" ^ String.make 62 '0' ^ "2a" in
+  let zero_word = "0x" ^ String.make 64 '0' in
+  let contract_json = `String (Address.to_hex contract) in
+  let module Case = struct
+    type t =
+      | Check :
+          string
+          * Yojson.Safe.t list
+          * 'a Rpc.state_read
+          * ('a -> string)
+          * (string * string * string)
+          -> t
+  end in
+  let open Case in
+  let cases =
+    [
+      Check
+        ( "eth_call",
+          [ `Assoc [ ("to", contract_json); ("data", `String "0x") ] ],
+          Rpc.Read_call (Rpc.Call.make ~to_:contract ~data:"" ()),
+          Hex.encode,
+          ("0x", state_word, state_word) );
+      Check
+        ( "eth_getBalance",
+          [ contract_json ],
+          Rpc.Read_balance contract,
+          U256.to_hex,
+          ("0x0", "0x11", "0x14") );
+      Check
+        ( "eth_getTransactionCount",
+          [ `String (Address.to_hex sender) ],
+          Rpc.Read_nonce sender,
+          Hex.encode_quantity,
+          ( Hex.encode_quantity nonce_a,
+            Hex.encode_quantity (Z.succ nonce_a),
+            Hex.encode_quantity (Z.add nonce_a (Z.of_int 2)) ) );
+      Check
+        ( "eth_getCode",
+          [ contract_json ],
+          Rpc.Read_code contract,
+          Hex.encode,
+          ("0x", runtime, runtime) );
+      Check
+        ( "eth_getStorageAt",
+          [ contract_json; `String "0x0" ],
+          Rpc.Read_storage { address = contract; slot = U256.zero },
+          (fun value -> Hex.encode (U256.to_be_bytes value)),
+          (zero_word, state_word, state_word) );
+    ]
+  in
+  let selectors = [ None; Some false; Some true ] in
+  let check (header : Block.header) choose =
+    Printf.printf "chain=31337 height=%s hash=%s\n%!"
+      (Z.to_string header.number)
+      (Hash.to_hex header.hash);
+    List.iter
+      (fun flag ->
+        let block =
+          Rpc.State_block.by_hash ?require_canonical:flag header.hash
+        in
+        let flags =
+          match flag with
+          | None -> []
+          | Some flag -> [ ("requireCanonical", `Bool flag) ]
+        in
+        let pin =
+          `Assoc (("blockHash", `String (Hash.to_hex header.hash)) :: flags)
+        in
+        List.iter
+          (fun (Check (method_, args, query, encode, expected)) ->
+            let params = args @ [ pin ] in
+            let received = raw transport method_ params |> string_result in
+            Printf.printf "%s %s -> %s\n%!" method_
+              (Yojson.Safe.to_string (`List params))
+              received;
+            Alcotest.(check string)
+              (method_ ^ " raw") (choose expected) received;
+            Alcotest.(check string)
+              (method_ ^ " typed") received
+              (expect_ok (P.request_state provider ~block query) |> encode))
+          cases)
+      selectors
+  in
+  check b (fun (_, b, _) -> b);
+  check c (fun (_, _, c) -> c);
+  check a (fun (a, _, _) -> a);
+  let unknown = hash ("0x" ^ String.make 64 'e') in
+  List.iter
+    (fun flag ->
+      let block = Rpc.State_block.by_hash ?require_canonical:flag unknown in
+      List.iter
+        (fun (Check (method_, _, query, _, _)) ->
+          match P.request_state provider ~block query with
+          | Error (Error.Rpc { code = -32001; _ }) -> ()
+          | Error error ->
+              Alcotest.failf "%s unknown hash: %a" method_ Error.pp error
+          | Ok _ -> Alcotest.failf "%s accepted an unknown hash" method_)
+        cases)
+    selectors
+
+let run_suite ~local ~clock ~transport =
   match Wei_eio.Provider.create ~chain_id:(Z.of_int 31337) transport with
   | Error error -> Alcotest.failf "provider: %a" Wei.Error.pp error
   | Ok provider ->
@@ -809,7 +965,14 @@ let run_suite ~clock ~transport =
                 test_transaction_type_2;
               Alcotest.test_case "transaction type 4" `Quick
                 test_transaction_type_4;
-            ] );
+            ]
+            @
+            if local then
+              [
+                Alcotest.test_case "pinned canonical history" `Quick
+                  (test_pinned_history ~clock ~transport ~provider);
+              ]
+            else [] );
         ]
 
 let () =
@@ -819,7 +982,7 @@ let () =
       let transport =
         Wei_eio.Transport.http ~net:env#net ~clock:env#clock (Uri.of_string url)
       in
-      run_suite ~clock:env#clock ~transport
+      run_suite ~local:false ~clock:env#clock ~transport
   | None, None ->
       print_endline
         "anvil was not found and WEI_ANVIL_URL is not set; skipping the Anvil \
@@ -852,4 +1015,4 @@ let () =
             Wei_eio.Transport.http ~net:env#net ~clock:env#clock
               (Uri.of_string (Printf.sprintf "http://127.0.0.1:%d/" port))
           in
-          run_suite ~clock:env#clock ~transport)
+          run_suite ~local:true ~clock:env#clock ~transport)
