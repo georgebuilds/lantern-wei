@@ -1,6 +1,6 @@
 # wei 0.1.0 release notes
 
-Prepared for the first release of the three standalone packages:
+Draft for the first release of the three standalone packages:
 
 - `wei` 0.1.0: pure Ethereum core for OCaml.
 - `wei_eio` 0.1.0: Eio transport, provider, wallet, and watchers.
@@ -33,31 +33,32 @@ version and build.
 
 The release path includes pinned `ethereum/tests` subsets with an explicit
 skip list, an Anvil differential suite for transaction types 0, 1, 2, and 4, a
-63-entry public decoder fuzz harness, and a nightly `ocaml-evm` crosscheck. The
-seven release gates are tracked in `docs/knowledge/release-gates.md`. At
-preparation time the fuzzing total is 60 seconds, so gate 3 is still open.
+65-entry public decoder fuzz harness, and a nightly `ocaml-evm` crosscheck.
+Public-release fuzzing resumed with 18,060 verified historical CPU-seconds
+on the 63-entry registry and zero credited campaign seconds on the expanded
+registry at resumption. Gate 3 remains open pending the full 24 hours of
+verified fuzzing. [Release gate ledger](docs/knowledge/release-gates.md)
 
-The independent gate 6 review found five confirmed findings, including a
-release blocker in the EIP-1271 selector and return-value handling. The release
-is blocked until the security fixes merge and the reviewer re-confirms.
+The historical gate 6 findings were fixed and re-reviewed. The subsequent
+qualified candidate review found a raw submission acknowledgement issue.
+PR #43 fixed it and merged after two independent reviews of the change.
+Coordinator confirmation for the exact release candidate remains pending.
 
 ## Security status
 
-**This release is unaudited.** Do not use it to protect production keys or real
-funds. The independent review of the signing, RLP, ABI, and SIWE code found five
-confirmed findings, so this preparation is not a release candidate. The first
-release also requires 24 hours of accumulated decoder fuzzing without a
-failure. See `SECURITY.md` for the threat model and reporting instructions.
+**The library is unaudited and unpublished.** Do not use it to protect
+production keys or real funds. See the threat model and reporting instructions
+in [`SECURITY.md`](SECURITY.md).
 
 ## Installation
 
-The opam submission is prepared but not sent. Once accepted:
+After the packages are accepted into opam:
 
 ```sh
 opam install wei wei_eio wei_ppx
 ```
 
-Until then, pin the repository:
+Once the authorized release tag exists, the repository can also be pinned:
 
 ```sh
 opam pin add wei https://github.com/georgebuilds/lantern-wei.git#0.1.0
@@ -65,7 +66,8 @@ opam pin add wei_eio https://github.com/georgebuilds/lantern-wei.git#0.1.0
 opam pin add wei_ppx https://github.com/georgebuilds/lantern-wei.git#0.1.0
 ```
 
-The tag is created only after all seven gates hold.
+The tag and publication require all seven gates to hold and separate
+authorization.
 
 ## Known limits
 

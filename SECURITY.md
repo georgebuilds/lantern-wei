@@ -2,24 +2,22 @@
 
 `wei` is an Ethereum library for OCaml backends. It signs transactions and
 messages, encodes and decodes ABI data and transactions, and handles secret
-keys in memory. Mistakes in this code can lose funds, so read this page before
-using it with valuable keys.
+keys in memory. Mistakes in this code can lose funds.
 
 ## Status: unaudited, pre-release
 
 **This library is unaudited and has no published release. Do not use it to
 protect production keys or real funds.**
 
-No independent security review has been completed. The library has extensive
-unit, property, conformance, differential, and fuzzing tests, but tests are not
-a substitute for a review of the signing, RLP, ABI, and SIWE code. The first
-`0.1.0` release requires an independent reviewer to read those modules, and it
-requires 24 hours of accumulated decoder fuzzing without a failure. Neither
-condition has been met at the time of this writing.
+Independent source reviews found issues in the original gate 6 review,
+verified the historical fixes, and later qualified the `f08c6c4` candidate
+over raw transaction acknowledgements. The acknowledgement fix has merged
+after two independent reviews of the change. Coordinator confirmation of
+review coverage for an exact release candidate is still pending.
 
-The seven release gates and their current evidence are recorded in
-`docs/knowledge/release-gates.md`. Until every gate holds, treat every result
-as a candidate, not as a guarantee, and run against a testnet first.
+The [release ledger](docs/knowledge/release-gates.md) records the review
+history and the open fuzzing gate. Use local test fixtures and test keys for
+evaluation. The separate private read-only pilot remains paused.
 
 ## Supported versions
 
@@ -152,7 +150,7 @@ details.
 
 ## Operational guidance
 
-- Run against a testnet first, then a small mainnet value.
+- Exercise transaction and read paths on a local test node with test keys.
 - Check the chain ID returned by the node against the chain ID in the
   transaction and the expected configuration.
 - Treat ABI JSON, EIP-712 typed data, and SIWE messages from the network as
