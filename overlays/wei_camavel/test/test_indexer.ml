@@ -24,15 +24,17 @@ let initial_entries =
 
 let four_block_entries = initial_entries @ [ (4L, 104, [ transfer 4 5 40 ]) ]
 
-let make_provider ?block_available chain =
-  match Provider.create (Fake_chain.transport ?block_available chain) with
+let make_provider ?block_available ?on_get_logs chain =
+  match
+    Provider.create (Fake_chain.transport ?block_available ?on_get_logs chain)
+  with
   | Ok provider -> provider
   | Error error -> Alcotest.failf "provider: %a" Wei.Error.pp error
 
 let make_indexer ?(finality = `Latest) ?(name = "test-transfers") ?(range = 100)
-    ?(start_block = 0L) ?block_available chain ledger =
+    ?(start_block = 0L) ?block_available ?on_get_logs chain ledger =
   Indexer.make ~name
-    ~provider:(make_provider ?block_available chain)
+    ~provider:(make_provider ?block_available ?on_get_logs chain)
     ~contract:token
     ~event:(module Transfer)
     ~on_event:(Ledger.on_event ledger) ~on_revert:(Ledger.on_revert ledger)
@@ -145,6 +147,44 @@ let test_requires_range_end_hash pool =
     "each block applied once after retry" 3
     (Ledger.total_applications ledger)
 
+let test_reorg_between_plan_and_get_logs pool =
+  let chain = Fake_chain.create () in
+  Fake_chain.set_chain chain ~finalized:2L initial_entries;
+  let reorg_next_logs = ref false in
+  let on_get_logs () =
+    if !reorg_next_logs then (
+      reorg_next_logs := false;
+      Fake_chain.set_chain chain ~finalized:2L
+        [
+          (1L, 101, [ transfer 1 2 10 ]);
+          (2L, 102, [ transfer 2 3 20 ]);
+          (3L, 203, [ transfer 7 8 70 ]);
+          (4L, 204, [ transfer 8 9 80 ]);
+        ])
+  in
+  let ledger = Ledger.create () in
+  let indexer = make_indexer ~on_get_logs chain ledger in
+  run indexer pool;
+  Alcotest.(check int) "initial three events" 3 (Ledger.applied_count ledger);
+  Ledger.clear_reverts ledger;
+  (* Advance Chain A to block 4 so planning captures block 4 seed 104, then
+     trigger a reorg replacing blocks 3 and 4 right before eth_getLogs runs. *)
+  Fake_chain.set_chain chain ~finalized:2L four_block_entries;
+  reorg_next_logs := true;
+  run indexer pool;
+  Alcotest.(check (list int64))
+    "orphaned block 3 reverted" [ 3L ]
+    (Ledger.reverted_blocks ledger);
+  Alcotest.(check int) "four canonical events" 4 (Ledger.applied_count ledger);
+  Alcotest.(check int)
+    "each canonical event applied once" 4
+    (Ledger.total_applications ledger);
+  (* A follow-up run must see a consistent cursor and apply nothing twice. *)
+  run indexer pool;
+  Alcotest.(check int)
+    "follow-up run does not duplicate events" 4
+    (Ledger.total_applications ledger)
+
 let () =
   Alcotest.run "wei_camavel_indexer"
     [
@@ -157,5 +197,8 @@ let () =
             (fun _dialect pool -> test_finalized_default pool)
         @ Db_harness.dual_dialect_cases ~migrations_dir
             "requires range end hash" (fun _dialect pool ->
-              test_requires_range_end_hash pool) );
+              test_requires_range_end_hash pool)
+        @ Db_harness.dual_dialect_cases ~migrations_dir
+            "reorg between plan and eth_getLogs" (fun _dialect pool ->
+              test_reorg_between_plan_and_get_logs pool) );
     ]

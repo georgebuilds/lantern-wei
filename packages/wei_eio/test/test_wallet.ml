@@ -258,6 +258,132 @@ let test_concurrent_nonces () =
             "nonces" [ "0"; "1" ]
             (List.sort String.compare !results))
 
+let test_callback_exception_does_not_poison_nonce () =
+  let state = create_state () in
+  Eio_mock.Backend.run_full (fun _env ->
+      match Wei_eio.Provider.create (transport state) with
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok provider -> (
+          let nonces = Wei_eio.Nonce.create () in
+          let wallet = Wei_eio.Wallet.create ~nonces provider (signer ()) in
+          (match
+             Wei_eio.Wallet.write_builder wallet ~build:(fun ~nonce:_ ->
+                 failwith "builder raised")
+           with
+          | _ -> Alcotest.fail "expected the raising builder to propagate"
+          | exception Failure message ->
+              Alcotest.(check string)
+                "builder exception" "builder raised" message);
+          let raising_signer =
+            {
+              Wei_eio.Wallet.address = Wei_eio.Wallet.address wallet;
+              sign = (fun _ -> failwith "signer raised");
+            }
+          in
+          let bad_wallet =
+            Wei_eio.Wallet.create ~nonces provider raising_signer
+          in
+          (match Wei_eio.Wallet.write_builder bad_wallet ~build with
+          | _ -> Alcotest.fail "expected the raising signer to propagate"
+          | exception Failure message ->
+              Alcotest.(check string) "signer exception" "signer raised" message);
+          Alcotest.(check int) "no sends after failures" 0 state.sends;
+          (match Wei_eio.Nonce.peek nonces (Wei_eio.Wallet.address wallet) with
+          | Some nonce ->
+              Alcotest.(check string)
+                "unconsumed nonce retained" "0" (U256.to_string nonce)
+          | None -> Alcotest.fail "expected the fetched nonce to be retained");
+          match Wei_eio.Wallet.write_builder wallet ~build with
+          | Error error ->
+              Alcotest.failf "follow-up write failed: %a" Wei.Error.pp error
+          | Ok _ ->
+              Alcotest.(check int) "sends" 1 state.sends;
+              Alcotest.(check (list string))
+                "reused unconsumed nonce" [ "0" ]
+                (List.rev_map nonce_of_raw state.sent)))
+
+let test_eip7702_wallet_preflight () =
+  let state = create_state () in
+  let key = signing_key () in
+  let sign_calls = ref 0 in
+  let tracked_signer =
+    let base = signer () in
+    {
+      base with
+      sign =
+        (fun unsigned ->
+          incr sign_calls;
+          base.sign unsigned);
+    }
+  in
+  let make_auth chain =
+    Transaction.sign_authorization ~secret_key:key ~chain_id:chain
+      ~address:recipient ~nonce:U256.zero
+    |> Result.get_ok
+  in
+  let build_7702 ~tx_chain ~auths ~nonce =
+    Ok
+      (Transaction.Eip7702
+         {
+           chain_id = tx_chain;
+           nonce;
+           max_priority_fee_per_gas = u256 1;
+           max_fee_per_gas = u256 2;
+           gas = u256 50000;
+           to_ = recipient;
+           value = U256.zero;
+           data = "";
+           access_list = [];
+           authorization_list = auths;
+         })
+  in
+  Eio_mock.Backend.run_full (fun _env ->
+      match Wei_eio.Provider.create (transport state) with
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok provider -> (
+          let wallet = Wei_eio.Wallet.create provider tracked_signer in
+          (* Mismatched authorization chain id fails before invoking signer. *)
+          (match
+             Wei_eio.Wallet.write_builder wallet
+               ~build:
+                 (build_7702 ~tx_chain:U256.one ~auths:[ make_auth (u256 10) ])
+           with
+          | Error (Wei.Error.Signer _) -> ()
+          | Error error ->
+              Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+          | Ok _ -> Alcotest.fail "wrong-chain authorization was submitted");
+          (* Transaction chain id mismatch with provider also fails preflight. *)
+          (match
+             Wei_eio.Wallet.write_builder wallet
+               ~build:
+                 (build_7702 ~tx_chain:(u256 10) ~auths:[ make_auth (u256 10) ])
+           with
+          | Error (Wei.Error.Signer _) -> ()
+          | Error error ->
+              Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+          | Ok _ -> Alcotest.fail "wrong-chain transaction was submitted");
+          Alcotest.(check int)
+            "signer not called on preflight failures" 0 !sign_calls;
+          Alcotest.(check int) "no RPC sends" 0 state.sends;
+          (* Matching and chain-zero authorizations succeed with nonce 0. *)
+          match
+            Wei_eio.Wallet.write_builder wallet
+              ~build:
+                (build_7702 ~tx_chain:U256.one
+                   ~auths:[ make_auth U256.one; make_auth U256.zero ])
+          with
+          | Error error ->
+              Alcotest.failf "valid EIP-7702 write failed: %a" Wei.Error.pp
+                error
+          | Ok (signed, _) -> (
+              Alcotest.(check int) "signer called once" 1 !sign_calls;
+              Alcotest.(check int) "sent once" 1 state.sends;
+              match Transaction.unsigned signed with
+              | Transaction.Eip7702 tx ->
+                  Alcotest.(check string)
+                    "reused nonce 0" "0" (U256.to_string tx.nonce)
+              | _ -> Alcotest.fail "expected EIP-7702 transaction")))
+
 let tests =
   [
     Alcotest.test_case "sequential nonces" `Quick test_sequential_nonces;
@@ -267,6 +393,9 @@ let tests =
       test_rejected_submission_keeps_nonce;
     Alcotest.test_case "signer failure" `Quick test_signer_failure_keeps_nonce;
     Alcotest.test_case "concurrent nonces" `Quick test_concurrent_nonces;
+    Alcotest.test_case "callback exception keeps lock usable" `Quick
+      test_callback_exception_does_not_poison_nonce;
+    Alcotest.test_case "EIP-7702 preflight" `Quick test_eip7702_wallet_preflight;
   ]
 
 let () = Alcotest.run "wei_eio_wallet" [ ("wallet", tests) ]

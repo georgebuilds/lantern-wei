@@ -18,7 +18,11 @@ val set_chain :
     [(number, hash_seed, transfers)]. Old canonical blocks remain available by
     hash, as an archive node keeps them. *)
 
-val transport : ?block_available:(int64 -> bool) -> t -> Wei_eio.Transport.t
+val transport :
+  ?block_available:(int64 -> bool) ->
+  ?on_get_logs:(unit -> unit) ->
+  t ->
+  Wei_eio.Transport.t
 (** A JSON-RPC transport for the chain. It supports [eth_chainId],
     [eth_blockNumber], [eth_getBlockByNumber] (including [latest] and
     [finalized]), [eth_getBlockByHash], and [eth_getLogs]. *)

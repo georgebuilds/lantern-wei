@@ -59,11 +59,13 @@ val write_builder :
   build:(nonce:U256.t -> (Transaction.unsigned, Error.t) result) ->
   (Transaction.signed * Hash.t, Error.t) result
 (** [write_builder wallet ~build] reserves the next nonce, calls [build ~nonce],
+    validates the unsigned envelope for signing against the provider chain id,
     signs the transaction, and submits its raw encoding. The result is the
     signed transaction and the hash reported by the node.
 
     This is the low-level escape hatch for transaction types that a typed call
     does not build. The build function is called again with a new nonce after a
     nonce error, so it must be cheap and side-effect free. The nonce is not
-    consumed when the builder, the signer, or the node fails. A resubmission
-    that the node reports as already known is treated as success. *)
+    consumed when preflight validation, the builder, the signer, or the node
+    fails. A resubmission that the node reports as already known is treated as
+    success. *)

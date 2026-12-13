@@ -91,6 +91,9 @@ the pending nonce on first use, increments locally after a successful send, and
 resynchronizes after a nonce error.
 
 - Concurrent fibers and domains inside one process are serialized per address.
+  The lock unlocks via `Fun.protect` on exception instead of using Eio's
+  poisoning `use_rw` wrapper, so a raising callback cannot poison the address
+  entry.
 - A nonce error triggers one resync and one retry of the callback with the new
   nonce.
 - A builder, signer, or node failure does not consume the nonce.
@@ -110,11 +113,14 @@ type signer = {
 }
 ```
 
-The write pipeline reserves a nonce, calls the builder, signs the unsigned
-transaction, checks the signature with `Transaction.sign_with`, encodes the
-EIP-2718 bytes, and submits them with `eth_sendRawTransaction`. The result is
-the signed transaction and the node's hash. The builder is called again with a
-new nonce after a nonce error, so it must be cheap and free of side effects.
+The write pipeline reserves a nonce, calls the builder, validates signing
+preflight rules (`Transaction.validate_for_signing`, including EIP-7702
+authorization chain ids, and alignment between any explicit transaction
+`chain_id` and the provider's chain id), signs the unsigned transaction, checks
+the signature with `Transaction.sign_with`, encodes the EIP-2718 bytes, and
+submits them with `eth_sendRawTransaction`. The result is the signed transaction
+and the node's hash. The builder is called again with a new nonce after a nonce
+error, so it must be cheap and free of side effects.
 
 The core does not choose keystores, KMS, or hardware signers in M3. The signer
 record is the seam that M5 fills.

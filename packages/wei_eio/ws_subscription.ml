@@ -10,11 +10,16 @@ let default_backoff =
   { initial_delay_s = 0.5; max_delay_s = 30.0; jitter_s = 0.25 }
 
 let check_backoff backoff =
-  if backoff.initial_delay_s <= 0. then
-    invalid_arg "Watch.websocket: initial_delay_s must be positive";
-  if backoff.max_delay_s < backoff.initial_delay_s then
+  if
+    (not (Float.is_finite backoff.initial_delay_s))
+    || backoff.initial_delay_s <= 0.
+  then invalid_arg "Watch.websocket: initial_delay_s must be positive";
+  if
+    (not (Float.is_finite backoff.max_delay_s))
+    || backoff.max_delay_s < backoff.initial_delay_s
+  then
     invalid_arg "Watch.websocket: max_delay_s must not be below initial_delay_s";
-  if backoff.jitter_s < 0. then
+  if (not (Float.is_finite backoff.jitter_s)) || backoff.jitter_s < 0. then
     invalid_arg "Watch.websocket: jitter_s must not be negative"
 
 type websocket = {
@@ -43,9 +48,12 @@ let jitter_fraction ~name ~attempt =
 
 let delay backoff ~name ~attempt =
   let exponential =
-    backoff.initial_delay_s *. (2. ** float_of_int (attempt - 1))
+    if attempt > 62 then backoff.max_delay_s
+    else
+      Float.min
+        (backoff.initial_delay_s *. (2. ** float_of_int (attempt - 1)))
+        backoff.max_delay_s
   in
-  let exponential = Float.min exponential backoff.max_delay_s in
   exponential +. (jitter_fraction ~name ~attempt *. backoff.jitter_s)
 
 let json text =
@@ -146,25 +154,31 @@ let run ~sw ~clock websocket kind ~notify ~reconnects =
           (Wei_eio_ws.Ws.Connection
              "the WebSocket connection raised unexpectedly")
   in
+  let next_attempt attempt = if attempt < 63 then attempt + 1 else 63 in
   let rec loop ~had_connection ~attempt =
     match connect () with
     | Error _ ->
         Eio.Time.sleep clock (delay websocket.backoff ~name ~attempt);
-        loop ~had_connection ~attempt:(attempt + 1)
+        loop ~had_connection ~attempt:(next_attempt attempt)
     | Ok connection -> (
         match await_subscription connection kind ~notify with
         | Error _ ->
             Wei_eio_ws.Ws.release connection;
             Eio.Time.sleep clock (delay websocket.backoff ~name ~attempt);
-            loop ~had_connection ~attempt:(attempt + 1)
+            loop ~had_connection ~attempt:(next_attempt attempt)
         | Ok subscription_id ->
+            let connected_at = Eio.Time.now clock in
             if had_connection then Atomic.incr reconnects;
             notify ();
             Fun.protect
               ~finally:(fun () -> cleanup connection subscription_id)
               (fun () -> read_loop connection kind subscription_id ~notify);
             Wei_eio_ws.Ws.release connection;
-            Eio.Time.sleep clock (delay websocket.backoff ~name ~attempt:1);
-            loop ~had_connection:true ~attempt:1)
+            let elapsed = Eio.Time.now clock -. connected_at in
+            let attempt =
+              if elapsed >= websocket.backoff.max_delay_s then 1 else attempt
+            in
+            Eio.Time.sleep clock (delay websocket.backoff ~name ~attempt);
+            loop ~had_connection:true ~attempt:(next_attempt attempt))
   in
   Eio.Fiber.fork ~sw (fun () -> loop ~had_connection:false ~attempt:1)

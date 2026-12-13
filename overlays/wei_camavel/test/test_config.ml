@@ -161,6 +161,44 @@ let test_chain_id_mismatch_fails_startup () =
   | Error error ->
       Alcotest.failf "unexpected provider error: %a" Wei.Error.pp error
 
+let test_rpc_url_errors_redact_credentials () =
+  let check_redacted label raw_urls =
+    match decode [ ("WEI_RPC_URLS", raw_urls); ("WEI_CHAIN_ID", "1") ] with
+    | Ok _ -> Alcotest.failf "%s should have been rejected" label
+    | Error errors ->
+        let rendered =
+          Format.asprintf "%a" Camavel.Config.Boot_error.pp errors
+        in
+        Alcotest.(check bool)
+          (label ^ " reports invalid_rpc_url")
+          true
+          (List.exists
+             (fun (issue : Camavel.Config.Boot_error.issue) ->
+               String.equal issue.key "WEI_RPC_URLS"
+               && String.equal issue.code "invalid_rpc_url")
+             errors);
+        List.iter
+          (fun forbidden ->
+            Alcotest.(check bool)
+              (Printf.sprintf "%s hides %S in Boot_error.pp" label forbidden)
+              false
+              (contains rendered forbidden);
+            List.iter
+              (fun (issue : Camavel.Config.Boot_error.issue) ->
+                Alcotest.(check bool)
+                  (Printf.sprintf "%s hides %S in issue.message" label forbidden)
+                  false
+                  (contains issue.message forbidden))
+              errors)
+          [ "key@rpc"; "/key"; "qkey"; "rpc.example.com" ]
+  in
+  check_redacted "unsupported scheme with credentials"
+    "ftp://key@rpc.example.com/key?token=qkey";
+  check_redacted "missing host with path and query credentials"
+    "https:///key?token=qkey";
+  check_redacted "whitespace with credentials"
+    "https://key@rpc.example.com/key https://backup.example.com/key"
+
 let () =
   Alcotest.run "wei_camavel_config"
     [
@@ -184,5 +222,7 @@ let () =
             test_raw_private_key_rejected;
           Alcotest.test_case "chain-id mismatch fails startup" `Quick
             test_chain_id_mismatch_fails_startup;
+          Alcotest.test_case "RPC URL errors redact credentials" `Quick
+            test_rpc_url_errors_redact_credentials;
         ] );
     ]

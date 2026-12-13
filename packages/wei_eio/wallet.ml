@@ -18,7 +18,33 @@ let address wallet = wallet.signer.address
 let nonce wallet =
   Nonce.resync wallet.nonces wallet.provider wallet.signer.address
 
+let unsigned_chain_id = function
+  | Transaction.Legacy transaction -> transaction.chain_id
+  | Eip2930 transaction -> Some transaction.chain_id
+  | Eip1559 transaction -> Some transaction.chain_id
+  | Eip4844 transaction -> Some transaction.chain_id
+  | Eip7702 transaction -> Some transaction.chain_id
+
+let preflight wallet unsigned =
+  match Transaction.validate_for_signing unsigned with
+  | Error error ->
+      Error (Error.Signer (Format.asprintf "%a" Transaction.pp_error error))
+  | Ok () -> (
+      match unsigned_chain_id unsigned with
+      | None -> Ok ()
+      | Some tx_chain_id ->
+          let expected = Provider_core.chain_id wallet.provider in
+          if Z.equal (U256.to_z tx_chain_id) expected then Ok ()
+          else
+            Error
+              (Error.Signer
+                 (Format.asprintf
+                    "transaction chain id %a does not match provider chain id \
+                     %s"
+                    U256.pp tx_chain_id (Z.to_string expected))))
+
 let submit wallet unsigned =
+  let* () = preflight wallet unsigned in
   match wallet.signer.sign unsigned with
   | Error _ as error -> error
   | Ok signature -> (

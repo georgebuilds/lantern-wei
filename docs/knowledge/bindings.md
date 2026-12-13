@@ -87,6 +87,14 @@ The 48-bit threshold matches viem, so both sides of an application agree.
 - Overloads gain a suffix from the types beyond the common prefix:
   `safe_transfer_from` and `safe_transfer_from_bytes`. A collision is a
   generator error that names the group.
+- Function, event, custom-error, and non-empty parameter or component names are
+  validated against the Solidity identifier grammar (`[A-Za-z_$][A-Za-z0-9_$]*`)
+  before code emission, so malformed identifiers fail generation in both
+  `wei-bindgen` and `[%wei.contract]`.
+- Valid Solidity identifiers containing `$` map `$` to `_` in OCaml bindings,
+  lone `_` maps to `value` or `arg`, and events or errors starting with `_` or
+  `$` receive `Event` or `Error` prefixes so generated modules and constructors
+  always start with an uppercase ASCII letter.
 - OCaml keywords gain a trailing underscore: `to` becomes `to_`, `type`
   becomes `type_`.
 - Anonymous parameters become `arg0`, `arg1`, and so on. Duplicate names gain a

@@ -49,6 +49,7 @@ type cursor = { number : int64; hash : Hash.t }
 type plan = {
   reverts : reverted list;
   before : cursor option;
+  anchor : cursor option;
   from_block : int64;
   to_block : int64;
   cursor_after : cursor option;
@@ -202,6 +203,7 @@ let make_plan indexer ~before ~reverts ~rewind_to ~from_block
     ~(target : Block.header) =
   let target_number = target_number target in
   let to_block = range_end indexer from_block target_number in
+  let anchor = match reverts with [] -> before | _ -> rewind_to in
   let ( let* ) = Result.bind in
   let* cursor_after =
     if Int64.compare to_block from_block < 0 then Ok rewind_to
@@ -213,6 +215,7 @@ let make_plan indexer ~before ~reverts ~rewind_to ~from_block
     {
       reverts;
       before;
+      anchor;
       from_block;
       to_block;
       cursor_after;
@@ -284,6 +287,53 @@ let fetch_logs indexer plan =
     | Ok logs -> Ok logs
     | Error error -> Error (provider_error error)
 
+let verify_plan_after_fetch indexer plan logs =
+  let checked = Hashtbl.create 16 in
+  let check_canonical number expected_hash =
+    match Hashtbl.find_opt checked number with
+    | Some cached_hash -> Ok (Hash.equal cached_hash expected_hash)
+    | None -> (
+        match block_by_number indexer (Z.of_int64 number) with
+        | Error _ as error -> error
+        | Ok header ->
+            Hashtbl.replace checked number header.hash;
+            Ok (Hash.equal header.hash expected_hash))
+  in
+  let ( let* ) = Result.bind in
+  let* anchor_ok =
+    match plan.anchor with
+    | None -> Ok true
+    | Some anchor -> check_canonical anchor.number anchor.hash
+  in
+  if not anchor_ok then Ok `Stale
+  else
+    let* end_ok =
+      match plan.cursor_after with
+      | None -> Ok true
+      | Some cursor -> check_canonical cursor.number cursor.hash
+    in
+    if not end_ok then Ok `Stale
+    else
+      let rec check_logs = function
+        | [] -> Ok `Consistent
+        | (log : Log.t) :: rest ->
+            if log.removed then Ok `Stale
+            else if not (Z.fits_int64 log.block_number) then
+              Error "eth_getLogs returned a block number above int64"
+            else
+              let number = Z.to_int64 log.block_number in
+              if
+                Int64.compare number plan.from_block < 0
+                || Int64.compare number plan.to_block > 0
+              then
+                Error
+                  "eth_getLogs returned a log outside the requested block range"
+              else
+                let* log_ok = check_canonical number log.block_hash in
+                if not log_ok then Ok `Stale else check_logs rest
+      in
+      check_logs logs
+
 let rec apply indexer pool plan handlers =
   let transaction tx =
     lock indexer tx;
@@ -327,15 +377,25 @@ and job indexer =
     ()
 
 and run indexer pool =
-  match build_plan indexer pool with
-  | Error _ as error -> error
-  | Ok plan -> (
-      match fetch_logs indexer plan with
+  let rec fetch_consistent remaining =
+    if remaining <= 0 then
+      Error "chain reorganized repeatedly while fetching logs; retrying"
+    else
+      match build_plan indexer pool with
       | Error _ as error -> error
-      | Ok logs -> (
-          match decode_logs indexer logs with
+      | Ok plan -> (
+          match fetch_logs indexer plan with
           | Error _ as error -> error
-          | Ok handlers -> apply indexer pool plan handlers))
+          | Ok logs -> (
+              match verify_plan_after_fetch indexer plan logs with
+              | Error _ as error -> error
+              | Ok `Stale -> fetch_consistent (remaining - 1)
+              | Ok `Consistent -> (
+                  match decode_logs indexer logs with
+                  | Error _ as error -> error
+                  | Ok handlers -> apply indexer pool plan handlers)))
+  in
+  fetch_consistent 3
 
 let task indexer =
   Schedule.Task.job

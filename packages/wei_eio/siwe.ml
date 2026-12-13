@@ -12,6 +12,7 @@ type expectation = {
 
 type error =
   | Domain_mismatch of { expected : string; actual : string }
+  | Scheme_mismatch of { expected : string; actual : string }
   | Uri_mismatch of { expected : string; actual : string }
   | Chain_mismatch of { expected : string; actual : string }
   | Nonce_mismatch
@@ -25,6 +26,9 @@ type error =
 let pp_error formatter = function
   | Domain_mismatch { expected; actual } ->
       Format.fprintf formatter "SIWE domain mismatch: expected %S, got %S"
+        expected actual
+  | Scheme_mismatch { expected; actual } ->
+      Format.fprintf formatter "SIWE scheme mismatch: expected %S, got %S"
         expected actual
   | Uri_mismatch { expected; actual } ->
       Format.fprintf formatter "SIWE URI mismatch: expected %S, got %S" expected
@@ -54,6 +58,7 @@ let error_to_string error = Format.asprintf "%a" pp_error error
 
 let error_code = function
   | Domain_mismatch _ -> "domain_mismatch"
+  | Scheme_mismatch _ -> "scheme_mismatch"
   | Uri_mismatch _ -> "uri_mismatch"
   | Chain_mismatch _ -> "chain_mismatch"
   | Nonce_mismatch -> "nonce_mismatch"
@@ -131,30 +136,46 @@ let verify_signature ?eip1271 message raw =
         | Ok false -> Error Invalid_signature
         | Error error -> Error (Signature_check_failed error))
 
+let expected_scheme uri =
+  match Uri.scheme (Uri.of_string uri) with
+  | Some scheme when not (String.equal scheme "") ->
+      String.lowercase_ascii scheme
+  | _ -> "https"
+
+let actual_scheme message =
+  match Siwe.scheme message with Some scheme -> scheme | None -> "https"
+
 let verify ?eip1271 message ~signature expectation =
   let actual_domain = Siwe.domain message in
   if not (String.equal actual_domain expectation.domain) then
     Error
       (Domain_mismatch { expected = expectation.domain; actual = actual_domain })
   else
-    let actual_uri = Siwe.uri message in
-    if not (String.equal actual_uri expectation.uri) then
-      Error (Uri_mismatch { expected = expectation.uri; actual = actual_uri })
+    let expected_scheme = expected_scheme expectation.uri in
+    let actual_scheme = actual_scheme message in
+    if not (String.equal (String.lowercase_ascii actual_scheme) expected_scheme)
+    then
+      Error
+        (Scheme_mismatch { expected = expected_scheme; actual = actual_scheme })
     else
-      let actual_chain = Siwe.chain_id message in
-      if not (U256.equal actual_chain expectation.chain_id) then
-        Error
-          (Chain_mismatch
-             {
-               expected = U256.to_string expectation.chain_id;
-               actual = U256.to_string actual_chain;
-             })
-      else if not (constant_time_equal (Siwe.nonce message) expectation.nonce)
-      then Error Nonce_mismatch
+      let actual_uri = Siwe.uri message in
+      if not (String.equal actual_uri expectation.uri) then
+        Error (Uri_mismatch { expected = expectation.uri; actual = actual_uri })
       else
-        match check_time expectation message with
-        | Error _ as error -> error
-        | Ok () -> (
-            match Hex.decode signature with
-            | Error _ -> Error Invalid_signature
-            | Ok raw -> verify_signature ?eip1271 message raw)
+        let actual_chain = Siwe.chain_id message in
+        if not (U256.equal actual_chain expectation.chain_id) then
+          Error
+            (Chain_mismatch
+               {
+                 expected = U256.to_string expectation.chain_id;
+                 actual = U256.to_string actual_chain;
+               })
+        else if not (constant_time_equal (Siwe.nonce message) expectation.nonce)
+        then Error Nonce_mismatch
+        else
+          match check_time expectation message with
+          | Error _ as error -> error
+          | Ok () -> (
+              match Hex.decode signature with
+              | Error _ -> Error Invalid_signature
+              | Ok raw -> verify_signature ?eip1271 message raw)

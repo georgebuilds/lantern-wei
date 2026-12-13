@@ -307,6 +307,104 @@ let test_typescript_bad_name () =
            (Wei_ppx.Bindgen_error.message error)
            "not a valid identifier")
 
+let test_malformed_abi_identifiers () =
+  let check_rejected label abi_json =
+    let message = load_and_generate_error abi_json in
+    Alcotest.(check bool)
+      (label ^ " reports invalid Solidity identifier")
+      true
+      (contains message "invalid Solidity")
+  in
+  List.iter
+    (fun bad_fn ->
+      check_rejected ("function " ^ bad_fn)
+        ("[" ^ function_json bad_fn "" "" "view" ^ "]"))
+    [ "bad-name"; "bad name"; "123start"; "bad\nline"; "bad;name" ];
+  List.iter
+    (fun bad_param ->
+      check_rejected ("input " ^ bad_param)
+        ("["
+        ^ function_json "okFn" (input_json bad_param "uint256") "" "view"
+        ^ "]"))
+    [ "bad-param"; "123param"; "bad}field"; "bad\nparam" ];
+  check_rejected "output parameter"
+    ("[" ^ function_json "okFn" "" (input_json "bad-out" "uint256") "view" ^ "]");
+  check_rejected "tuple component"
+    ("["
+    ^ function_json "setPair"
+        {|{"name":"pair","type":"tuple","components":[{"name":"bad.component","type":"uint256"}]}|}
+        "" "nonpayable"
+    ^ "]");
+  check_rejected "event name"
+    {|[{"type":"event","name":"Bad-Event","inputs":[],"anonymous":false}]|};
+  check_rejected "event parameter"
+    {|[{"type":"event","name":"GoodEvent","inputs":[{"name":"bad-arg","type":"uint256","indexed":false}],"anonymous":false}]|};
+  check_rejected "error name"
+    {|[{"type":"error","name":"Bad.Error","inputs":[]}]|};
+  check_rejected "error parameter"
+    {|[{"type":"error","name":"GoodError","inputs":[{"name":"123arg","type":"uint256"}]}]|};
+  check_rejected "constructor parameter"
+    {|[{"type":"constructor","inputs":[{"name":"bad-ctor","type":"address"}],"stateMutability":"nonpayable"}]|}
+
+let test_valid_solidity_special_identifiers () =
+  let abi =
+    {|[
+      {"type":"function","name":"init$v2",
+       "inputs":[{"name":"$target","type":"address"},{"name":"_amount","type":"uint256"}],
+       "outputs":[{"name":"$ok","type":"bool"}],
+       "stateMutability":"nonpayable"},
+      {"type":"function","name":"_","inputs":[],"outputs":[],"stateMutability":"view"},
+      {"type":"event","name":"$Initialized",
+       "inputs":[{"name":"$sender","type":"address","indexed":true}],
+       "anonymous":false},
+      {"type":"event","name":"_Updated",
+       "inputs":[{"name":"_value","type":"uint256","indexed":false}],
+       "anonymous":false},
+      {"type":"error","name":"$Unauthorized",
+       "inputs":[{"name":"$caller","type":"address"}]},
+      {"type":"error","name":"_Paused","inputs":[]}
+    ]|}
+  in
+  let mli, ml = load_and_generate abi in
+  let expected_fn_selector =
+    String.sub
+      (Wei.Hash.to_bytes (Wei.Keccak.hash "init$v2(address,uint256)"))
+      0 4
+    |> Wei.Hex.encode
+  in
+  let expected_err_selector =
+    String.sub
+      (Wei.Hash.to_bytes (Wei.Keccak.hash "$Unauthorized(address)"))
+      0 4
+    |> Wei.Hex.encode
+  in
+  Alcotest.(check bool)
+    "function name mapped safely" true
+    (contains mli "val init_v2 :");
+  Alcotest.(check bool)
+    "lone underscore mapped safely" true
+    (contains mli "val value :");
+  Alcotest.(check bool)
+    "original Solidity name preserved" true
+    (contains ml {|~name:"init$v2"|});
+  Alcotest.(check bool)
+    "canonical dollar selector preserved" true
+    (contains ml expected_fn_selector);
+  Alcotest.(check bool)
+    "dollar event topic signature preserved" true
+    (contains ml {|Wei.Keccak.hash "$Initialized(address)"|});
+  Alcotest.(check bool)
+    "dollar error selector preserved" true
+    (contains ml expected_err_selector);
+  Alcotest.(check bool)
+    "event module starts uppercase" true
+    (contains mli "module Event_initialized : sig"
+    && contains mli "module Event_updated : sig");
+  Alcotest.(check bool)
+    "error constructor starts uppercase" true
+    (contains mli "  | Error_unauthorized of {"
+    && contains mli "  | Error_paused")
+
 let tests =
   [
     Alcotest.test_case "plain array" `Quick test_plain_array;
@@ -329,6 +427,10 @@ let tests =
     Alcotest.test_case "typescript output" `Quick test_typescript_output;
     Alcotest.test_case "typescript addresses" `Quick test_typescript_addresses;
     Alcotest.test_case "typescript bad name" `Quick test_typescript_bad_name;
+    Alcotest.test_case "malformed ABI identifiers" `Quick
+      test_malformed_abi_identifiers;
+    Alcotest.test_case "valid Solidity $ and _ identifiers" `Quick
+      test_valid_solidity_special_identifiers;
   ]
 
 let () = Alcotest.run "wei_ppx_generator" [ ("generator", tests) ]

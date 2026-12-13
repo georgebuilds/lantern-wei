@@ -2,6 +2,12 @@
 
 ## 2026-12-13
 
+- Remediated nine verified quality-pass findings across
+  [watchers](watchers.md), [transactions](transactions.md),
+  [signers](signers.md), [bindings](bindings.md), [SIWE](siwe.md),
+  [provider, nonce manager, and wallet](provider.md),
+  [Eio transports](transport.md), [WebSocket subscriptions](websocket.md), and
+  the [Camavel overlay](camavel-overlay.md).
 - Added [typed EIP-1898 state reads](rpc.md) and recorded
   [canonical-history and retained-orphan conformance evidence](conformance.md).
 

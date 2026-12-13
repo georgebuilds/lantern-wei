@@ -758,6 +758,89 @@ let test_unsubscribe_on_stop env =
             | None -> "")
             (List.hd server.unsubscribes)))
 
+let test_backoff_grows_across_immediate_closes env =
+  let block0 = make_block ~number:0 ~parent:zero_hash () in
+  let chain = ref [ block0 ] in
+  let connect_times = ref [] in
+  let close_after_healthy = Eio.Stream.create 1 in
+  let dropped_healthy_at = ref 0.0 in
+  Eio.Switch.run @@ fun sw ->
+  let listener =
+    Eio.Net.listen ~sw ~backlog:8 env#net (`Tcp (Eio.Net.Ipaddr.V4.loopback, 0))
+  in
+  let port =
+    match Eio.Net.listening_addr listener with
+    | `Tcp (_, port) -> port
+    | _ -> Alcotest.fail "the test listener is not TCP"
+  in
+  let count = ref 0 in
+  Eio.Fiber.fork_daemon ~sw (fun () ->
+      Eio.Net.run_server
+        ~on_error:(fun _ -> ())
+        listener
+        (fun flow _addr ->
+          try
+            let reader = Eio.Buf_read.of_flow ~max_size:65536 flow in
+            ignore (accept_handshake flow reader);
+            let frame = read_frame reader in
+            let id =
+              match request_id frame.payload with `Int id -> id | _ -> 1
+            in
+            incr count;
+            let n = !count in
+            write_frame flow ~fin:true ~opcode:0x1
+              (subscription_response id ("0x" ^ string_of_int n));
+            connect_times := Eio.Time.now env#clock :: !connect_times;
+            if n <= 3 then Eio.Flow.shutdown flow `All
+            else if n = 4 then (
+              Eio.Stream.take close_after_healthy;
+              dropped_healthy_at := Eio.Time.now env#clock;
+              Eio.Flow.shutdown flow `All)
+            else Eio.Stream.take (Eio.Stream.create 0)
+          with _ -> ()));
+  let uri = Uri.of_string ("ws://127.0.0.1:" ^ string_of_int port ^ "/") in
+  let test_backoff =
+    { Wei_eio.Watch.initial_delay_s = 0.04; max_delay_s = 0.18; jitter_s = 0.0 }
+  in
+  let websocket =
+    Wei_eio.Watch.websocket ~net:env#net ~clock:env#clock ~backoff:test_backoff
+      uri
+  in
+  with_provider chain (fun provider ->
+      (try
+         Eio.Switch.run @@ fun watcher_sw ->
+         Wei_eio.Watch.blocks ~sw:watcher_sw ~clock:env#clock
+           ~poll_interval_s:5.0 ~from:Z.one ~websocket provider (fun _ -> ());
+         if
+           not
+             (wait_until env#clock (fun () -> List.length !connect_times >= 4))
+         then Alcotest.fail "did not reach fourth connection";
+         (* Stay healthy longer than max_delay_s (0.18 s), then close once. *)
+         Eio.Time.sleep env#clock 0.22;
+         Eio.Stream.add close_after_healthy ();
+         if
+           not
+             (wait_until env#clock (fun () -> List.length !connect_times >= 5))
+         then Alcotest.fail "did not reconnect after healthy session";
+         Eio.Switch.fail watcher_sw Exit
+       with Exit -> ());
+      match List.rev !connect_times with
+      | t1 :: t2 :: t3 :: t4 :: t5 :: _ ->
+          let d1 = t2 -. t1 in
+          let d2 = t3 -. t2 in
+          let d3 = t4 -. t3 in
+          let d_reset = t5 -. !dropped_healthy_at in
+          Alcotest.(check bool)
+            "second backoff exceeds first" true
+            (d1 >= 0.03 && d2 >= 0.065 && d2 > d1 +. 0.02);
+          Alcotest.(check bool)
+            "third backoff exceeds second" true
+            (d3 >= 0.13 && d3 > d2 +. 0.04);
+          Alcotest.(check bool)
+            "healthy session resets backoff to initial delay" true
+            (d_reset < 0.10)
+      | _ -> Alcotest.fail "expected at least five connection timestamps")
+
 let () =
   Eio_main.run @@ fun env ->
   Alcotest.run "wei_eio_subscriptions"
@@ -778,5 +861,7 @@ let () =
               test_blocks_subscription env);
           Alcotest.test_case "unsubscribe on stop" `Quick (fun () ->
               test_unsubscribe_on_stop env);
+          Alcotest.test_case "backoff grows across immediate closes" `Quick
+            (fun () -> test_backoff_grows_across_immediate_closes env);
         ] );
     ]

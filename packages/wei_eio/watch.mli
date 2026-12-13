@@ -60,8 +60,9 @@ val blocks :
      f] calls [f] for every canonical header from [from] onward.
 
     Without [from], the watcher starts at the block after the current head, so
-    it reports new blocks only. With [from], it walks forward from that number
-    and emits each header.
+    it reports new blocks only. If the initial head lookup fails, it is retried
+    at the poll interval before emitting headers. With [from], it walks forward
+    from that number and emits each header.
 
     When a parent hash does not match the previous header, the watcher rewinds
     to the last common block in its [reorg_depth] history and emits the
@@ -91,9 +92,10 @@ val logs :
     [filter.from_block] selects the first block. [None] and [Latest] start at
     the current head; [Earliest] starts at zero; [Safe] and [Finalized] resolve
     the tag to a number. [filter.to_block] is an optional stop; [None] and
-    [Latest] follow the head. If resolving a [Safe] or [Finalized] stop fails,
-    the lookup is retried at the poll interval before processing logs.
-    [filter.block_hash] is rejected because a single block is not a stream.
+    [Latest] follow the head. If resolving the initial head or a [Safe] or
+    [Finalized] start or stop fails, the lookup is retried at the poll interval
+    before processing logs. [filter.block_hash] is rejected because a single
+    block is not a stream.
 
     [reorg_depth] defaults to 64 blocks and [max_blocks_per_poll] to 100. A
     range is split across polls so a long backfill does not allocate one huge

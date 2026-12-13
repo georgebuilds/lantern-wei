@@ -58,9 +58,15 @@ let fetch_nonce entry provider address =
       entry.next <- Some nonce;
       Ok nonce
 
+let with_lock entry fn =
+  Eio.Mutex.lock entry.lock;
+  Fun.protect
+    ~finally:(fun () -> Eio.Mutex.unlock entry.lock)
+    (fun () -> Eio.Cancel.protect fn)
+
 let with_nonce manager provider address fn =
   let entry = entry_for manager address in
-  Eio.Mutex.use_rw ~protect:true entry.lock (fun () ->
+  with_lock entry (fun () ->
       let rec attempt ~retried =
         let next =
           match entry.next with
@@ -87,9 +93,8 @@ let with_nonce manager provider address fn =
 
 let resync manager provider address =
   let entry = entry_for manager address in
-  Eio.Mutex.use_rw ~protect:true entry.lock (fun () ->
-      fetch_nonce entry provider address)
+  with_lock entry (fun () -> fetch_nonce entry provider address)
 
 let peek manager address =
   let entry = entry_for manager address in
-  Eio.Mutex.use_ro entry.lock (fun () -> entry.next)
+  with_lock entry (fun () -> entry.next)
