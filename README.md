@@ -22,11 +22,13 @@ Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lan
 > viem-ready TypeScript, with an optional `%wei.contract` ppx. The optional
 > Camavel overlay has contract codecs, configuration, Sign-In with Ethereum,
 > and a reorg-aware event indexer. M7 adds the conformance and fuzzing suites,
-> the documentation and example application, and release preparation. Nothing
-> is published on opam yet, and the library is unaudited. The independent gate 6
-> review found five confirmed findings, so the release is blocked until the
-> security fixes merge and the reviewer re-confirms. Gate 3 also remains open at
-> 60 seconds of accumulated fuzzing.
+> the documentation and example application, and release preparation. The
+> library is unaudited and unpublished. The historical security fixes and the
+> independently reviewed raw submission acknowledgement fix have merged.
+> Exact-candidate confirmation for gate 6 is pending. Public-release fuzzing
+> has resumed, with 18,060 historical CPU-seconds verified on the older
+> 63-entry registry at resumption. Gate 3 remains open.
+> [Release gate ledger](docs/knowledge/release-gates.md)
 
 ## Packages
 
@@ -169,21 +171,20 @@ hex, address, U256, hash, Keccak, and ABI layers.
 The public decoders share one mutational fuzz harness with 65 entries. A
 one-second slice runs in the ordinary test suite, and a nightly workflow runs a
 one-hour budget. Release gate 3 requires 24 accumulated hours without a
-failure; the accumulated total is recorded in the workflow summary and is not
-claimed before it reaches 24 hours.
+failure. Credited time and decoder coverage are verified from successful run
+artifacts.
 
 ## Security and fuzzing
 
-The library is **unaudited**. Read [SECURITY.md](SECURITY.md) for the threat
-model, the limits of key erasure, and reporting instructions. Use a hardware
-wallet or a KMS for valuable keys, and run against a testnet first.
+The library is **unaudited**. Use local test fixtures and test keys for
+evaluation. See the threat model, limits of key erasure, and reporting
+instructions in [SECURITY.md](SECURITY.md).
 
 Each domain owns its libsecp256k1 signing context. `Signature.randomize` seeds
 the calling domain and records the seed for domains created later; call it once
 at startup before spawning signer domains. `Local_signer` holds its key in a
 Bigarray and overwrites it on `dispose`, but the OCaml runtime and
-libsecp256k1 can copy key bytes during a call, so erasure is best effort. Use a
-KMS or hardware wallet for valuable keys.
+libsecp256k1 can copy key bytes during a call, so erasure is best effort.
 
 QCheck properties print their seed and accept `WEI_QCHECK_SEED` to replay a
 failure. The nightly workflow fuzzes every public decoder with a fixed CPU-time
@@ -248,7 +249,7 @@ PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe
 
 Release preparation is documented in [`RELEASE.md`](RELEASE.md), with the
 user-facing notes in [`RELEASE_NOTES.md`](RELEASE_NOTES.md). The tag, GitHub
-release, and opam submission wait for the seven gates.
+release, and opam submission require all seven gates and separate authorization.
 
 The TypeScript check needs Node and the pinned viem dependency:
 
