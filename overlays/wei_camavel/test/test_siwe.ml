@@ -671,6 +671,105 @@ let test_csrf_and_rate_limit () =
           in
           Alcotest.(check int) "rate limit is 429" 429 second.status))
 
+let test_scheme_verification () =
+  Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
+      let store = make_store () in
+      Hashtbl.replace store.links
+        (Wei.Address.to_hex wallet)
+        (principal "alice");
+      let siwe =
+        create_siwe harness ~client:(failing_client ())
+          ~accounts:(accounts store) ()
+      in
+      let build_msg ?scheme ~domain ~uri ~nonce () =
+        match
+          Wei.Siwe.make ?scheme ~domain ~address:wallet ~uri ~chain_id ~nonce
+            ~issued_at ()
+        with
+        | Ok message -> message
+        | Error error ->
+            Alcotest.failf "invalid SIWE message: %a" Wei.Siwe.pp_error error
+      in
+      (* http:// scheme on first line against https:// configured URI fails. *)
+      let session = new_session harness in
+      let nonce = Siwe.nonce siwe ~session in
+      let http_msg =
+        build_msg ~scheme:"http" ~domain:"app.example.com"
+          ~uri:"https://app.example.com/siwe" ~nonce ()
+      in
+      (match
+         Siwe.verify siwe ~session
+           ~message:(Wei.Siwe.to_string http_msg)
+           ~signature:(sign_message wallet_key http_msg)
+       with
+      | Error
+          (Siwe.Verification
+             (Wei_eio.Siwe.Scheme_mismatch
+                { expected = "https"; actual = "http" })) ->
+          ()
+      | Error error -> Alcotest.failf "unexpected error: %a" Siwe.pp_error error
+      | Ok _ -> Alcotest.fail "http scheme against https URI must be rejected");
+      (* Explicit https:// scheme on first line against https:// URI succeeds. *)
+      let session = new_session harness in
+      let nonce = Siwe.nonce siwe ~session in
+      let https_msg =
+        build_msg ~scheme:"https" ~domain:"app.example.com"
+          ~uri:"https://app.example.com/siwe" ~nonce ()
+      in
+      (match
+         Siwe.verify siwe ~session
+           ~message:(Wei.Siwe.to_string https_msg)
+           ~signature:(sign_message wallet_key https_msg)
+       with
+      | Ok _ -> ()
+      | Error error ->
+          Alcotest.failf "matching https scheme rejected: %a" Siwe.pp_error
+            error);
+      (* Against an http:// configured URI, omitted scheme defaults to https
+         and fails, while explicit http:// succeeds. *)
+      let http_siwe =
+        Siwe.create
+          ~now:(fun () -> Env_mock.now harness)
+          ~rate_limiter:harness.Env_mock.env.rate_limiter
+          ~client:(failing_client ()) ~accounts:(accounts store)
+          ~claim_nonce:(memory_claim_store ()) ~domain:"localhost:3000"
+          ~uri:"http://localhost:3000/siwe" ~chain_id:Z.one ()
+      in
+      let session = new_session harness in
+      let nonce = Siwe.nonce http_siwe ~session in
+      let omitted_scheme_msg =
+        build_msg ~domain:"localhost:3000" ~uri:"http://localhost:3000/siwe"
+          ~nonce ()
+      in
+      (match
+         Siwe.verify http_siwe ~session
+           ~message:(Wei.Siwe.to_string omitted_scheme_msg)
+           ~signature:(sign_message wallet_key omitted_scheme_msg)
+       with
+      | Error
+          (Siwe.Verification
+             (Wei_eio.Siwe.Scheme_mismatch
+                { expected = "http"; actual = "https" })) ->
+          ()
+      | Error error -> Alcotest.failf "unexpected error: %a" Siwe.pp_error error
+      | Ok _ ->
+          Alcotest.fail
+            "absent scheme defaults to https and must fail against http URI");
+      let session = new_session harness in
+      let nonce = Siwe.nonce http_siwe ~session in
+      let matching_http_msg =
+        build_msg ~scheme:"http" ~domain:"localhost:3000"
+          ~uri:"http://localhost:3000/siwe" ~nonce ()
+      in
+      match
+        Siwe.verify http_siwe ~session
+          ~message:(Wei.Siwe.to_string matching_http_msg)
+          ~signature:(sign_message wallet_key matching_http_msg)
+      with
+      | Ok _ -> ()
+      | Error error ->
+          Alcotest.failf "matching http scheme rejected: %a" Siwe.pp_error error)
+
 let () =
   Alcotest.run "wei_camavel_siwe"
     [
@@ -698,6 +797,8 @@ let () =
             test_replay_cookie_store;
           Alcotest.test_case "memory store replay" `Quick
             test_replay_memory_store;
+          Alcotest.test_case "scheme verification" `Quick
+            test_scheme_verification;
         ]
         @ Db_harness.dual_dialect_cases ~migrations_dir:"fixtures/siwe_sessions"
             "database store replay" (fun _dialect pool ->

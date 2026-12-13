@@ -54,10 +54,11 @@ password file, because environment variables leak through process listings and
 crash dumps.
 
 RPC URLs are wrapped in `Camavel_http.Secret.t`; the configuration printer
-reports the endpoint count and never a URL. `Config.transport` labels endpoints
-`rpc-1`, `rpc-2`, and so on so transport errors do not carry an API key.
-`Config.provider` passes the expected chain id to `Wei_eio.Provider.create`, so
-a mismatch fails once at startup.
+reports the endpoint count and never a URL. Both startup `WEI_RPC_URLS`
+validation errors and `Config.transport` label endpoints `rpc-1`, `rpc-2`, and
+so on so configuration and transport errors do not carry an API key or
+credential. `Config.provider` passes the expected chain id to
+`Wei_eio.Provider.create`, so a mismatch fails once at startup.
 
 ## Sign-In with Ethereum
 
@@ -71,8 +72,9 @@ a mismatch fails once at startup.
    before parsing the message or checking its signature. The claim has
    set-if-absent semantics and a TTL, so a captured pre-login cookie, message,
    and signature cannot be replayed, including two concurrent verifies. It then
-   verifies the domain, URI, chain id, nonce, issued-at, expiration, and
-   not-before fields, and the signature.
+   verifies the domain, scheme (derived from the configured URI, with an
+   omitted first-line scheme defaulting to `https` per EIP-4361), URI, chain id,
+   nonce, issued-at, expiration, and not-before fields, and the signature.
 
 Ordinary signatures go through `Wei.Siwe.verify`. A recovery mismatch or an
 unparseable signature falls back to `Wei_eio.Eip1271.verify`, which sends the
@@ -112,10 +114,13 @@ one of the shipped migrations into the application:
 `Indexer.make` takes a provider, a contract, a generated event module, an
 `on_event` handler, and an `on_revert` handler. The every-minute cron task uses
 `Without_overlapping` and enqueues the durable job. The job fetches a bounded
-range with `eth_getLogs`, decodes each log, and runs `on_event` and the cursor
-upsert inside one transaction. A repeated job reads the advanced cursor and
-does not apply the events again. If the header at the end of the range is
-unavailable, the job returns an error before applying any events or reverts.
+range with `eth_getLogs`, re-verifies the canonical parent anchor, the range-end
+hash, and every returned log's block hash (rebuilding the plan up to three times
+if a reorganization landed during `eth_getLogs`), decodes each log, and runs
+`on_event` and the cursor upsert inside one transaction. A repeated job reads
+the advanced cursor and does not apply the events again. If the header at the
+end of the range is unavailable, the job returns an error before applying any
+events or reverts.
 
 The job enqueues its successor with `available_at = now + poll_interval_s` when
 it has not reached the target, so latency does not depend on the one-minute
