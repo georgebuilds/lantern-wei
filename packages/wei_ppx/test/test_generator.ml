@@ -405,6 +405,24 @@ let test_valid_solidity_special_identifiers () =
     (contains mli "  | Error_unauthorized of {"
     && contains mli "  | Error_paused")
 
+let test_reserved_decode_error_and_param_shadowing () =
+  let decode_error_abi =
+    {|[{"type":"function","name":"decodeError","inputs":[],"outputs":[],"stateMutability":"view"}]|}
+  in
+  let message = load_and_generate_error decode_error_abi in
+  Alcotest.(check bool)
+    "decodeError collides cleanly with reserved decode_error" true
+    (contains message "collides with another binding");
+  let shadow_abi =
+    {|[{"type":"function","name":"ping","inputs":[{"name":"weiContract","type":"uint256"}],"outputs":[],"stateMutability":"view"}]|}
+  in
+  let _mli, ml = load_and_generate shadow_abi in
+  Alcotest.(check bool)
+    "weiContract parameter does not shadow wei_contract handle" true
+    (contains ml "let ping wei_contract wei_contract_2 ="
+    && contains ml "Wei.Contract.address wei_contract"
+    && contains ml "wei_contract_2")
+
 let tests =
   [
     Alcotest.test_case "plain array" `Quick test_plain_array;
@@ -431,6 +449,8 @@ let tests =
       test_malformed_abi_identifiers;
     Alcotest.test_case "valid Solidity $ and _ identifiers" `Quick
       test_valid_solidity_special_identifiers;
+    Alcotest.test_case "reserved decode_error and handle shadowing" `Quick
+      test_reserved_decode_error_and_param_shadowing;
   ]
 
 let () = Alcotest.run "wei_ppx_generator" [ ("generator", tests) ]

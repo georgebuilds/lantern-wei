@@ -1,5 +1,14 @@
 # Activity Log
 
+## 2026-12-14
+
+- Remediated 19 verified quality-pass findings across [ABI](abi.md),
+  [transactions](transactions.md), [SIWE](siwe.md),
+  [WebSocket subscriptions](websocket.md), [watchers](watchers.md),
+  [provider, nonce manager, and wallet](provider.md),
+  [Eio transports](transport.md), [bindings](bindings.md), and the
+  [Camavel overlay](camavel-overlay.md).
+
 ## 2026-12-13
 
 - Remediated nine verified quality-pass findings across

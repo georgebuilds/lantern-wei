@@ -60,9 +60,7 @@ let fetch_nonce entry provider address =
 
 let with_lock entry fn =
   Eio.Mutex.lock entry.lock;
-  Fun.protect
-    ~finally:(fun () -> Eio.Mutex.unlock entry.lock)
-    (fun () -> Eio.Cancel.protect fn)
+  Fun.protect ~finally:(fun () -> Eio.Mutex.unlock entry.lock) fn
 
 let with_nonce manager provider address fn =
   let entry = entry_for manager address in
@@ -87,7 +85,10 @@ let with_nonce manager provider address fn =
                   match fetch_nonce entry provider address with
                   | Error _ -> result
                   | Ok _ -> attempt ~retried:true
-                else result)
+                else result
+            | exception (Eio.Cancel.Cancelled _ as exn) ->
+                entry.next <- None;
+                raise exn)
       in
       attempt ~retried:false)
 

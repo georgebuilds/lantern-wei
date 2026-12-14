@@ -58,7 +58,8 @@
   camavel_test
   camavel_db
   alcotest
-  eio)
+  eio
+  yojson)
  (deps
   (source_tree ../migrations)))
 

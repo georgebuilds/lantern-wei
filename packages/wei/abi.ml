@@ -365,29 +365,31 @@ let encode ty value =
 let rec encode_params : type k.
     string ->
     (k, (string, error) result) params ->
-    slot list ref ->
-    error option ref ->
+    slot list ->
+    error option ->
     k =
  fun prefix params slots error ->
   match params with
   | [] -> (
-      match !error with
+      match error with
       | Some error -> Error error
-      | None -> Ok (prefix ^ encode_slots (List.rev !slots)))
+      | None -> Ok (prefix ^ encode_slots (List.rev slots)))
   | ty :: rest ->
       fun value ->
-        (match validate_witness ty with
-        | Error item_error -> if !error = None then error := Some item_error
-        | Ok () -> (
-            match encode_slot ty value with
-            | Ok slot -> slots := List.cons slot !slots
-            | Error item_error -> if !error = None then error := Some item_error
-            ));
+        let slots, error =
+          match error with
+          | Some _ -> (slots, error)
+          | None -> (
+              match validate_witness ty with
+              | Error item_error -> (slots, Some item_error)
+              | Ok () -> (
+                  match encode_slot ty value with
+                  | Ok slot -> (List.cons slot slots, None)
+                  | Error item_error -> (slots, Some item_error)))
+        in
         encode_params prefix rest slots error
 
-let encode_call ~selector params =
-  encode_params selector params (ref ([] : slot list)) (ref None)
-
+let encode_call ~selector params = encode_params selector params [] None
 let encode_args params = encode_call ~selector:"" params
 
 (* Decoding. *)
@@ -570,7 +572,8 @@ let rec decode_content : type a.
                   | Ok (values, next) -> Ok (values, next))))
   | Fixed_array (count, element) ->
       if depth >= limits.max_depth then Error Too_deep
-      else if count < 0 then Error Too_many_items
+      else if count < 0 || count > limits.max_array_length then
+        Error Too_many_items
       else
         let minimum = head_size element in
         if minimum > 0 && count > (limit - start) / minimum then
@@ -719,14 +722,17 @@ let decode_tuple ?(limits = default_limits) ty input =
   else
     match ty with
     | Record { record_fields; record_make; _ } -> (
-        match
-          decode_fields limits ~depth:1 record_fields input ~start:0
-            ~limit:(String.length input) record_make
-        with
+        match validate_witness ty with
         | Error _ as error -> error
-        | Ok (value, next) ->
-            if next = String.length input then Ok value
-            else Error (Trailing_bytes (String.length input - next)))
+        | Ok () -> (
+            match
+              decode_fields limits ~depth:1 record_fields input ~start:0
+                ~limit:(String.length input) record_make
+            with
+            | Error _ as error -> error
+            | Ok (value, next) ->
+                if next = String.length input then Ok value
+                else Error (Trailing_bytes (String.length input - next))))
     | _ -> invalid_arg "Abi.decode_tuple: not a record witness"
 
 (* Events. *)
@@ -760,12 +766,76 @@ let is_value_type : type a. a ty -> bool = function
       true
   | String | Bytes | Array _ | Fixed_array _ | Record _ -> false
 
-let indexed_topic ty value =
-  match encode ty value with
-  | Error _ as error -> error
-  | Ok encoding ->
-      if is_value_type ty then Ok (Internal.ok (Hash.of_bytes encoding))
-      else Ok (Keccak.hash encoding)
+let rec encode_indexed_in_place : type a.
+    Buffer.t -> a ty -> a -> (unit, error) result =
+ fun buffer ty value ->
+  match ty with
+  | Address | Bool | Uint _ | Int _ | Uint_small _ | Int_small _ | Fixed_bytes _
+    -> (
+      match encode_slot ty value with
+      | Ok (Static word) ->
+          Buffer.add_string buffer word;
+          Ok ()
+      | Ok (Dynamic _) ->
+          invalid_arg "Abi.indexed_topic: value type encoded as dynamic"
+      | Error _ as error -> error)
+  | String ->
+      let length = String.length value in
+      Buffer.add_string buffer value;
+      Buffer.add_string buffer (zeros (padded_length length - length));
+      Ok ()
+  | Bytes ->
+      let length = String.length value in
+      Buffer.add_string buffer value;
+      Buffer.add_string buffer (zeros (padded_length length - length));
+      Ok ()
+  | Array element ->
+      List.fold_left
+        (fun acc item ->
+          let* () = acc in
+          encode_indexed_in_place buffer element item)
+        (Ok ()) value
+  | Fixed_array (count, element) ->
+      let actual = List.length value in
+      if actual <> count then
+        Error (Wrong_array_length { expected = count; actual })
+      else
+        List.fold_left
+          (fun acc item ->
+            let* () = acc in
+            encode_indexed_in_place buffer element item)
+          (Ok ()) value
+  | Record { record_fields; _ } ->
+      encode_indexed_fields buffer record_fields value
+
+and encode_indexed_fields : type r k.
+    Buffer.t -> (r, k) fields -> r -> (unit, error) result =
+ fun buffer fields record ->
+  match fields with
+  | Nil -> Ok ()
+  | Cons (field, rest) ->
+      let* () =
+        encode_indexed_in_place buffer field.field_ty (field.field_get record)
+      in
+      encode_indexed_fields buffer rest record
+
+let indexed_topic : type a. a ty -> a -> (Hash.t, error) result =
+ fun ty value ->
+  let* () = validate_witness ty in
+  match ty with
+  | String -> Ok (Keccak.hash value)
+  | Bytes -> Ok (Keccak.hash value)
+  | Address | Bool | Uint _ | Int _ | Uint_small _ | Int_small _ | Fixed_bytes _
+    -> (
+      match encode_slot ty value with
+      | Error _ as error -> error
+      | Ok (Static encoding) -> Ok (Internal.ok (Hash.of_bytes encoding))
+      | Ok (Dynamic _) ->
+          invalid_arg "Abi.indexed_topic: value type encoded as dynamic")
+  | Array _ | Fixed_array _ | Record _ ->
+      let buffer = Buffer.create 64 in
+      let+ () = encode_indexed_in_place buffer ty value in
+      Keccak.hash (Buffer.contents buffer)
 
 (* Standard revert data. *)
 

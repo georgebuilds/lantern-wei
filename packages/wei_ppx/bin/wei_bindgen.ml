@@ -105,25 +105,30 @@ let generate_typescript ~contract ~name ~out ~check ~addresses path =
               let output_path = Option.value out ~default:(name ^ ".ts") in
               if check then
                 let current =
-                  if Sys.file_exists path then
+                  if Sys.file_exists output_path then
                     try
                       let channel = open_in_bin output_path in
                       Fun.protect
                         ~finally:(fun () -> close_in channel)
                         (fun () ->
-                          really_input_string channel
-                            (in_channel_length channel))
-                    with Sys_error _ -> ""
-                  else ""
+                          Ok
+                            (really_input_string channel
+                               (in_channel_length channel)))
+                    with Sys_error message ->
+                      Error (Printf.sprintf "%s: %s" output_path message)
+                  else Ok ""
                 in
-                if String.equal current contents then Ok `Current
-                else
-                  Ok
-                    (`Stale
-                       (Printf.sprintf
-                          "%s is stale; run wei-bindgen typescript %s --name \
-                           %s --out %s"
-                          output_path path name output_path))
+                match current with
+                | Error _ as error -> error
+                | Ok current ->
+                    if String.equal current contents then Ok `Current
+                    else
+                      Ok
+                        (`Stale
+                           (Printf.sprintf
+                              "%s is stale; run wei-bindgen typescript %s \
+                               --name %s --out %s"
+                              output_path path name output_path))
               else
                 match write_file output_path contents with
                 | Ok () -> Ok `Written

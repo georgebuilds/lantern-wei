@@ -770,6 +770,138 @@ let test_scheme_verification () =
       | Error error ->
           Alcotest.failf "matching http scheme rejected: %a" Siwe.pp_error error)
 
+let test_http_errors_redact_internals () =
+  let make_http_client harness siwe =
+    let seed_route =
+      Route.make ~name:"seed" ~group:Route.Group.Api ~meth:Route.Method.GET
+        ~access:Route.Auth.Public (Route.Path.s "seed")
+    in
+    let seed =
+      Router.public seed_route (fun (_ : Camavel.Env.t) () request ->
+          (match Session_store.Middleware.get_session request with
+          | Some session -> Session.put session ~key:"seed" "1"
+          | None -> ());
+          Response.text Camavel_http.Status.ok "ok")
+    in
+    let router =
+      Router.Api.dispatch ~env:harness.Env_mock.env
+        ~load_principal:(fun _ -> None)
+        (seed :: Siwe.routes siwe)
+    in
+    Session_store.Middleware.wrap ~store:harness.Env_mock.env.sessions
+      ~clock:(clock harness) ~secure_cookies:false router
+  in
+  let fetch_nonce client =
+    let nonce_response =
+      Test_client.post_json client ~with_csrf:true "/siwe/nonce" (`Assoc [])
+    in
+    Test_client.assert_status 200 nonce_response;
+    match Yojson.Safe.from_string nonce_response.body with
+    | `Assoc fields -> (
+        match List.assoc_opt "nonce" fields with
+        | Some (`String nonce) -> nonce
+        | _ -> Alcotest.fail "nonce missing from response")
+    | _ -> Alcotest.fail "nonce response is not a JSON object"
+  in
+  Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
+      let failing_accounts =
+        {
+          Siwe.find_principal =
+            (fun _ -> Error "postgres password=supersecret-db-token");
+          link_wallet =
+            (fun ~principal:_ ~address:_ ->
+              Error (`Store_error "postgres password=supersecret-db-token"));
+        }
+      in
+      let failing_rpc_client =
+        Siwe.Client.of_fun (fun ~address:_ ~digest:_ ~signature:_ ->
+            Error
+              (Wei.Error.Rpc
+                 {
+                   code = -32000;
+                   message = "internal-rpc-secret-endpoint";
+                   data = None;
+                 }))
+      in
+      let siwe =
+        create_siwe harness ~client:failing_rpc_client
+          ~accounts:failing_accounts ()
+      in
+      let handler = make_http_client harness siwe in
+      Eio.Switch.run (fun sw ->
+          let client = Test_client.make ~sw handler in
+          Test_client.assert_status 200 (Test_client.get client "/seed");
+          (* Non-object JSON must not echo the payload. *)
+          let bad_shape =
+            Test_client.post_json client ~with_csrf:true "/siwe/verify"
+              (`List [ `String "client-secret-payload" ])
+          in
+          Alcotest.(check int) "non-object body is 400" 400 bad_shape.status;
+          Alcotest.(check bool)
+            "non-object payload is not echoed" false
+            (contains bad_shape.body "client-secret-payload");
+          (* Account store failure must not leak internal error details. *)
+          let nonce = fetch_nonce client in
+          let msg = make_message ~nonce ~address:wallet () in
+          let sig_hex = sign_message wallet_key msg in
+          let account_err =
+            Test_client.post_json client ~with_csrf:true "/siwe/verify"
+              (`Assoc
+                 [
+                   ("message", `String (Wei.Siwe.to_string msg));
+                   ("signature", `String sig_hex);
+                 ])
+          in
+          Alcotest.(check int)
+            "account store error is 500" 500 account_err.status;
+          Alcotest.(check bool)
+            "account store secret is redacted" false
+            (contains account_err.body "supersecret-db-token");
+          (* EIP-1271 RPC failure must not leak internal RPC error details. *)
+          let nonce = fetch_nonce client in
+          let contract_msg = make_message ~nonce ~address:contract_wallet () in
+          let contract_sig = sign_message wallet_key contract_msg in
+          let rpc_err =
+            Test_client.post_json client ~with_csrf:true "/siwe/verify"
+              (`Assoc
+                 [
+                   ("message", `String (Wei.Siwe.to_string contract_msg));
+                   ("signature", `String contract_sig);
+                 ])
+          in
+          Alcotest.(check int) "EIP-1271 RPC error is 503" 503 rpc_err.status;
+          Alcotest.(check bool)
+            "EIP-1271 RPC detail is redacted" false
+            (contains rpc_err.body "internal-rpc-secret-endpoint")));
+  Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
+      let store = make_store () in
+      let siwe =
+        create_siwe harness ~client:(failing_client ())
+          ~accounts:(accounts store)
+          ~claim_nonce:(fun ~nonce:_ ~expires_at_s:_ ->
+            Error "redis://admin:redis-secret@10.0.0.5")
+          ()
+      in
+      let handler = make_http_client harness siwe in
+      Eio.Switch.run (fun sw ->
+          let client = Test_client.make ~sw handler in
+          Test_client.assert_status 200 (Test_client.get client "/seed");
+          let nonce = fetch_nonce client in
+          let msg = make_message ~nonce ~address:wallet () in
+          let sig_hex = sign_message wallet_key msg in
+          let claim_err =
+            Test_client.post_json client ~with_csrf:true "/siwe/verify"
+              (`Assoc
+                 [
+                   ("message", `String (Wei.Siwe.to_string msg));
+                   ("signature", `String sig_hex);
+                 ])
+          in
+          Alcotest.(check int) "nonce store error is 500" 500 claim_err.status;
+          Alcotest.(check bool)
+            "nonce store secret is redacted" false
+            (contains claim_err.body "redis-secret")))
+
 let () =
   Alcotest.run "wei_camavel_siwe"
     [
@@ -799,6 +931,8 @@ let () =
             test_replay_memory_store;
           Alcotest.test_case "scheme verification" `Quick
             test_scheme_verification;
+          Alcotest.test_case "HTTP errors redact internals" `Quick
+            test_http_errors_redact_internals;
         ]
         @ Db_harness.dual_dialect_cases ~migrations_dir:"fixtures/siwe_sessions"
             "database store replay" (fun _dialect pool ->

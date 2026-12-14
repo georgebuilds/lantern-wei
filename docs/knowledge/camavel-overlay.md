@@ -131,7 +131,10 @@ calls `on_revert` for each orphaned block newest first, and reindexes the new
 range. The PostgreSQL job takes an advisory transaction lock and re-reads the
 cursor under `FOR UPDATE`; SQLite's immediate transactions serialize the same
 check. A cursor that moved while the network reads ran aborts the job, so a
-duplicate worker retries instead of applying events twice.
+duplicate worker retries instead of applying events twice. Indexer SQL queries
+are registered lazily with `Camavel_db.Query_registry` when an indexer is
+constructed or run, so Camavel applications that link `wei_camavel` without the
+indexer table still pass schema checks.
 
 ## Build
 

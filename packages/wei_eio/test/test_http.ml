@@ -166,6 +166,9 @@ let () =
     in
     check "https://192.0.2.1/rpc" "192.0.2.1";
     check "https://[2001:db8::1]:8545/rpc" "2001:db8::1";
+    check "https://127.0.0.1./rpc" "127.0.0.1";
+    check "https://2130706433/rpc" "2130706433";
+    check "https://rpc_node.internal/rpc" "rpc_node.internal";
     let hostname =
       Wei_eio.Transport.http ~net ~clock
         (Uri.of_string "https://example.com/rpc")

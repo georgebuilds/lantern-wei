@@ -237,12 +237,15 @@ let pending_of_json json =
       | _ -> Error "expected nonce and createdAt fields")
   | _ -> Error "expected a JSON object"
 
-let nonce t ~session =
+let nonce_with_created_at t ~session =
   let nonce = random_nonce () in
-  let pending = { nonce; created_at_s = t.now () } in
+  let created_at_s = t.now () in
+  let pending = { nonce; created_at_s } in
   Session.put session ~key:t.session_key
     (Yojson.Safe.to_string (pending_to_json pending));
-  nonce
+  (nonce, created_at_s)
+
+let nonce t ~session = fst (nonce_with_created_at t ~session)
 
 let resolve_principal t session address =
   match Session.principal session with
@@ -359,8 +362,16 @@ let error_status = function
   | Verification _ | Unlinked_wallet _ ->
       Status.unauthorized
 
+let public_error_message = function
+  | Account_store_error _ -> "The account store is unavailable"
+  | Nonce_store_error _ -> "The SIWE nonce claim store is unavailable"
+  | Verification (Wei_eio.Siwe.Signature_check_failed _) ->
+      "Unable to verify contract signature"
+  | error -> error_to_string error
+
 let verify_error_response error =
-  json_error (error_status error) (error_code error) (error_to_string error)
+  json_error (error_status error) (error_code error)
+    (public_error_message error)
 
 let principal_json (principal : Session.Principal.t) =
   `Assoc
@@ -385,7 +396,7 @@ let nonce_handler t (env : Camavel.Env.t) _params request =
       match csrf_guard env session request with
       | Some response -> response
       | None ->
-          let value = nonce t ~session in
+          let value, created_at_s = nonce_with_created_at t ~session in
           no_store
             (Response.json Status.ok
                (`Assoc
@@ -397,7 +408,7 @@ let nonce_handler t (env : Camavel.Env.t) _params request =
                     ( "expiresAt",
                       `String
                         (rfc3339_of_float
-                           (t.now () +. float_of_int t.nonce_ttl_s)) );
+                           (created_at_s +. float_of_int t.nonce_ttl_s)) );
                   ])))
 
 let parse_credentials body =
@@ -410,8 +421,8 @@ let parse_credentials body =
           Ok (message, signature)
       | Some _, _ | _, Some _ -> Error "message and signature must be strings"
       | None, None -> Error "message and signature are required")
-  | json -> Error ("expected a JSON object, got " ^ Yojson.Safe.to_string json)
-  | exception Yojson.Json_error reason -> Error reason
+  | _ -> Error "expected a JSON object"
+  | exception Yojson.Json_error _ -> Error "invalid JSON body"
 
 let verify_handler t (env : Camavel.Env.t) _params request =
   match session_of_request request with

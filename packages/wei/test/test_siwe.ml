@@ -301,6 +301,29 @@ let test_make_errors () =
     ~issued_at;
   check Siwe.Invalid_domain ~domain:"https://example.com" ~address ~uri
     ~chain_id ~nonce ~issued_at;
+  check Siwe.Invalid_domain ~domain:"[evil.com/path?x=1 @foo]" ~address ~uri
+    ~chain_id ~nonce ~issued_at;
+  check Siwe.Invalid_domain ~domain:"[not-ipv6]" ~address ~uri ~chain_id ~nonce
+    ~issued_at;
+  check Siwe.Invalid_domain ~domain:"[1::2::3]" ~address ~uri ~chain_id ~nonce
+    ~issued_at;
+  check Siwe.Invalid_domain ~domain:"[2001:db8::999.0.0.1]" ~address ~uri
+    ~chain_id ~nonce ~issued_at;
+  (match
+     Siwe.make ~domain:"[::1]:3000" ~address ~uri ~chain_id ~nonce ~issued_at ()
+   with
+  | Ok parsed ->
+      Alcotest.(check string)
+        "IPv6 literal accepted" "[::1]:3000" (Siwe.domain parsed)
+  | Error error ->
+      Alcotest.failf "valid IPv6 literal rejected: %a" Siwe.pp_error error);
+  (match
+     Siwe.make ~domain:"[2001:db8::192.0.2.128]" ~address ~uri ~chain_id ~nonce
+       ~issued_at ()
+   with
+  | Ok _ -> ()
+  | Error error ->
+      Alcotest.failf "IPv4-mapped IPv6 literal rejected: %a" Siwe.pp_error error);
   check Siwe.Invalid_uri ~domain ~address ~uri:"not a uri" ~chain_id ~nonce
     ~issued_at;
   check Siwe.Invalid_nonce ~domain ~address ~uri ~chain_id ~nonce:"short"

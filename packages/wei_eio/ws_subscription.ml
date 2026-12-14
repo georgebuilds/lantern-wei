@@ -125,28 +125,36 @@ let read_loop connection kind subscription_id ~notify =
   in
   loop ()
 
-let cleanup connection subscription_id =
-  try
-    Eio.Cancel.protect (fun () ->
-        (match
-           Wei_eio_ws.Ws.send_text connection
-             (unsubscribe_request subscription_id)
-         with
-        | _ -> ());
-        (match
-           Wei_eio_ws.Ws.close connection ~code:1000 ~reason:"watcher stopped"
-             ()
-         with
-        | _ -> ());
-        Wei_eio_ws.Ws.release connection)
-  with _ -> Wei_eio_ws.Ws.release connection
+let cleanup_timeout_s = 1.0
+
+let cleanup ~clock ~graceful connection subscription_id =
+  Fun.protect
+    ~finally:(fun () -> Wei_eio_ws.Ws.release connection)
+    (fun () ->
+      if graceful then
+        try
+          Eio.Cancel.protect (fun () ->
+              ignore
+                (Eio.Time.with_timeout clock cleanup_timeout_s (fun () ->
+                     (match
+                        Wei_eio_ws.Ws.send_text connection
+                          (unsubscribe_request subscription_id)
+                      with
+                     | _ -> ());
+                     (match
+                        Wei_eio_ws.Ws.close connection ~code:1000
+                          ~reason:"watcher stopped" ()
+                      with
+                     | _ -> ());
+                     Ok ())))
+        with _ -> ())
 
 let run ~sw ~clock websocket kind ~notify ~reconnects =
   let name =
     match kind with Subscription.New_heads -> "newHeads" | Logs _ -> "logs"
   in
-  let connect () =
-    match websocket.connect ~sw with
+  let connect ~sw:conn_sw =
+    match websocket.connect ~sw:conn_sw with
     | result -> result
     | exception (Eio.Cancel.Cancelled _ as exn) -> raise exn
     | exception _ ->
@@ -155,30 +163,38 @@ let run ~sw ~clock websocket kind ~notify ~reconnects =
              "the WebSocket connection raised unexpectedly")
   in
   let next_attempt attempt = if attempt < 63 then attempt + 1 else 63 in
-  let rec loop ~had_connection ~attempt =
-    match connect () with
-    | Error _ ->
-        Eio.Time.sleep clock (delay websocket.backoff ~name ~attempt);
-        loop ~had_connection ~attempt:(next_attempt attempt)
+  let run_session ~had_connection ~attempt =
+    Eio.Switch.run @@ fun conn_sw ->
+    match connect ~sw:conn_sw with
+    | Error _ -> (`Failed, had_connection, attempt)
     | Ok connection -> (
         match await_subscription connection kind ~notify with
         | Error _ ->
             Wei_eio_ws.Ws.release connection;
-            Eio.Time.sleep clock (delay websocket.backoff ~name ~attempt);
-            loop ~had_connection ~attempt:(next_attempt attempt)
+            (`Failed, had_connection, attempt)
         | Ok subscription_id ->
             let connected_at = Eio.Time.now clock in
             if had_connection then Atomic.incr reconnects;
             notify ();
+            let exited_normally = ref false in
             Fun.protect
-              ~finally:(fun () -> cleanup connection subscription_id)
-              (fun () -> read_loop connection kind subscription_id ~notify);
-            Wei_eio_ws.Ws.release connection;
+              ~finally:(fun () ->
+                cleanup ~clock ~graceful:(not !exited_normally) connection
+                  subscription_id)
+              (fun () ->
+                read_loop connection kind subscription_id ~notify;
+                exited_normally := true);
             let elapsed = Eio.Time.now clock -. connected_at in
             let attempt =
               if elapsed >= websocket.backoff.max_delay_s then 1 else attempt
             in
-            Eio.Time.sleep clock (delay websocket.backoff ~name ~attempt);
-            loop ~had_connection:true ~attempt:(next_attempt attempt))
+            (`Disconnected, true, attempt))
+  in
+  let rec loop ~had_connection ~attempt =
+    let _outcome, had_connection, attempt =
+      run_session ~had_connection ~attempt
+    in
+    Eio.Time.sleep clock (delay websocket.backoff ~name ~attempt);
+    loop ~had_connection ~attempt:(next_attempt attempt)
   in
   Eio.Fiber.fork ~sw (fun () -> loop ~had_connection:false ~attempt:1)

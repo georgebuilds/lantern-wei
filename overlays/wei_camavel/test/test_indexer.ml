@@ -185,9 +185,163 @@ let test_reorg_between_plan_and_get_logs pool =
     "follow-up run does not duplicate events" 4
     (Ledger.total_applications ledger)
 
+let indexer_query_names () =
+  Camavel_db.Query_registry.all ()
+  |> List.filter_map (fun (Camavel_db.Query_registry.Entry entry) ->
+      if String.starts_with ~prefix:"Wei_camavel.Indexer." entry.name then
+        Some entry.name
+      else None)
+
+let test_lazy_query_registry () =
+  Alcotest.(check (list string))
+    "queries are not registered before Indexer.make" [] (indexer_query_names ());
+  let chain = Fake_chain.create () in
+  let ledger = Ledger.create () in
+  ignore (make_indexer chain ledger : Indexer.t);
+  let names = List.sort String.compare (indexer_query_names ()) in
+  Alcotest.(check (list string))
+    "all five indexer queries register on first make"
+    [
+      "Wei_camavel.Indexer.delete";
+      "Wei_camavel.Indexer.lock";
+      "Wei_camavel.Indexer.select";
+      "Wei_camavel.Indexer.select_for_update";
+      "Wei_camavel.Indexer.upsert";
+    ]
+    names;
+  ignore (make_indexer chain ledger : Indexer.t);
+  Alcotest.(check int)
+    "repeated make does not duplicate registrations" 5
+    (List.length (indexer_query_names ()))
+
+let test_cancellation_propagates pool =
+  let chain = Fake_chain.create () in
+  Fake_chain.set_chain chain ~finalized:1L
+    (List.filter (fun (n, _, _) -> n = 1L) initial_entries);
+  let indexer =
+    Indexer.make ~name:"cancel-test" ~provider:(make_provider chain)
+      ~contract:token
+      ~event:(module Transfer)
+      ~on_event:(fun _tx _log _event ->
+        raise (Eio.Cancel.Cancelled (Failure "cancelled")))
+      ~on_revert:(fun _tx _reverted -> ())
+      ~finality:`Latest ~range:10 ~start_block:0L ()
+  in
+  match Indexer.run indexer pool with
+  | Ok () -> Alcotest.fail "expected Eio.Cancel.Cancelled to propagate"
+  | Error message ->
+      Alcotest.failf "cancellation was swallowed as Error: %s" message
+  | exception Eio.Cancel.Cancelled _ -> ()
+
+let make_block_json ~number_hex ~hash_hex =
+  let zero = "0x" ^ String.make 64 '0' in
+  let bloom = "0x" ^ String.make 512 '0' in
+  `Assoc
+    [
+      ("number", `String number_hex);
+      ("hash", `String hash_hex);
+      ("parentHash", `String zero);
+      ("timestamp", `String "0x1");
+      ("gasLimit", `String "0x1c9c380");
+      ("gasUsed", `String "0x0");
+      ("miner", `String ("0x" ^ String.make 40 '0'));
+      ("stateRoot", `String hash_hex);
+      ("transactionsRoot", `String hash_hex);
+      ("receiptsRoot", `String hash_hex);
+      ("logsBloom", `String bloom);
+      ("difficulty", `String "0x0");
+      ("mixHash", `String hash_hex);
+      ("nonce", `String "0x0000000000000000");
+      ("extraData", `String "0x");
+      ("transactions", `List []);
+    ]
+
+let test_int64_block_bounds pool =
+  let hash_hex = "0x" ^ String.make 63 '0' ^ "1" in
+  let rpc_transport ~name handler =
+    Wei_eio.Transport.of_fun ~name (fun body ->
+        let fields =
+          match Yojson.Safe.from_string body with `Assoc f -> f | _ -> []
+        in
+        let id = Option.value ~default:`Null (List.assoc_opt "id" fields) in
+        let meth =
+          match List.assoc_opt "method" fields with
+          | Some (`String m) -> m
+          | _ -> ""
+        in
+        let result =
+          match meth with
+          | "eth_chainId" -> `String "0x1"
+          | other -> handler other
+        in
+        Ok
+          (Yojson.Safe.to_string
+             (`Assoc
+                [ ("jsonrpc", `String "2.0"); ("id", id); ("result", result) ])))
+  in
+  let oversized_transport =
+    rpc_transport ~name:"oversized-block" (function
+      | "eth_getBlockByNumber" ->
+          make_block_json ~number_hex:"0x8000000000000000" ~hash_hex
+      | other -> Alcotest.failf "unexpected method: %s" other)
+  in
+  let oversized_provider =
+    match Provider.create oversized_transport with
+    | Ok provider -> provider
+    | Error error -> Alcotest.failf "provider: %a" Wei.Error.pp error
+  in
+  let oversized_indexer =
+    Indexer.make ~name:"oversized-block" ~provider:oversized_provider
+      ~contract:token
+      ~event:(module Transfer)
+      ~on_event:(fun _tx _log _event -> ())
+      ~on_revert:(fun _tx _reverted -> ())
+      ~finality:`Latest ~range:10 ~start_block:0L ()
+  in
+  (match Indexer.run oversized_indexer pool with
+  | Error message ->
+      Alcotest.(check string)
+        "oversized target block returns Error"
+        "the target block number is outside int64 range" message
+  | Ok () -> Alcotest.fail "oversized block number must fail");
+  let max_block = Int64.max_int in
+  let prev_block = Int64.pred max_block in
+  let boundary_transport =
+    rpc_transport ~name:"max-int64-block" (function
+      | "eth_getBlockByNumber" ->
+          make_block_json ~number_hex:"0x7fffffffffffffff" ~hash_hex
+      | "eth_getLogs" -> `List []
+      | other -> Alcotest.failf "unexpected method: %s" other)
+  in
+  let boundary_provider =
+    match Provider.create boundary_transport with
+    | Ok provider -> provider
+    | Error error -> Alcotest.failf "provider: %a" Wei.Error.pp error
+  in
+  let boundary_indexer =
+    Indexer.make ~name:"max-int64-block" ~provider:boundary_provider
+      ~contract:token
+      ~event:(module Transfer)
+      ~on_event:(fun _tx _log _event -> ())
+      ~on_revert:(fun _tx _reverted -> ())
+      ~finality:`Latest ~range:100 ~start_block:prev_block ()
+  in
+  run boundary_indexer pool;
+  match Indexer.run boundary_indexer pool with
+  | Error message ->
+      Alcotest.(check string)
+        "cursor at Int64.max_int does not wrap negative"
+        "the indexer cursor reached Int64.max_int" message
+  | Ok () -> Alcotest.fail "cursor past Int64.max_int must return Error"
+
 let () =
   Alcotest.run "wei_camavel_indexer"
     [
+      ( "registry",
+        [
+          Alcotest.test_case "lazy query registration" `Quick
+            test_lazy_query_registry;
+        ] );
       ( "indexer",
         Db_harness.dual_dialect_cases ~migrations_dir "exactly once and restart"
           (fun _dialect pool -> test_exactly_once_and_restart pool)
@@ -200,5 +354,10 @@ let () =
               test_requires_range_end_hash pool)
         @ Db_harness.dual_dialect_cases ~migrations_dir
             "reorg between plan and eth_getLogs" (fun _dialect pool ->
-              test_reorg_between_plan_and_get_logs pool) );
+              test_reorg_between_plan_and_get_logs pool)
+        @ Db_harness.dual_dialect_cases ~migrations_dir
+            "cancellation propagates" (fun _dialect pool ->
+              test_cancellation_propagates pool)
+        @ Db_harness.dual_dialect_cases ~migrations_dir "int64 block bounds"
+            (fun _dialect pool -> test_int64_block_bounds pool) );
     ]

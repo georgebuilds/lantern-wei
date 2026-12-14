@@ -24,7 +24,8 @@ let address name text =
   match Wei.Address.of_string text with
   | Ok value -> value
   | Error error ->
-      failwith (Format.asprintf "invalid %s: %a" name Wei.Address.pp_error error)
+      failwith
+        (Format.asprintf "invalid %s: %a" name Wei.Address.pp_error error)
 
 let chain_id () =
   match getenv "WEI_CHAIN_ID" with
@@ -62,15 +63,13 @@ let page ~chain_id ~token ~holder ~balance =
            ];
          el "body" []
            [
-             el "main" [ attr "style" "max-width: 40rem; margin: 3rem auto" ]
+             el "main"
+               [ attr "style" "max-width: 40rem; margin: 3rem auto" ]
                [
                  el "h1" [] [ txt "ERC-20 token balance" ];
-                 el "p" []
-                   [ txt ("Chain id: " ^ Z.to_string chain_id) ];
-                 el "p" []
-                   [ txt ("Token: " ^ Wei.Address.to_checksum token) ];
-                 el "p" []
-                   [ txt ("Holder: " ^ Wei.Address.to_checksum holder) ];
+                 el "p" [] [ txt ("Chain id: " ^ Z.to_string chain_id) ];
+                 el "p" [] [ txt ("Token: " ^ Wei.Address.to_checksum token) ];
+                 el "p" [] [ txt ("Holder: " ^ Wei.Address.to_checksum holder) ];
                  el "p"
                    [ attr "id" "balance"; attr "data-testid" "balance" ]
                    [ txt (Wei.U256.to_string balance) ];
@@ -90,25 +89,25 @@ let handler ~provider ~token ~holder ~chain_id request =
     | GET, "/" -> (
         match Wei_eio.Provider.read provider (balance_of token holder) with
         | Ok balance ->
-            Response.html Status.ok
-              (page ~chain_id ~token ~holder ~balance)
+            Response.html Status.ok (page ~chain_id ~token ~holder ~balance)
         | Error error ->
             Response.text Status.internal_server_error
               (Format.asprintf "balance read failed: %a" Wei.Error.pp error))
     | GET, "/healthz" -> Response.text Status.ok "ok"
     | _ -> Response.text Status.not_found "not found"
-  with exn ->
-    prerr_endline ("token balance page: " ^ Printexc.to_string exn);
-    Response.text Status.internal_server_error "internal error"
+  with
+  | Eio.Cancel.Cancelled _ as exn -> raise exn
+  | Eio.Exn.Multiple _ as exn -> raise exn
+  | exn ->
+      prerr_endline ("token balance page: " ^ Printexc.to_string exn);
+      Response.text Status.internal_server_error "internal error"
 
 let () =
   let rpc_url = required "WEI_RPC_URL" in
   let token = address "WEI_TOKEN" (required "WEI_TOKEN") in
   let holder = address "WEI_HOLDER" (required "WEI_HOLDER") in
   let port =
-    match getenv "PORT" with
-    | None -> 8080
-    | Some text -> int_of_string text
+    match getenv "PORT" with None -> 8080 | Some text -> int_of_string text
   in
   let expected_chain_id = chain_id () in
   Eio_main.run @@ fun env ->
@@ -126,7 +125,8 @@ let () =
   let handler = handler ~provider ~token ~holder ~chain_id in
   let stop = Server.install_signal_stop ~sw ~clock:env#clock () in
   Server.serve ~sw ~env ~config:Server.Config.default
-    ~bind:(`Tcp ("127.0.0.1", port)) ~stop
+    ~bind:(`Tcp ("127.0.0.1", port))
+    ~stop
     ~on_ready:(fun () ->
       Printf.printf "token balance page: http://127.0.0.1:%d/\n%!" port)
     handler

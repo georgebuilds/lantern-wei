@@ -262,9 +262,12 @@ val is_value_type : 'a ty -> bool
     stores directly. Arrays, structs, strings, and bytes are hashed instead. *)
 
 val indexed_topic : 'a ty -> 'a -> (Hash.t, error) result
-(** [indexed_topic ty value] is the topic for an indexed event parameter: the
-    32-byte word for a value type, and the Keccak-256 hash of the ABI encoding
-    for a reference type. *)
+(** [indexed_topic ty value] is the topic for an indexed event parameter per the
+    Solidity ABI specification: the 32-byte word for a value type,
+    [keccak256(value)] for [string] and [bytes], and the Keccak-256 hash of the
+    in-place concatenated element or member encoding (with nested values and
+    bytes padded to 32-byte multiples and no length prefixes or offsets) for
+    arrays and structs. *)
 
 (** Decoded revert data. *)
 type revert =
