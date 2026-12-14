@@ -534,6 +534,64 @@ let test_logs_mid_poll_reorg () =
           Alcotest.failf "expected exactly one canonical log, got %d"
             (List.length changes))
 
+let test_logs_initial_block_mid_poll_reorg () =
+  let b0 = make_block ~number:0 ~parent:zero_hash () in
+  let b1 = make_block ~number:1 ~parent:b0.hash () in
+  let b2 = make_block ~number:2 ~parent:b1.hash () in
+  let b3 = make_block ~number:3 ~parent:b2.hash () in
+  let b4 = make_block ~number:4 ~parent:b3.hash () in
+  let with_log block = { block with logs = [ make_log ~block 0 ] } in
+  let prefix = List.map with_log [ b0; b1; b2; b3; b4 ] in
+  let b5_old =
+    { number = Z.of_int 5; hash = hash_of_int 510; parent = b4.hash; logs = [] }
+    |> with_log
+  in
+  let b5_new =
+    { number = Z.of_int 5; hash = hash_of_int 520; parent = b4.hash; logs = [] }
+    |> with_log
+  in
+  let chain = ref (prefix @ [ b5_old ]) in
+  let upstream = transport chain in
+  let reorged = ref false in
+  let by_hash_calls = ref 0 in
+  let transport =
+    Wei_eio.Transport.of_fun ~name:"initial-block-reorg" (fun body ->
+        let method_ = request_method body in
+        if method_ = "eth_getBlockByHash" then incr by_hash_calls;
+        let reply =
+          Wei_eio.Transport.send upstream body
+          |> Result.map_error (fun error -> error.Wei.Error.reason)
+        in
+        if (not !reorged) && method_ = "eth_getLogs" then (
+          reorged := true;
+          chain := prefix @ [ b5_new ]);
+        reply)
+  in
+  with_transport transport (fun env provider ->
+      let seen = ref [] in
+      let filter = Log.filter ~from_block:(Block.Number (Z.of_int 5)) () in
+      (try
+         Eio.Switch.run @@ fun sw ->
+         Wei_eio.Watch.logs ~sw ~clock:env#clock ~poll_interval_s:0.01
+           ~reorg_depth:2 provider filter (fun change ->
+             seen := change :: !seen);
+         wait_for env 1 seen;
+         Eio.Time.sleep env#clock 0.05;
+         Eio.Switch.fail sw Exit
+       with Exit -> ());
+      Alcotest.(check int) "no ancestor walk on empty history" 0 !by_hash_calls;
+      match List.rev !seen with
+      | [ Log.Added log ] ->
+          Alcotest.(check string)
+            "does not emit logs before from_block" "5"
+            (Z.to_string log.block_number);
+          Alcotest.(check string)
+            "emits replacement block log" (Hash.to_hex b5_new.hash)
+            (Hash.to_hex log.block_hash)
+      | changes ->
+          Alcotest.failf "expected one canonical log at block 5, got %d"
+            (List.length changes))
+
 let tests =
   [
     Alcotest.test_case "blocks" `Quick test_blocks;
@@ -549,6 +607,8 @@ let tests =
     Alcotest.test_case "logs retry finalized start" `Quick
       test_logs_retry_finalized_start;
     Alcotest.test_case "logs mid-poll reorg" `Quick test_logs_mid_poll_reorg;
+    Alcotest.test_case "logs initial block mid-poll reorg" `Quick
+      test_logs_initial_block_mid_poll_reorg;
   ]
 
 let () = Alcotest.run "wei_eio_watch" [ ("watch", tests) ]

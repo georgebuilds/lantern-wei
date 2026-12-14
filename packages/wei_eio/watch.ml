@@ -304,16 +304,22 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         Hashtbl.remove history header.number)
       entries
   in
-  let handle_reorg (current : Block.header) =
-    match ancestor current reorg_depth with
+  let handle_reorg ~start (current : Block.header) =
+    let common =
+      if Hashtbl.length history = 0 then None else ancestor current reorg_depth
+    in
+    match common with
     | Some common ->
         remove_after common.number;
         Z.succ common.number
     | None ->
         remove_after Z.minus_one;
-        if Z.compare current.number (Z.of_int reorg_depth) > 0 then
-          Z.sub current.number (Z.of_int reorg_depth)
-        else Z.zero
+        let fallback =
+          if Z.compare current.number (Z.of_int reorg_depth) > 0 then
+            Z.sub current.number (Z.of_int reorg_depth)
+          else Z.zero
+        in
+        Z.max start fallback
   in
   let resolve_limit () =
     match filter.Log.to_block with
@@ -324,12 +330,12 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         Result.map Option.some (resolve_number provider tag)
   in
   let limit = resolve_limit () in
-  let rec loop limit (next : Z.t) (last : Block.header option) =
+  let rec loop ~start limit (next : Z.t) (last : Block.header option) =
     let next = rewind next last in
     match Provider.request provider Rpc.Block_number with
     | Error _ ->
         wait ();
-        loop limit next last
+        loop ~start limit next last
     | Ok head -> (
         let reorg =
           match last with
@@ -349,13 +355,14 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         match reorg with
         | `Unknown ->
             wait ();
-            loop limit next last
+            loop ~start limit next last
         | `Reorg current -> (
             match fetch_by_number provider current.number with
             | Error _ ->
                 wait ();
-                loop limit next last
-            | Ok current -> loop limit (handle_reorg current) None)
+                loop ~start limit next last
+            | Ok current -> loop ~start limit (handle_reorg ~start current) None
+            )
         | `Ok -> (
             let after_limit =
               match limit with
@@ -368,7 +375,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
             if after_limit then ()
             else if Z.compare next to_ > 0 then (
               wait ();
-              loop limit next last)
+              loop ~start limit next last)
             else
               let last_of_poll =
                 Z.add next (Z.of_int (max_blocks_per_poll - 1))
@@ -385,7 +392,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
               match Provider.request provider (Rpc.Logs request_filter) with
               | Error _ ->
                   wait ();
-                  loop limit next last
+                  loop ~start limit next last
               | Ok logs -> (
                   let logs_by_block = Hashtbl.create 16 in
                   List.iter
@@ -436,13 +443,16 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                             emit_block (Z.add number Z.one) (Some header))
                   in
                   match emit_block next last with
-                  | `Reorg header -> loop limit (handle_reorg header) None
+                  | `Reorg header ->
+                      loop ~start limit (handle_reorg ~start header) None
                   | `Done (Some header) when Z.compare header.number next >= 0
                     ->
-                      loop limit (Z.add header.number Z.one) (Some header)
+                      loop ~start limit
+                        (Z.add header.number Z.one)
+                        (Some header)
                   | `Done _ ->
                       wait ();
-                      loop limit next last)))
+                      loop ~start limit next last)))
   in
   let resolve_start () =
     match filter.Log.from_block with
@@ -456,7 +466,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
   let initial_start = resolve_start () in
   let rec start_loop start_result limit_result =
     match (start_result, limit_result) with
-    | Ok start, Ok limit -> loop limit start None
+    | Ok start, Ok limit -> loop ~start limit start None
     | _ ->
         Eio.Time.sleep clock poll_interval_s;
         let start_result =
