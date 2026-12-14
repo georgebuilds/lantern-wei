@@ -440,11 +440,12 @@ let valid_name name =
   let length = String.length name in
   if length = 0 || length > 128 then false
   else
+    let valid_start = function 'a' .. 'z' | '0' .. '9' -> true | _ -> false in
     let allowed = function
       | 'a' .. 'z' | '0' .. '9' | '.' | '_' | ':' | '-' -> true
       | _ -> false
     in
-    allowed name.[0] && String.for_all allowed name
+    valid_start name.[0] && String.for_all allowed name
 
 let make ?(start_block = 0L) ?(range = 1_000) ?(poll_interval_s = 12)
     ?(finality = `Finalized) ?(queue = "default") ~name ~provider ~contract

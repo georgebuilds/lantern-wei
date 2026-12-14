@@ -902,6 +902,69 @@ let test_http_errors_redact_internals () =
             "nonce store secret is redacted" false
             (contains claim_err.body "redis-secret")))
 
+let test_deep_json_and_space_validation () =
+  Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
+      let store = make_store () in
+      let claim_nonce = memory_claim_store () in
+      (match
+         Siwe.create
+           ~now:(fun () -> Env_mock.now harness)
+           ~rate_limiter:harness.Env_mock.env.rate_limiter
+           ~client:(failing_client ()) ~accounts:(accounts store) ~claim_nonce
+           ~domain:"app.example.com extra" ~uri:"https://app.example.com/siwe"
+           ~chain_id:Z.one ()
+       with
+      | exception Invalid_argument _ -> ()
+      | _ -> Alcotest.fail "domain with spaces must be rejected");
+      (match
+         Siwe.create
+           ~now:(fun () -> Env_mock.now harness)
+           ~rate_limiter:harness.Env_mock.env.rate_limiter
+           ~client:(failing_client ()) ~accounts:(accounts store) ~claim_nonce
+           ~domain:"app.example.com" ~uri:"https://app.example.com/a b"
+           ~chain_id:Z.one ()
+       with
+      | exception Invalid_argument _ -> ()
+      | _ -> Alcotest.fail "uri with spaces must be rejected");
+      let siwe =
+        create_siwe harness ~client:(failing_client ())
+          ~accounts:(accounts store) ()
+      in
+      let seed_route =
+        Route.make ~name:"seed" ~group:Route.Group.Api ~meth:Route.Method.GET
+          ~access:Route.Auth.Public (Route.Path.s "seed")
+      in
+      let seed =
+        Router.public seed_route (fun (_ : Camavel.Env.t) () request ->
+            (match Session_store.Middleware.get_session request with
+            | Some session -> Session.put session ~key:"seed" "1"
+            | None -> ());
+            Response.text Camavel_http.Status.ok "ok")
+      in
+      let router =
+        Router.Api.dispatch ~env:harness.Env_mock.env
+          ~load_principal:(fun _ -> None)
+          (seed :: Siwe.routes siwe)
+      in
+      let handler =
+        Session_store.Middleware.wrap ~store:harness.Env_mock.env.sessions
+          ~clock:(clock harness) ~secure_cookies:false router
+      in
+      Eio.Switch.run (fun sw ->
+          let client = Test_client.make ~sw handler in
+          Test_client.assert_status 200 (Test_client.get client "/seed");
+          let deep_body = String.make 50_000 '[' in
+          let response =
+            Test_client.request client ~with_csrf:true
+              ~headers:[ ("content-type", "application/json") ]
+              ~body:deep_body Route.Method.POST "/siwe/verify"
+          in
+          Alcotest.(check int)
+            "deeply nested JSON body returns 400" 400 response.status;
+          Alcotest.(check bool)
+            "deeply nested JSON body returns invalid_body" true
+            (contains response.body "invalid_body")))
+
 let () =
   Alcotest.run "wei_camavel_siwe"
     [
@@ -933,6 +996,8 @@ let () =
             test_scheme_verification;
           Alcotest.test_case "HTTP errors redact internals" `Quick
             test_http_errors_redact_internals;
+          Alcotest.test_case "deep JSON and whitespace validation" `Quick
+            test_deep_json_and_space_validation;
         ]
         @ Db_harness.dual_dialect_cases ~migrations_dir:"fixtures/siwe_sessions"
             "database store replay" (fun _dialect pool ->

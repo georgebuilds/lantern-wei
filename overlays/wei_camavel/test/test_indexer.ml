@@ -334,6 +334,22 @@ let test_int64_block_bounds pool =
         "the indexer cursor reached Int64.max_int" message
   | Ok () -> Alcotest.fail "cursor past Int64.max_int must return Error"
 
+let test_invalid_indexer_names () =
+  let chain = Fake_chain.create () in
+  let provider = make_provider chain in
+  List.iter
+    (fun bad_name ->
+      match
+        Indexer.make ~name:bad_name ~provider ~contract:token
+          ~event:(module Transfer)
+          ~on_event:(fun _tx _log _event -> ())
+          ~on_revert:(fun _tx _reverted -> ())
+          ()
+      with
+      | exception Invalid_argument _ -> ()
+      | _ -> Alcotest.failf "indexer name %S should have been rejected" bad_name)
+    [ ".leading-dot"; "_leading-underscore"; "-leading-dash"; ":leading-colon" ]
+
 let () =
   Alcotest.run "wei_camavel_indexer"
     [
@@ -341,6 +357,8 @@ let () =
         [
           Alcotest.test_case "lazy query registration" `Quick
             test_lazy_query_registry;
+          Alcotest.test_case "invalid indexer names" `Quick
+            test_invalid_indexer_names;
         ] );
       ( "indexer",
         Db_harness.dual_dialect_cases ~migrations_dir "exactly once and restart"
