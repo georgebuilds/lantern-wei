@@ -305,13 +305,15 @@ let validate_fee_relation max_priority max_fee =
   if U256.compare max_priority max_fee > 0 then Error Priority_fee_above_max_fee
   else Ok ()
 
+let max_legacy_chain_id = Z.sub (Z.shift_left Z.one 255) (Z.of_int 19)
+
 let validate_legacy_chain_id = function
   | None -> Ok ()
   | Some chain_id ->
       let* () = validate_chain_id chain_id in
-      (* 2 * chain_id + 36 must fit in a uint256 v value. 2^255 leaves ample
-         room and is far above every assigned chain id. *)
-      if Z.compare (U256.to_z chain_id) (Z.shift_left Z.one 255) >= 0 then
+      (* 2 * chain_id + 36 must fit in a uint256 v value (<= 2^256 - 1), so
+         chain_id <= 2^255 - 19. *)
+      if Z.compare (U256.to_z chain_id) max_legacy_chain_id > 0 then
         Error Chain_id_too_large
       else Ok ()
 

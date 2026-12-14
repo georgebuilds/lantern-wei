@@ -242,9 +242,50 @@ let test_validation () =
         authorization_list = [ high_authorization ];
       }
   in
-  match Transaction.validate with_high_authorization with
+  (match Transaction.validate with_high_authorization with
   | Error Transaction.High_s -> ()
-  | _ -> Alcotest.fail "high-s authorization was accepted"
+  | _ -> Alcotest.fail "high-s authorization was accepted");
+  (* Legacy EIP-155 v = 2 * chain_id + 35/36 must fit in uint256. *)
+  let max_legacy_chain =
+    U256.of_z (Z.sub (Z.shift_left Z.one 255) (Z.of_int 19)) |> Result.get_ok
+  in
+  let overflow_legacy_chain =
+    U256.of_z (Z.sub (Z.shift_left Z.one 255) (Z.of_int 18)) |> Result.get_ok
+  in
+  let make_legacy chain_id =
+    Transaction.Legacy
+      {
+        chain_id = Some chain_id;
+        nonce = U256.zero;
+        gas_price = U256.one;
+        gas = u256 "21000";
+        to_ = Some (address "0x000000000000000000000000000000000000dead");
+        value = U256.zero;
+        data = "";
+      }
+  in
+  (match Transaction.validate (make_legacy overflow_legacy_chain) with
+  | Error Transaction.Chain_id_too_large -> ()
+  | _ -> Alcotest.fail "legacy chain_id = 2^255 - 18 should fail validation");
+  let boundary_tx = make_legacy max_legacy_chain in
+  let boundary_sig =
+    Signature.of_r_s ~r:U256.one ~s:U256.one ~parity:Signature.Odd
+    |> Result.get_ok
+  in
+  match Transaction.sign_with boundary_tx boundary_sig with
+  | Error error ->
+      Alcotest.failf "max legacy chain_id should sign: %a" Transaction.pp_error
+        error
+  | Ok signed -> (
+      let encoded = Transaction.encode signed in
+      match Transaction.decode encoded with
+      | Ok decoded ->
+          Alcotest.(check bool)
+            "max legacy chain_id roundtrips" true
+            (Transaction.equal_signed signed decoded)
+      | Error error ->
+          Alcotest.failf "max legacy chain_id failed roundtrip: %a"
+            Transaction.pp_error error)
 
 let test_4844 () =
   let vector =

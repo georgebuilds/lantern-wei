@@ -258,10 +258,65 @@ let test_events () =
     "0x000000000000000000000000cd2a3d9f938e13cd947ec05abc7fe734df8dd826"
     (Hash.to_hex topic);
   let text = "Hello, world!" in
-  let expected = Keccak.hash (encode_ok Abi.string text) |> Hash.to_hex in
+  (* Exact Solidity 0.8.39 indexed event topic hashes (keccak256 of raw bytes
+     for string/bytes, and keccak256 of in-place padded elements for arrays and
+     structs). *)
   Alcotest.(check string)
-    "indexed string" expected
-    (Abi.indexed_topic Abi.string text |> Result.get_ok |> Hash.to_hex)
+    "indexed string"
+    "0xb6e16d27ac5ab427a7f68900ac5559ce272dc6c37c82b3e052246c82244c50e4"
+    (Abi.indexed_topic Abi.string text |> Result.get_ok |> Hash.to_hex);
+  Alcotest.(check string)
+    "indexed bytes"
+    "0xf1885eda54b7a053318cd41e2093220dab15d65381b1157a3633a83bfd5c9239"
+    (Abi.indexed_topic Abi.bytes "\x01\x02\x03" |> Result.get_ok |> Hash.to_hex);
+  Alcotest.(check string)
+    "indexed uint256[]"
+    "0xe90b7bceb6e7df5418fb78d8ee546e97c83a08bbccc01a0644d599ccd2a7c2e0"
+    (Abi.indexed_topic (Abi.Array Abi.uint256) [ U256.one; u256 "2" ]
+    |> Result.get_ok |> Hash.to_hex);
+  Alcotest.(check string)
+    "indexed uint8[2]"
+    "0xe90b7bceb6e7df5418fb78d8ee546e97c83a08bbccc01a0644d599ccd2a7c2e0"
+    (Abi.indexed_topic (Abi.Fixed_array (2, Abi.Uint_small 8)) [ 1; 2 ]
+    |> Result.get_ok |> Hash.to_hex);
+  Alcotest.(check string)
+    "indexed string[]"
+    "0x6a5ed7b6fd2ec5d4de0694124086789da213c1211a5ceb81dc386eedb53b36fd"
+    (Abi.indexed_topic (Abi.Array Abi.string) [ "hi"; "yo" ]
+    |> Result.get_ok |> Hash.to_hex);
+  Alcotest.(check string)
+    "indexed empty array"
+    "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+    (Abi.indexed_topic (Abi.Array Abi.uint256) []
+    |> Result.get_ok |> Hash.to_hex);
+  Alcotest.(check string)
+    "indexed int8[]"
+    "0x38b5b2ceac7637132d27514ffcf440b705287635075af7b8bd5adcaa6a4cc5bb"
+    (Abi.indexed_topic (Abi.Array (Abi.Int_small 8)) [ -1; 2 ]
+    |> Result.get_ok |> Hash.to_hex);
+  let struct_ty = Abi.tuple3 Abi.uint256 Abi.string (Abi.Fixed_bytes 3) in
+  Alcotest.(check string)
+    "indexed struct"
+    "0x912a48bc7f13aa29876eaf3cd765ca31290cf7fd4789d1f2f0b05436e6a87315"
+    (Abi.indexed_topic struct_ty (u256 "42", "hi", "\xaa\xbb\xcc")
+    |> Result.get_ok |> Hash.to_hex);
+  let nested_ty = Abi.tuple2 struct_ty (Abi.Array (Abi.Uint_small 8)) in
+  Alcotest.(check string)
+    "indexed nested struct"
+    "0xfdd55f7f152e0c5b478dc1cedb1e973f24ad962f4756610ff0205730df6555e5"
+    (Abi.indexed_topic nested_ty ((u256 "42", "hi", "\xaa\xbb\xcc"), [ 7; 8 ])
+    |> Result.get_ok |> Hash.to_hex);
+  let empty_str_struct = Abi.tuple2 Abi.string Abi.uint256 in
+  Alcotest.(check string)
+    "indexed struct with empty string"
+    "0xb10e2d527612073b26eecdfd717e6a320cf44b4afac2b0732d9fcbe2b7fa0cf6"
+    (Abi.indexed_topic empty_str_struct ("", U256.one)
+    |> Result.get_ok |> Hash.to_hex);
+  Alcotest.(check string)
+    "indexed struct with 33-byte string"
+    "0x9a54e33be58544d2daacf8b7e5bb1a5d359c31f9568694192727aa161923f3c3"
+    (Abi.indexed_topic empty_str_struct (String.make 33 'a', U256.one)
+    |> Result.get_ok |> Hash.to_hex)
 
 let test_reverts () =
   let check expected data =
@@ -292,20 +347,38 @@ let test_reverts () =
     (Abi.error_selector ^ "bad")
 
 let test_encode_call () =
-  let calldata =
-    Abi.encode_call
-      ~selector:(Abi.selector "transfer" Abi.[ address; uint256 ])
-      Abi.[ address; uint256 ]
-      (address "0x000000000000000000000000000000000000dead")
-      (u256 "1")
-    |> Result.get_ok
-  in
+  let selector = Abi.selector "transfer" Abi.[ address; uint256 ] in
+  let encode_transfer = Abi.encode_call ~selector Abi.[ address; uint256 ] in
+  let dead = address "0x000000000000000000000000000000000000dead" in
+  let beef = address "0x000000000000000000000000000000000000beef" in
+  let first = encode_transfer dead (u256 "1") |> Result.get_ok in
+  let second = encode_transfer beef (u256 "2") |> Result.get_ok in
   Alcotest.(check string)
     "transfer calldata"
     ("0xa9059cbb"
    ^ "000000000000000000000000000000000000000000000000000000000000dead"
    ^ "0000000000000000000000000000000000000000000000000000000000000001")
-    (Hex.encode calldata)
+    (Hex.encode first);
+  Alcotest.(check string)
+    "reused partially applied encode_call produces clean calldata"
+    ("0xa9059cbb"
+   ^ "000000000000000000000000000000000000000000000000000000000000beef"
+   ^ "0000000000000000000000000000000000000000000000000000000000000002")
+    (Hex.encode second);
+  let encode_to_dead = encode_transfer dead in
+  let third = encode_to_dead (u256 "1") |> Result.get_ok in
+  Alcotest.(check string)
+    "nested partial application matches" (Hex.encode first) (Hex.encode third);
+  let encode_u8 = Abi.encode_args Abi.[ Uint_small 8; uint256 ] in
+  (match encode_u8 256 U256.one with
+  | Error (Abi.Integer_out_of_range { bits = 8; _ }) -> ()
+  | _ -> Alcotest.fail "overflow in first call should fail");
+  match encode_u8 7 U256.one with
+  | Ok bytes ->
+      Alcotest.(check int)
+        "second call recovers after error" 64 (String.length bytes)
+  | Error error ->
+      Alcotest.failf "reused encoder latched prior error: %a" Abi.pp_error error
 
 let test_decode_tuple () =
   let pair =
@@ -324,6 +397,41 @@ let test_decode_tuple () =
   | Ok (value, count) ->
       Alcotest.(check string) "tuple bytes" "hello" value;
       Alcotest.(check string) "tuple uint" "5" (U256.to_string count));
+  let bad_witness =
+    Abi.tuple "Bad" Abi.(Cons (field "" (Array (Uint 7)) Fun.id, Nil)) Fun.id
+  in
+  let empty_array_data =
+    Abi.encode_args Abi.[ Array uint256 ] [] |> Result.get_ok
+  in
+  (match Abi.decode_tuple bad_witness empty_array_data with
+  | Error (Abi.Invalid_bits 7) -> ()
+  | Ok _ -> Alcotest.fail "decode_tuple accepted invalid nested witness"
+  | Error error ->
+      Alcotest.failf "unexpected error for invalid witness: %a" Abi.pp_error
+        error);
+  let fixed_data =
+    Abi.encode
+      (Abi.Fixed_array (3, Abi.uint256))
+      [ U256.one; u256 "2"; u256 "3" ]
+    |> Result.get_ok
+  in
+  (match
+     Abi.decode
+       ~limits:{ Abi.default_limits with max_array_length = 2 }
+       (Abi.Fixed_array (3, Abi.uint256))
+       fixed_data
+   with
+  | Error Abi.Too_many_items -> ()
+  | _ -> Alcotest.fail "Fixed_array ignored limits.max_array_length");
+  let empty_record = Abi.tuple "Empty" Abi.Nil () in
+  (match
+     Abi.decode
+       ~limits:{ Abi.default_limits with max_array_length = 2 }
+       (Abi.Fixed_array (5, empty_record))
+       ""
+   with
+  | Error Abi.Too_many_items -> ()
+  | _ -> Alcotest.fail "zero-size Fixed_array ignored limits.max_array_length");
   Alcotest.check_raises "a non-tuple witness is rejected"
     (Invalid_argument "Abi.decode_tuple: not a record witness") (fun () ->
       ignore (Abi.decode_tuple Abi.uint256 ""))

@@ -46,7 +46,8 @@ The following are rejected while decoding or during `validate`:
 
 - nonces at or above `2^64 - 1`, because EIP-2681 caps an account nonce and a
   transaction at the cap could not be executed; gas limits at or above `2^64`;
-- a zero chain id, and a legacy EIP-155 chain id of `2^255` or more;
+- a zero chain id, and a legacy EIP-155 chain id above `2^255 - 19` (so
+  `2 * chain_id + 36` always fits in a 256-bit `v`);
 - a max priority fee above the max fee;
 - a type-3 transaction without a destination, without blob versioned hashes, or
   with a hash whose first byte is not the KZG version `0x01`;
