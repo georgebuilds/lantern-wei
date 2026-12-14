@@ -1,70 +1,75 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>wei — pure Ethereum for OCaml</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wei · Typed Ethereum for OCaml · George Builds</title>
     <meta
       name="description"
-      content="wei is the pure Ethereum core for OCaml: exact integers, EIP-55 addresses, Keccak, RLP, secp256k1, typed ABI, transactions, EIP-191/712, SIWE, RPC codecs, and Multicall3. The Eio provider is in review. No IO and no Eio in the core."
+      content="Typed Ethereum for OCaml. Four unidirectional packages: pure wei core, wei_eio HTTP and WebSocket provider with reorg-aware watchers, wei_ppx bindgen, and the optional wei_camavel overlay."
     />
     <meta name="author" content="George Fernandez" />
     <meta
       name="keywords"
-      content="wei, OCaml Ethereum, Ethereum OCaml, U256, I256, EIP-55, Keccak-256, RLP, secp256k1, typed ABI, EIP-1559, EIP-4844, EIP-7702, EIP-191, EIP-712, SIWE, Camavel, lantern, georgebuilds"
+      content="wei, lantern-wei, lantern, OCaml Ethereum, Ethereum OCaml, U256, I256, EIP-55, Keccak-256, RLP, secp256k1, typed ABI, EIP-1559, EIP-4844, EIP-7702, EIP-1898, EIP-191, EIP-712, SIWE, Eio, Camavel, georgebuilds"
     />
     <meta name="robots" content="index, follow, max-image-preview:large" />
-    <meta name="theme-color" content="#0a0f24" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#f8f5ed" />
+    <meta name="color-scheme" content="light" />
     <link rel="canonical" href="https://georgebuilds.github.io/lantern-wei/" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://georgebuilds.github.io/lantern-wei/" />
-    <meta property="og:title" content="wei — pure Ethereum for OCaml" />
+    <meta property="og:title" content="Wei · Typed Ethereum for OCaml" />
     <meta
       property="og:description"
-      content="Exact integers, EIP-55 addresses, Keccak, RLP, and secp256k1 in a pure OCaml core. Typed ABI, transactions, EIP-191/712, SIWE, and RPC codecs. The Eio provider is in review. No IO, no Eio."
+      content="Four unidirectional OCaml packages for Ethereum backends: pure wei core, wei_eio provider and watchers, wei_ppx bindgen, and the optional wei_camavel overlay."
     />
-    <meta property="og:site_name" content="wei · georgebuilds" />
+    <meta property="og:site_name" content="George Builds / Lantern / Wei" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:image" content="https://georgebuilds.github.io/lantern-wei/og.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="wei — the pure Ethereum core for OCaml" />
+    <meta
+      property="og:image:alt"
+      content="Wei: Typed Ethereum for OCaml, part of the Lantern family from George Builds."
+    />
 
     <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="wei — pure Ethereum for OCaml" />
+    <meta name="twitter:title" content="Wei · Typed Ethereum for OCaml" />
     <meta
       name="twitter:description"
-      content="Exact integers, EIP-55 addresses, Keccak, RLP, and secp256k1 in a pure OCaml core. Typed ABI, transactions, EIP-191/712, and SIWE in review."
+      content="Four unidirectional OCaml packages for Ethereum backends: pure wei core, wei_eio provider and watchers, wei_ppx bindgen, and the optional wei_camavel overlay."
     />
     <meta name="twitter:image" content="https://georgebuilds.github.io/lantern-wei/og.png" />
-    <meta name="twitter:image:alt" content="wei — the pure Ethereum core for OCaml" />
+    <meta
+      name="twitter:image:alt"
+      content="Wei: Typed Ethereum for OCaml, part of the Lantern family from George Builds."
+    />
 
-    <!-- rel=me back to the umbrella site (entity verification) -->
-    <link rel="me" href="https://georgebuilds.github.io/" />
-    <link rel="author" href="https://georgebuilds.github.io/" />
+    <link rel="me" href="https://georgebuilds.com/" />
+    <link rel="author" href="https://georgebuilds.com/" />
 
-    <!-- structured data: SoftwareApplication + creator linked to the main Person record -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "wei",
+        "@type": "SoftwareSourceCode",
+        "name": "Wei",
         "alternateName": "lantern-wei",
         "url": "https://georgebuilds.github.io/lantern-wei/",
-        "applicationCategory": "DeveloperApplication",
+        "programmingLanguage": "OCaml",
         "operatingSystem": "macOS, Linux",
-        "description": "Pure Ethereum core for OCaml: exact integers, EIP-55 addresses, Keccak, RLP, secp256k1, and, in review, typed ABI, transactions, EIP-191/712, and SIWE.",
-        "license": "https://opensource.org/licenses/MIT",
+        "description": "Typed Ethereum for OCaml: pure wei core, wei_eio HTTP and WebSocket provider with reorg-aware watchers, wei_ppx bindgen, and the optional wei_camavel overlay.",
+        "license": "https://github.com/georgebuilds/lantern-wei/blob/main/LICENSE",
         "codeRepository": "https://github.com/georgebuilds/lantern-wei",
         "image": "https://georgebuilds.github.io/lantern-wei/og.png",
         "creator": {
           "@type": "Person",
           "name": "George Fernandez",
-          "url": "https://georgebuilds.github.io/",
+          "url": "https://georgebuilds.com/",
           "sameAs": [
             "https://github.com/georgebuilds",
             "https://www.linkedin.com/in/georgebuilds",
@@ -75,2474 +80,668 @@
     </script>
 
     <!-- Favicons -->
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
-    <link rel="mask-icon" href="favicon.svg" color="#d4a24c" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="mask-icon" href="./favicon.svg" color="#0a0f24" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap"
       rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=Geist:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap"
     />
-    <style>
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
-      :root {
-        --sky-0: #050715;
-        --sky-1: #0a0f24;
-        --sky-2: #131a36;
-        --horizon: #1a1714;
-        --bone: #efe7d7;
-        --muted: #98907f;
-        --soft: #7e7769;
-        --accent: #d4a24c;
-        --accent-soft: rgba(212, 162, 76, 0.16);
-        --accent-line: rgba(212, 162, 76, 0.34);
-        --accent-strong: rgba(212, 162, 76, 0.56);
-        --green: #6fbf73;
-        --green-glow: rgba(111, 191, 115, 0.5);
-        --teal: #66b8ab;
-        --frame: rgba(239, 231, 215, 0.08);
-        --frame-strong: rgba(239, 231, 215, 0.18);
-        --panel-bg: rgba(5, 7, 21, 0.68);
-        --danger: #e0a86a;
-      }
-
-      html {
-        scroll-behavior: smooth;
-      }
-
-      html,
-      body {
-        width: 100%;
-        min-height: 100%;
-        font-family: 'JetBrains Mono', 'Fira Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-        background: var(--sky-0);
-        color: var(--bone);
-        -webkit-font-smoothing: antialiased;
-        text-rendering: optimizeLegibility;
-      }
-
-      body {
-        position: relative;
-        min-height: 100vh;
-        min-height: 100dvh;
-        overflow-x: hidden;
-        background:
-          radial-gradient(ellipse 130% 55% at 50% 108%, var(--horizon) 0%, transparent 55%),
-          radial-gradient(ellipse 70% 45% at 80% 18%, rgba(64, 80, 160, 0.18), transparent 60%),
-          radial-gradient(ellipse 60% 40% at 18% 28%, rgba(140, 100, 180, 0.12), transparent 60%),
-          radial-gradient(ellipse 140% 90% at 50% -20%, var(--sky-2) 0%, var(--sky-1) 38%, var(--sky-0) 100%);
-      }
-
-      /* subtle film grain */
-      body::before {
-        content: '';
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 1;
-        background-image:
-          radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.012) 1px, transparent 1.5px),
-          radial-gradient(circle at 25% 75%, rgba(255, 255, 255, 0.012) 1px, transparent 1.5px);
-        background-size: 3px 3px, 5px 5px;
-        background-position: 0 0, 1px 2px;
-        mix-blend-mode: screen;
-        opacity: 0.6;
-      }
-
-      .stars {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
-        z-index: 1;
-      }
-      @keyframes twinkle {
-        0%,
-        100% {
-          opacity: var(--o, 0.7);
-        }
-        50% {
-          opacity: calc(var(--o, 0.7) * 0.25);
-        }
-      }
-      .stars circle {
-        animation: twinkle var(--d, 4s) ease-in-out infinite;
-        animation-delay: var(--delay, 0s);
-      }
-
-      /* shooting stars */
-      .shoot {
-        position: fixed;
-        top: 16%;
-        left: -12%;
-        width: 140px;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, rgba(239, 231, 215, 0.85), transparent);
-        transform: rotate(15deg);
-        opacity: 0;
-        z-index: 1;
-        pointer-events: none;
-        animation: shoot 11s ease-in 4s infinite;
-      }
-      .shoot.b {
-        top: 9%;
-        width: 100px;
-        animation-duration: 17s;
-        animation-delay: 13s;
-        transform: rotate(8deg);
-      }
-      @keyframes shoot {
-        0% {
-          transform: translate(0, 0) rotate(15deg);
-          opacity: 0;
-        }
-        4% {
-          opacity: 0.9;
-        }
-        12%,
-        100% {
-          transform: translate(60vw, 18vh) rotate(15deg);
-          opacity: 0;
-        }
-      }
-
-      .skip {
-        position: fixed;
-        top: 10px;
-        left: 10px;
-        z-index: 20;
-        padding: 9px 12px;
-        border: 1px solid var(--accent);
-        border-radius: 6px;
-        background: var(--sky-1);
-        color: var(--bone);
-        font-size: 12px;
-        text-decoration: none;
-        transform: translateY(-160%);
-        transition: transform 0.15s ease;
-      }
-      .skip:focus {
-        transform: translateY(0);
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-      }
-
-      /* ===== Stage & Header ===== */
-      .stage {
-        position: relative;
-        z-index: 3;
-        display: flex;
-        flex-direction: column;
-        min-height: 100vh;
-        min-height: 100dvh;
-        max-width: 1280px;
-        margin: 0 auto;
-        padding: clamp(16px, 2.8vh, 34px) clamp(16px, 3.6vw, 48px);
-        gap: clamp(14px, 2.2vh, 24px);
-      }
-
-      .top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px 16px;
-        flex-wrap: wrap;
-      }
-
-      .brand {
-        display: inline-flex;
-        align-items: baseline;
-        gap: 10px;
-        font-weight: 700;
-        font-size: clamp(19px, 2.4vh, 24px);
-        letter-spacing: -0.02em;
-        line-height: 1;
-      }
-      .brand .glyph {
-        color: var(--accent);
-        text-shadow: 0 0 10px rgba(212, 162, 76, 0.45);
-      }
-
-      /* "gb / wei" prefix — gb expands smoothly to georgebuilds on hover/focus */
-      .gb-link {
-        display: inline-flex;
-        align-items: baseline;
-        text-decoration: none;
-        color: var(--muted);
-        transition: color 0.25s ease;
-        outline: none;
-      }
-      .gb-link:hover,
-      .gb-link:focus-visible {
-        color: var(--bone);
-      }
-      .gb-link:focus-visible {
-        text-decoration: underline;
-        text-decoration-color: var(--accent);
-        text-underline-offset: 4px;
-      }
-      .gb-abbr,
-      .gb-full {
-        display: inline-block;
-        clip-path: inset(-1em 0);
-        white-space: nowrap;
-        max-width: 0;
-        opacity: 0;
-        transition:
-          max-width 0.42s cubic-bezier(0.22, 0.9, 0.25, 1),
-          opacity 0.25s ease;
-      }
-      .gb-abbr {
-        max-width: 4ch;
-        opacity: 1;
-      }
-      .gb-link:hover .gb-abbr,
-      .gb-link:focus-visible .gb-abbr {
-        max-width: 0;
-        opacity: 0;
-      }
-      .gb-link:hover .gb-full,
-      .gb-link:focus-visible .gb-full {
-        max-width: 14ch;
-        opacity: 1;
-        transition-delay: 0.04s;
-      }
-      .brand-sep {
-        color: var(--soft);
-        margin: 0 0.15em;
-        user-select: none;
-      }
-      .brand-tag {
-        color: var(--soft);
-        font-size: 10px;
-        font-weight: 400;
-        letter-spacing: 0.2em;
-        text-transform: uppercase;
-        padding: 3px 8px;
-        border: 1px solid var(--frame);
-        border-radius: 4px;
-        white-space: nowrap;
-      }
-
-      .links {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        flex-wrap: wrap;
-      }
-      .link {
-        color: var(--muted);
-        text-decoration: none;
-        font-size: 12px;
-        padding: 6px 10px;
-        border-radius: 6px;
-        transition:
-          color 0.15s,
-          background 0.15s;
-        white-space: nowrap;
-      }
-      .link::before {
-        content: '> ';
-        color: var(--soft);
-      }
-      .link:hover,
-      .link:focus-visible {
-        color: var(--bone);
-        background: var(--frame);
-        outline: none;
-      }
-      .link:hover::before,
-      .link:focus-visible::before {
-        color: var(--accent);
-      }
-
-      /* ===== Two-Column Hero ===== */
-      .center {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
-        gap: clamp(22px, 3.2vw, 48px);
-        align-items: center;
-        padding: clamp(18px, 4vh, 52px) 0 clamp(10px, 2vh, 24px);
-      }
-
-      .pitch {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: clamp(14px, 2vh, 22px);
-        min-width: 0;
-      }
-
-      .badge {
-        font-size: 10.5px;
-        color: var(--accent);
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        padding: 5px 13px;
-        border: 1px solid var(--accent-line);
-        border-radius: 99px;
-        background: var(--accent-soft);
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        max-width: 100%;
-      }
-      .badge::before {
-        content: '';
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: var(--accent);
-        box-shadow: 0 0 8px var(--accent);
-        flex: 0 0 auto;
-      }
-
-      h1.headline {
-        font-size: clamp(25px, 3.8vw, 42px);
-        font-weight: 700;
-        line-height: 1.12;
-        letter-spacing: -0.025em;
-        color: var(--bone);
-        max-width: 22ch;
-      }
-      h1.headline em {
-        font-style: normal;
-        color: var(--accent);
-      }
-
-      .lede {
-        font-size: clamp(12.5px, 1.55vh, 14.5px);
-        color: var(--muted);
-        max-width: 58ch;
-        line-height: 1.65;
-      }
-      .lede strong {
-        color: var(--bone);
-        font-weight: 600;
-      }
-      .lede code {
-        font-family: inherit;
-        color: var(--bone);
-        background: rgba(239, 231, 215, 0.06);
-        border: 1px solid var(--frame);
-        padding: 1px 5px;
-        border-radius: 4px;
-        font-size: 0.92em;
-      }
-
-      /* ===== Install Terminal ===== */
-      .install-wrap {
-        width: 100%;
-        max-width: 590px;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-
-      .terminal {
-        width: 100%;
-        background: var(--panel-bg);
-        border: 1px solid var(--frame-strong);
-        border-radius: 10px;
-        overflow: hidden;
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        text-align: left;
-        box-shadow:
-          0 1px 0 rgba(255, 255, 255, 0.04) inset,
-          0 24px 60px -28px rgba(0, 0, 0, 0.8);
-      }
-
-      .terminal-bar {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 8px 13px;
-        border-bottom: 1px solid var(--frame);
-        background: rgba(0, 0, 0, 0.3);
-        min-width: 0;
-      }
-      .terminal-bar .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: rgba(239, 231, 215, 0.16);
-        flex: 0 0 auto;
-      }
-      .terminal-bar .label {
-        margin-left: 8px;
-        font-size: 10px;
-        color: var(--soft);
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .tool-toggle {
-        margin-left: auto;
-        display: inline-flex;
-        border: 1px solid var(--frame);
-        border-radius: 5px;
-        overflow: hidden;
-        font-size: 10px;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        flex: 0 0 auto;
-      }
-      .tool-toggle button {
-        padding: 4px 10px;
-        background: transparent;
-        border: 0;
-        border-left: 1px solid var(--frame);
-        color: var(--muted);
-        font: inherit;
-        cursor: pointer;
-        transition:
-          color 0.12s,
-          background 0.12s;
-      }
-      .tool-toggle button:first-child {
-        border-left: 0;
-      }
-      .tool-toggle button[aria-selected='true'] {
-        background: var(--accent-soft);
-        color: var(--accent);
-      }
-      .tool-toggle button:hover:not([aria-selected='true']) {
-        color: var(--bone);
-        background: var(--frame);
-      }
-      .tool-toggle button:focus-visible {
-        outline: 1px solid var(--accent);
-        outline-offset: -1px;
-      }
-
-      .terminal-body {
-        padding: 13px 14px;
-        font-size: clamp(11.5px, 1.5vh, 13px);
-        line-height: 1.5;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-width: 0;
-      }
-      .cmd-scroll {
-        flex: 1 1 auto;
-        min-width: 0;
-        overflow-x: auto;
-        white-space: nowrap;
-        scrollbar-width: thin;
-        scrollbar-color: var(--frame-strong) transparent;
-        padding-bottom: 2px;
-      }
-      .cmd-scroll::-webkit-scrollbar {
-        height: 4px;
-      }
-      .cmd-scroll::-webkit-scrollbar-thumb {
-        background: var(--frame-strong);
-        border-radius: 2px;
-      }
-      .prompt {
-        color: var(--accent);
-        flex: 0 0 auto;
-        user-select: none;
-      }
-      .cmd {
-        color: var(--bone);
-        font-family: inherit;
-      }
-      @keyframes cmd-swap {
-        0% {
-          opacity: 0.4;
-          transform: translateX(-3px);
-        }
-        100% {
-          opacity: 1;
-          transform: translateX(0);
-        }
-      }
-      .cmd.swapping {
-        animation: cmd-swap 180ms cubic-bezier(0.22, 0.9, 0.25, 1);
-      }
-
-      .copy {
-        margin-left: auto;
-        color: var(--muted);
-        border: 1px solid var(--frame-strong);
-        background: rgba(239, 231, 215, 0.03);
-        cursor: pointer;
-        font: inherit;
-        font-size: 10px;
-        padding: 5px 9px;
-        border-radius: 5px;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        flex: 0 0 auto;
-        transition:
-          color 0.12s,
-          background 0.12s,
-          border-color 0.12s;
-      }
-      .copy:hover {
-        color: var(--bone);
-        background: var(--frame);
-        border-color: rgba(239, 231, 215, 0.28);
-      }
-      .copy:focus-visible {
-        outline: 1px solid var(--accent);
-        outline-offset: 2px;
-      }
-      .copy.copied {
-        color: var(--accent);
-        border-color: var(--accent-line);
-        background: var(--accent-soft);
-      }
-
-      .install-note {
-        font-size: 11px;
-        color: var(--soft);
-        line-height: 1.6;
-        padding: 0 2px;
-      }
-      .install-note code {
-        font-family: inherit;
-        color: var(--muted);
-      }
-      .install-note .dot-sep {
-        color: var(--accent);
-        margin: 0 5px;
-      }
-
-      /* ===== Capabilities Grid ===== */
-      .ticks {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px 18px;
-        font-size: 11.5px;
-        color: var(--bone);
-        width: 100%;
-        max-width: 590px;
-        list-style: none;
-      }
-      .tick {
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
-        line-height: 1.48;
-      }
-      .tick::before {
-        content: '◦';
-        color: var(--accent);
-        font-size: 14px;
-        line-height: 1.25;
-        flex: 0 0 auto;
-      }
-      .tick span {
-        color: var(--muted);
-      }
-      .tick strong {
-        color: var(--bone);
-        font-weight: 600;
-      }
-      .tick code {
-        font-family: inherit;
-        color: var(--bone);
-        font-size: 0.95em;
-        white-space: nowrap;
-      }
-
-      /* ===== Right Column: interface specimen ===== */
-      .specimen-wrap {
-        min-width: 0;
-        width: 100%;
-      }
-
-      .specimen {
-        position: relative;
-        background: var(--panel-bg);
-        border: 1px solid var(--frame-strong);
-        border-radius: 10px;
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        overflow: hidden;
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.04),
-          0 26px 64px -28px rgba(0, 0, 0, 0.85);
-        display: flex;
-        flex-direction: column;
-      }
-
-      .bracket {
-        position: absolute;
-        width: 12px;
-        height: 12px;
-        pointer-events: none;
-        z-index: 4;
-      }
-      .bracket.tl {
-        top: 0;
-        left: 0;
-        border-top: 2px solid var(--accent-strong);
-        border-left: 2px solid var(--accent-strong);
-        border-top-left-radius: 10px;
-      }
-      .bracket.tr {
-        top: 0;
-        right: 0;
-        border-top: 2px solid var(--accent-strong);
-        border-right: 2px solid var(--accent-strong);
-        border-top-right-radius: 10px;
-      }
-      .bracket.bl {
-        bottom: 0;
-        left: 0;
-        border-bottom: 2px solid var(--accent-strong);
-        border-left: 2px solid var(--accent-strong);
-        border-bottom-left-radius: 10px;
-      }
-      .bracket.br {
-        bottom: 0;
-        right: 0;
-        border-bottom: 2px solid var(--accent-strong);
-        border-right: 2px solid var(--accent-strong);
-        border-bottom-right-radius: 10px;
-      }
-
-      .specimen-meta {
-        margin-left: auto;
-        font-size: 9.5px;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: #a9dca8;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 2px 8px;
-        border-radius: 4px;
-        border: 1px solid rgba(111, 191, 115, 0.25);
-        background: rgba(111, 191, 115, 0.08);
-        white-space: nowrap;
-      }
-      .specimen-meta .ok-dot {
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: var(--green);
-        box-shadow: 0 0 6px var(--green-glow);
-      }
-
-      .spec-tabs {
-        display: flex;
-        align-items: stretch;
-        gap: 2px;
-        padding: 6px 10px 0;
-        border-bottom: 1px solid var(--frame);
-        background: rgba(0, 0, 0, 0.2);
-        overflow-x: auto;
-        scrollbar-width: none;
-      }
-      .spec-tabs::-webkit-scrollbar {
-        display: none;
-      }
-
-      .spec-tab {
-        appearance: none;
-        background: transparent;
-        border: 1px solid transparent;
-        border-bottom: 0;
-        border-radius: 6px 6px 0 0;
-        padding: 7px 11px 8px;
-        font: inherit;
-        font-size: 11px;
-        color: var(--muted);
-        cursor: pointer;
-        white-space: nowrap;
-        position: relative;
-        transition:
-          color 0.14s,
-          background 0.14s,
-          border-color 0.14s;
-      }
-      .spec-tab:hover {
-        color: var(--bone);
-        background: rgba(239, 231, 215, 0.04);
-      }
-      .spec-tab:focus-visible {
-        outline: 1px solid var(--accent);
-        outline-offset: -2px;
-      }
-      .spec-tab[aria-selected='true'] {
-        color: var(--accent);
-        background: rgba(5, 7, 21, 0.85);
-        border-color: var(--frame-strong);
-      }
-      .spec-tab[aria-selected='true']::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: -1px;
-        height: 2px;
-        background: rgba(5, 7, 21, 0.95);
-      }
-
-      .spec-panel {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-      }
-      .spec-panel[hidden] {
-        display: none;
-      }
-
-      .spec-cmdbar {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        padding: 10px 14px;
-        border-bottom: 1px solid var(--frame);
-        background: rgba(5, 7, 21, 0.52);
-        font-size: 12px;
-        min-width: 0;
-      }
-      .spec-cmdbar .cmd-scroll {
-        padding-bottom: 0;
-      }
-      .spec-cmdbar .file-tag {
-        color: var(--teal);
-        flex: 0 0 auto;
-        font-size: 11px;
-      }
-
-      .spec-out {
-        margin: 0;
-        padding: 14px 16px;
-        font-family: inherit;
-        font-size: 11.5px;
-        line-height: 1.58;
-        color: var(--bone);
-        overflow-x: auto;
-        min-height: 328px;
-        max-height: 410px;
-        overflow-y: auto;
-        scrollbar-width: thin;
-        scrollbar-color: var(--frame-strong) transparent;
-      }
-      .spec-out::-webkit-scrollbar {
-        width: 5px;
-        height: 5px;
-      }
-      .spec-out::-webkit-scrollbar-thumb {
-        background: var(--frame-strong);
-        border-radius: 3px;
-      }
-
-      /* syntax & terminal output tokens */
-      .t-acc {
-        color: var(--accent);
-      }
-      .t-dim {
-        color: var(--soft);
-      }
-      .t-mut {
-        color: var(--muted);
-      }
-      .t-ok {
-        color: var(--green);
-      }
-      .t-teal {
-        color: var(--teal);
-      }
-      .t-hi {
-        color: var(--bone);
-        font-weight: 700;
-      }
-
-      .spec-foot {
-        padding: 9px 14px;
-        border-top: 1px solid var(--frame);
-        background: rgba(0, 0, 0, 0.24);
-        font-size: 11px;
-        color: var(--muted);
-        line-height: 1.45;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-      .spec-foot code {
-        font-family: inherit;
-        color: var(--bone);
-      }
-      .exit-pill {
-        flex: 0 0 auto;
-        font-size: 9.5px;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--green);
-        border: 1px solid rgba(111, 191, 115, 0.26);
-        background: rgba(111, 191, 115, 0.07);
-        padding: 2px 7px;
-        border-radius: 4px;
-        white-space: nowrap;
-      }
-
-      /* ===== Status band ===== */
-      .status-band {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        border: 1px solid var(--frame-strong);
-        border-radius: 10px;
-        background: var(--panel-bg);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        overflow: hidden;
-        margin-top: clamp(18px, 3vh, 32px);
-      }
-      .status-cell {
-        padding: 15px 17px 14px;
-        border-left: 1px solid var(--frame);
-        min-width: 0;
-      }
-      .status-cell:first-child {
-        border-left: 0;
-      }
-      .status-label {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        font-size: 10px;
-        letter-spacing: 0.17em;
-        text-transform: uppercase;
-        color: var(--soft);
-        margin-bottom: 7px;
-      }
-      .status-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        flex: 0 0 auto;
-      }
-      .status-dot.merged {
-        background: var(--green);
-        box-shadow: 0 0 7px var(--green-glow);
-      }
-      .status-dot.review {
-        background: var(--accent);
-        box-shadow: 0 0 7px rgba(212, 162, 76, 0.55);
-      }
-      .status-dot.next {
-        background: var(--teal);
-        box-shadow: 0 0 7px rgba(102, 184, 171, 0.45);
-      }
-      .status-dot.none {
-        background: var(--soft);
-      }
-      .status-value {
-        color: var(--bone);
-        font-size: 12.5px;
-        font-weight: 600;
-        line-height: 1.35;
-        margin-bottom: 3px;
-      }
-      .status-note {
-        color: var(--muted);
-        font-size: 11px;
-        line-height: 1.5;
-      }
-
-      /* ===== Sections ===== */
-      .section {
-        padding-top: clamp(34px, 6vh, 68px);
-      }
-      .section-head {
-        display: grid;
-        grid-template-columns: minmax(0, 0.34fr) minmax(0, 1fr);
-        gap: 14px 34px;
-        align-items: end;
-        padding: 24px 0 20px;
-        border-top: 1px solid var(--frame);
-      }
-      .kicker {
-        color: var(--accent);
-        font-size: 10.5px;
-        letter-spacing: 0.2em;
-        text-transform: uppercase;
-        line-height: 1.5;
-      }
-      .kicker .sub {
-        display: block;
-        color: var(--soft);
-        letter-spacing: 0.12em;
-        margin-top: 5px;
-      }
-      .section-head h2 {
-        font-size: clamp(22px, 3vw, 34px);
-        font-weight: 700;
-        line-height: 1.14;
-        letter-spacing: -0.02em;
-        color: var(--bone);
-        max-width: 28ch;
-      }
-      .section-head h2 em {
-        font-style: normal;
-        color: var(--accent);
-      }
-      .section-head p {
-        color: var(--muted);
-        font-size: clamp(12px, 1.45vh, 13.5px);
-        line-height: 1.68;
-        max-width: 68ch;
-        margin-top: 9px;
-      }
-      .section-head p code,
-      .section p code,
-      .card code,
-      .callout code,
-      .req-list code {
-        font-family: inherit;
-        color: var(--bone);
-        background: rgba(239, 231, 215, 0.055);
-        border: 1px solid var(--frame);
-        padding: 1px 5px;
-        border-radius: 4px;
-        font-size: 0.93em;
-      }
-
-      /* ===== Boundary ===== */
-      .packages {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(248px, 1fr));
-        gap: 14px;
-      }
-      .package {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        padding: 17px 18px 15px;
-        border: 1px solid var(--frame);
-        border-radius: 10px;
-        background: var(--panel-bg);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-      }
-      .package::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 18px;
-        right: 18px;
-        height: 1px;
-        background: linear-gradient(90deg, var(--accent-line), transparent);
-        opacity: 0.75;
-      }
-      .package-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      .package-name {
-        color: var(--bone);
-        font-size: 15px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-      }
-      .package-role {
-        color: var(--soft);
-        font-size: 9.5px;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        text-align: right;
-      }
-      .package p {
-        color: var(--muted);
-        font-size: 11.5px;
-        line-height: 1.63;
-        flex: 1;
-      }
-      .package-foot {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-        padding-top: 10px;
-        border-top: 1px solid var(--frame);
-        font-size: 10px;
-        color: var(--soft);
-        letter-spacing: 0.04em;
-      }
-      .pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        font-size: 9px;
-        letter-spacing: 0.13em;
-        text-transform: uppercase;
-        padding: 2px 7px;
-        border-radius: 4px;
-        white-space: nowrap;
-      }
-      .pill::before {
-        content: '';
-        width: 4px;
-        height: 4px;
-        border-radius: 50%;
-        background: currentColor;
-      }
-      .pill.merged {
-        color: var(--green);
-        border: 1px solid rgba(111, 191, 115, 0.26);
-        background: rgba(111, 191, 115, 0.07);
-      }
-      .pill.review {
-        color: var(--accent);
-        border: 1px solid var(--accent-line);
-        background: var(--accent-soft);
-      }
-      .pill.placeholder {
-        color: var(--soft);
-        border: 1px solid var(--frame-strong);
-        background: rgba(239, 231, 215, 0.03);
-      }
-      .boundary-rule {
-        margin-top: 16px;
-        color: var(--muted);
-        font-size: 11.5px;
-        line-height: 1.65;
-      }
-      .boundary-rule strong {
-        color: var(--bone);
-        font-weight: 600;
-      }
-      .boundary-rule a {
-        color: var(--accent);
-        text-decoration: none;
-        border-bottom: 1px dotted var(--accent-line);
-      }
-      .boundary-rule a:hover,
-      .boundary-rule a:focus-visible {
-        color: var(--bone);
-        outline: none;
-      }
-
-      /* ===== Feature cards ===== */
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 14px;
-      }
-      .card {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 17px 18px 16px;
-        border: 1px solid var(--frame);
-        border-radius: 10px;
-        background: var(--panel-bg);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        transition:
-          border-color 0.2s ease,
-          background 0.2s ease;
-      }
-      .card:hover {
-        border-color: rgba(239, 231, 215, 0.14);
-        background: rgba(10, 15, 36, 0.72);
-      }
-      .card::before {
-        content: attr(data-index);
-        position: absolute;
-        top: 17px;
-        right: 17px;
-        color: var(--soft);
-        font-size: 9px;
-        letter-spacing: 0.14em;
-      }
-      .card h3 {
-        color: var(--bone);
-        font-size: 13.5px;
-        font-weight: 700;
-        line-height: 1.3;
-        padding-right: 26px;
-      }
-      .card h3 .tag {
-        display: inline-block;
-        margin-left: 6px;
-        color: var(--accent);
-        font-size: 9px;
-        letter-spacing: 0.13em;
-        text-transform: uppercase;
-        vertical-align: 2px;
-      }
-      .card p {
-        color: var(--muted);
-        font-size: 11.5px;
-        line-height: 1.66;
-      }
-      .card p strong {
-        color: var(--bone);
-        font-weight: 600;
-      }
-      .card .card-foot {
-        margin-top: auto;
-        padding-top: 8px;
-        color: var(--soft);
-        font-size: 10px;
-        line-height: 1.5;
-      }
-
-      .next-strip {
-        display: flex;
-        align-items: baseline;
-        gap: 10px 14px;
-        flex-wrap: wrap;
-        margin-top: 16px;
-        padding: 14px 16px;
-        border: 1px solid var(--frame);
-        border-radius: 8px;
-        background: rgba(10, 15, 36, 0.48);
-        color: var(--muted);
-        font-size: 11.5px;
-        line-height: 1.6;
-      }
-      .next-strip .next-label {
-        color: var(--teal);
-        font-size: 9.5px;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        white-space: nowrap;
-      }
-      .next-strip strong {
-        color: var(--bone);
-        font-weight: 600;
-      }
-
-      /* ===== Quick start ===== */
-      .start-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-        gap: 16px;
-        align-items: start;
-      }
-      .panel {
-        border: 1px solid var(--frame);
-        border-radius: 10px;
-        background: var(--panel-bg);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        padding: 18px 18px 16px;
-        min-width: 0;
-      }
-      .panel-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: var(--bone);
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-        margin-bottom: 12px;
-      }
-      .panel-title::before {
-        content: '◈';
-        color: var(--accent);
-        font-size: 12px;
-      }
-      .req-list {
-        list-style: none;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-      .req-list li {
-        display: flex;
-        align-items: flex-start;
-        gap: 9px;
-        color: var(--muted);
-        font-size: 11.5px;
-        line-height: 1.62;
-      }
-      .req-list li::before {
-        content: '◦';
-        color: var(--accent);
-        font-size: 14px;
-        line-height: 1.2;
-        flex: 0 0 auto;
-      }
-      .req-list strong {
-        color: var(--bone);
-        font-weight: 600;
-      }
-      .req-list a {
-        color: var(--accent);
-        text-decoration: none;
-        border-bottom: 1px dotted var(--accent-line);
-      }
-      .req-list a:hover,
-      .req-list a:focus-visible {
-        color: var(--bone);
-        outline: none;
-      }
-
-      .code-stack {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        min-width: 0;
-      }
-      .code-block {
-        border: 1px solid var(--frame-strong);
-        border-radius: 10px;
-        overflow: hidden;
-        background: var(--panel-bg);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        min-width: 0;
-      }
-      .code-head {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 12px;
-        border-bottom: 1px solid var(--frame);
-        background: rgba(0, 0, 0, 0.28);
-        min-width: 0;
-      }
-      .code-head .label {
-        color: var(--soft);
-        font-size: 10px;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .code-head .copy {
-        margin-left: auto;
-      }
-      .code-body {
-        margin: 0;
-        padding: 14px 15px;
-        overflow-x: auto;
-        font-family: inherit;
-        font-size: 11.5px;
-        line-height: 1.72;
-        color: var(--bone);
-        scrollbar-width: thin;
-        scrollbar-color: var(--frame-strong) transparent;
-      }
-      .code-body::-webkit-scrollbar {
-        height: 5px;
-      }
-      .code-body::-webkit-scrollbar-thumb {
-        background: var(--frame-strong);
-        border-radius: 3px;
-      }
-      .code-body .comment {
-        color: var(--soft);
-      }
-      .overlay-note {
-        margin-top: 14px;
-        padding: 13px 15px;
-        border: 1px solid var(--accent-line);
-        border-radius: 8px;
-        background: var(--accent-soft);
-        color: var(--muted);
-        font-size: 11.5px;
-        line-height: 1.62;
-      }
-      .overlay-note strong {
-        color: var(--accent);
-        font-weight: 600;
-      }
-      .overlay-note code {
-        font-family: inherit;
-        color: var(--bone);
-      }
-
-      /* ===== Security ===== */
-      .callout {
-        position: relative;
-        display: grid;
-        grid-template-columns: max-content minmax(0, 1fr);
-        gap: 16px 28px;
-        align-items: start;
-        padding: 20px 22px;
-        border: 1px solid var(--accent-line);
-        border-left: 2px solid var(--accent);
-        border-radius: 10px;
-        background: linear-gradient(90deg, rgba(212, 162, 76, 0.08), rgba(5, 7, 21, 0.58) 46%);
-      }
-      .callout-badge {
-        align-self: start;
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--danger);
-        border: 1px solid rgba(224, 168, 106, 0.35);
-        background: rgba(224, 168, 106, 0.08);
-        padding: 4px 9px;
-        border-radius: 4px;
-        font-size: 9.5px;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        white-space: nowrap;
-      }
-      .callout-badge::before {
-        content: '!';
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 12px;
-        height: 12px;
-        border: 1px solid currentColor;
-        border-radius: 50%;
-        font-size: 9px;
-        line-height: 1;
-      }
-      .callout-body {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        min-width: 0;
-      }
-      .callout-body p {
-        color: var(--muted);
-        font-size: 12px;
-        line-height: 1.68;
-        max-width: 78ch;
-      }
-      .callout-body strong {
-        color: var(--bone);
-        font-weight: 600;
-      }
-      .callout-body a {
-        color: var(--accent);
-        text-decoration: none;
-        border-bottom: 1px dotted var(--accent-line);
-      }
-      .callout-body a:hover,
-      .callout-body a:focus-visible {
-        color: var(--bone);
-        outline: none;
-      }
-
-      /* ===== Links ===== */
-      .link-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 12px;
-      }
-      .link-card {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-        padding: 15px 16px;
-        border: 1px solid var(--frame);
-        border-radius: 8px;
-        background: var(--panel-bg);
-        text-decoration: none;
-        transition:
-          border-color 0.15s ease,
-          background 0.15s ease,
-          transform 0.15s ease;
-      }
-      .link-card:hover,
-      .link-card:focus-visible {
-        border-color: var(--accent-line);
-        background: rgba(10, 15, 36, 0.72);
-        outline: none;
-        transform: translateY(-1px);
-      }
-      .link-card:focus-visible {
-        outline: 1px solid var(--accent);
-        outline-offset: 2px;
-      }
-      .link-card .link-label {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--bone);
-        font-size: 12.5px;
-        font-weight: 600;
-      }
-      .link-card .link-label::after {
-        content: '↗';
-        color: var(--accent);
-        font-size: 11px;
-        font-weight: 400;
-      }
-      .link-card.local .link-label::after {
-        content: none;
-      }
-      .link-card .link-desc {
-        color: var(--muted);
-        font-size: 11px;
-        line-height: 1.55;
-      }
-
-      /* ===== Footer ===== */
-      .footnote {
-        display: flex;
-        gap: 8px 14px;
-        align-items: center;
-        flex-wrap: wrap;
-        font-size: 11px;
-        color: var(--soft);
-        letter-spacing: 0.03em;
-        margin-top: clamp(38px, 6vh, 68px);
-        padding-top: clamp(12px, 1.8vh, 18px);
-        border-top: 1px solid var(--frame);
-      }
-      .footnote code {
-        font-family: inherit;
-        color: var(--muted);
-        background: rgba(5, 7, 21, 0.6);
-        border: 1px solid var(--frame);
-        padding: 1px 6px;
-        border-radius: 3px;
-        font-size: 10.5px;
-      }
-      .footnote .sep {
-        color: rgba(239, 231, 215, 0.18);
-      }
-      .footnote a {
-        color: var(--muted);
-        text-decoration: none;
-        border-bottom: 1px dotted var(--soft);
-        transition: color 0.15s;
-      }
-      .footnote a:hover,
-      .footnote a:focus-visible {
-        color: var(--bone);
-        outline: none;
-      }
-
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-      }
-
-      /* ===== Responsive ===== */
-      @media (max-width: 980px) {
-        .center {
-          grid-template-columns: 1fr;
-          gap: 24px;
-          align-items: start;
-        }
-        .install-wrap,
-        .ticks {
-          max-width: 100%;
-        }
-        h1.headline {
-          max-width: 26ch;
-        }
-        .spec-out {
-          min-height: 280px;
-        }
-        .section-head {
-          grid-template-columns: 1fr;
-          gap: 8px;
-          align-items: start;
-        }
-        .start-grid {
-          grid-template-columns: 1fr;
-        }
-        .callout {
-          grid-template-columns: 1fr;
-          gap: 14px;
-        }
-      }
-
-      @media (max-width: 720px) {
-        .status-band {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .status-cell:nth-child(3) {
-          border-left: 0;
-        }
-        .status-cell:nth-child(n + 3) {
-          border-top: 1px solid var(--frame);
-        }
-      }
-
-      @media (max-width: 560px) {
-        .stage {
-          padding: 14px 14px 20px;
-          gap: 16px;
-        }
-        .top {
-          gap: 10px;
-        }
-        .brand {
-          font-size: 18px;
-          gap: 7px;
-        }
-        .brand-tag {
-          display: none;
-        }
-        .links {
-          width: 100%;
-          gap: 2px;
-        }
-        .link {
-          padding: 5px 6px;
-          font-size: 11px;
-        }
-        .badge {
-          font-size: 9.5px;
-          letter-spacing: 0.14em;
-          padding: 4px 10px;
-        }
-        h1.headline {
-          font-size: 24px;
-        }
-        .ticks {
-          grid-template-columns: 1fr;
-          gap: 9px;
-        }
-        .terminal-bar .label {
-          display: none;
-        }
-        .terminal-body {
-          padding: 11px 11px;
-          font-size: 11px;
-        }
-        .spec-out {
-          padding: 12px;
-          font-size: 10.5px;
-          min-height: 260px;
-          max-height: 360px;
-        }
-        .spec-foot {
-          flex-direction: column;
-          align-items: flex-start;
-        }
-        .status-cell {
-          padding: 12px 13px;
-        }
-        .status-value {
-          font-size: 12px;
-        }
-        .section {
-          padding-top: 30px;
-        }
-        .section-head {
-          padding-top: 18px;
-        }
-        .section-head h2 {
-          font-size: 23px;
-        }
-        .package-role {
-          text-align: left;
-        }
-        .callout {
-          padding: 17px 16px;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        html {
-          scroll-behavior: auto;
-        }
-        .stars circle,
-        .shoot,
-        .cmd.swapping {
-          animation: none !important;
-        }
-        .gb-abbr,
-        .gb-full,
-        .link,
-        .copy,
-        .spec-tab,
-        .card,
-        .link-card,
-        .skip {
-          transition: none !important;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="./wei.css" />
   </head>
   <body>
-    <a class="skip" href="#main-content">skip to content</a>
-    <svg class="stars" aria-hidden="true"></svg>
-    <span class="shoot" aria-hidden="true"></span>
-    <span class="shoot b" aria-hidden="true"></span>
+    <a class="skip" href="#main-content">Skip to content</a>
 
-    <div class="stage">
-      <header class="top">
-        <div class="brand">
-          <a class="gb-link" href="https://georgebuilds.github.io/" aria-label="georgebuilds — home">
-            <span class="gb-abbr">gb</span><span class="gb-full">georgebuilds</span>
+    <header class="product-header">
+      <div class="header-row wrap">
+        <div class="lockup">
+          <a class="publisher" href="https://georgebuilds.com/" aria-label="George Builds home">
+            <span class="compact" aria-hidden="true">gb</span
+            ><span class="expanded" aria-hidden="true">georgebuilds</span>
           </a>
-          <span class="brand-sep" aria-hidden="true">/</span>
-          <span>wei<span class="glyph">.</span></span>
-          <span class="brand-tag">ethereum · ocaml · mit</span>
+          <span class="slash" aria-hidden="true">/</span>
+          <a class="umbrella-link" href="#lantern-stack">lantern</a>
+          <span class="slash" aria-hidden="true">/</span>
+          <span class="product-word">wei<span class="period">.</span></span>
         </div>
 
-        <nav class="links" aria-label="primary">
-          <a class="link" href="https://github.com/georgebuilds/lantern-wei" target="_blank" rel="noopener">source</a>
-          <a class="link" href="https://github.com/georgebuilds/lantern-wei/blob/main/README.md" target="_blank" rel="noopener">readme</a>
-          <a class="link" href="https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>
-          <a class="link" href="https://github.com/georgebuilds/lantern-wei/tree/main/docs/knowledge" target="_blank" rel="noopener">knowledge</a>
-          <a class="link" href="https://github.com/georgebuilds/lantern-wei/releases" target="_blank" rel="noopener">releases</a>
+        <nav class="product-nav" aria-label="Wei navigation">
+          <a href="#packages">Packages</a>
+          <a href="#modules">Modules</a>
+          <a href="#start">Build</a>
+          <a href="#security">Security</a>
+          <a href="https://github.com/georgebuilds/lantern-wei">GitHub <span aria-hidden="true">↗</span></a>
         </nav>
-      </header>
+      </div>
+    </header>
 
-      <main id="main-content" tabindex="-1">
-        <section class="center" aria-labelledby="hero-title">
-          <div class="pitch">
-            <span class="badge">pure core · no io · no eio</span>
+    <div class="lantern-bar" aria-label="Lantern package family">
+      <div class="lantern-bar-inner wrap">
+        <span class="lantern-bar-label"><span class="lantern-dot" aria-hidden="true"></span>Lantern</span>
+        <span class="current-pkg">Wei · client &amp; ABI</span>
+        <!-- Activate link to https://georgebuilds.github.io/lantern-restrike/ once georgebuilds/lantern-restrike is public. -->
+        <span class="private-pkg">Restrike · offline EVM replay <span class="pkg-pill">In development</span></span>
+        <span class="planned">OCaml Ethereum tools from George Builds</span>
+      </div>
+    </div>
 
-            <h1 class="headline" id="hero-title">
-              Typed Ethereum for OCaml
-            </h1>
+    <main id="main-content" tabindex="-1">
+      <section class="hero wrap" aria-labelledby="wei-title">
+        <div class="hero-copy">
+          <p class="overline">
+            Lantern · OCaml 5.2+
+            <span class="status-pill">0.1.0 prepared · release gates open</span>
+          </p>
+          <h1 id="wei-title">Typed Ethereum for OCaml<span class="period">.</span></h1>
+          <p class="lede">
+            Four unidirectional packages for OCaml backends: pure <code>wei</code> with zero IO and zero Eio,
+            <code>wei_eio</code> HTTP and WebSocket transports with reorg-aware watchers, <code>wei_ppx</code>
+            contract bindgen, and the optional <code>wei_camavel</code> overlay.
+          </p>
+          <div class="actions">
+            <a class="button" href="#start">Build from source <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="#packages">Inspect packages <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="https://github.com/georgebuilds/lantern-wei"
+              >Browse source <span aria-hidden="true">↗</span></a
+            >
+          </div>
+          <ul class="hero-meta" aria-label="Release summary">
+            <li>M1 to M7 implemented</li>
+            <li>Unaudited &amp; unpublished</li>
+            <li>MIT license</li>
+          </ul>
+        </div>
 
-            <p class="lede">
-              <strong>wei</strong> is a standalone Ethereum client library for OCaml backends and the first
-              package family under the <strong>lantern</strong> umbrella. The core is pure: exact integers,
-              EIP-55 addresses, Keccak, RLP, and secp256k1, with typed ABI, transactions, message
-              signing, RPC codecs, and Multicall3. The Eio provider is in review.
-              <strong>No IO and no Eio</strong> in the core; transports and bindings live in sibling
-              packages.
-            </p>
-
-            <div class="install-wrap">
-              <section class="terminal" aria-label="build wei from source">
-                <div class="terminal-bar">
-                  <span class="dot" aria-hidden="true"></span>
-                  <span class="dot" aria-hidden="true"></span>
-                  <span class="dot" aria-hidden="true"></span>
-                  <span class="label">~ build wei from source</span>
-                  <div class="tool-toggle" role="tablist" aria-label="build step">
-                    <button
-                      type="button"
-                      role="tab"
-                      id="build-tab-build"
-                      aria-selected="true"
-                      aria-controls="build-panel"
-                      data-build="build"
-                    >
-                      build
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      id="build-tab-test"
-                      aria-selected="false"
-                      aria-controls="build-panel"
-                      tabindex="-1"
-                      data-build="test"
-                    >
-                      test
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      id="build-tab-secp"
-                      aria-selected="false"
-                      aria-controls="build-panel"
-                      tabindex="-1"
-                      data-build="secp"
-                    >
-                      libsecp
-                    </button>
-                  </div>
-                </div>
-                <div
-                  class="terminal-body"
-                  role="tabpanel"
-                  id="build-panel"
-                  aria-labelledby="build-tab-build"
-                >
-                  <span class="prompt" aria-hidden="true">$</span>
-                  <div class="cmd-scroll">
-                    <code class="cmd" id="build-cmd">dune build --profile ci @all @install @fmt @check</code>
-                  </div>
-                  <button class="copy" type="button" data-copy-target="build-cmd">copy</button>
-                </div>
-              </section>
-              <p class="install-note" id="build-note">
-                not on opam yet<span class="dot-sep">·</span><code>ocaml 5.2+</code
-                ><span class="dot-sep">·</span><code>dune 3.17+</code
-                ><span class="dot-sep">·</span>system <code>libsecp256k1</code> with recovery,
-                extrakeys &amp; schnorr-sig
-              </p>
+        <figure class="specimen-frame">
+          <div class="specimen-dark">
+            <div class="spec-top">
+              <span>lantern-wei/ · OCaml 5.2+ · 4 packages</span>
+              <span>MIT</span>
             </div>
+            <div class="spec-tabs" role="tablist" aria-label="OCaml API specimens">
+              <button
+                type="button"
+                role="tab"
+                id="tab-core"
+                data-spec="core"
+                aria-selected="true"
+                aria-controls="spec-code"
+              >
+                Pure core
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-ppx"
+                data-spec="ppx"
+                aria-selected="false"
+                aria-controls="spec-code"
+                tabindex="-1"
+              >
+                Typed bindings
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-eio"
+                data-spec="eio"
+                aria-selected="false"
+                aria-controls="spec-code"
+                tabindex="-1"
+              >
+                Eio provider
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-camavel"
+                data-spec="camavel"
+                aria-selected="false"
+                aria-controls="spec-code"
+                tabindex="-1"
+              >
+                Camavel overlay
+              </button>
+              <button type="button" class="spec-copy" id="spec-copy-btn">copy</button>
+            </div>
+            <pre class="spec-code" id="spec-code" role="tabpanel" aria-labelledby="tab-core"></pre>
+          </div>
+          <figcaption class="specimen-caption">
+            <span id="spec-caption-note">Pure core: zero IO, checked U256 math, EIP-55 checksums, Keccak-256.</span>
+            <span id="spec-caption-path"><code>packages/wei/</code></span>
+          </figcaption>
+        </figure>
+      </section>
 
-            <ul class="ticks">
-              <li class="tick">
-                <div><strong>U256 · I256</strong> <span>checked 256-bit math, opt-in wrapping</span></div>
+      <section class="band wrap" id="packages" aria-labelledby="packages-heading">
+        <div class="section-title">
+          <h2 id="packages-heading">Four packages, one dependency direction</h2>
+          <span class="mono-note">Pure core at the center · IO only at the edges</span>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h3 class="pkg-name">wei</h3>
+              <span class="pkg-path">packages/wei</span>
+            </div>
+            <p>
+              Pure primitives and codecs: <code>U256</code> and <code>I256</code>, EIP-55 addresses, Keccak-256,
+              canonical RLP, deterministic secp256k1, GADT ABI codecs, ABI JSON, transactions through EIP-7702,
+              EIP-191, EIP-712, SIWE, typed JSON-RPC and subscription codecs, Multicall3, <code>Wei.Signer</code>,
+              <code>Wei.Local_signer</code>, keystore v3 in <code>wei.keystore</code>, and <code>Wei.Kms</code> DER
+              helpers.
+            </p>
+            <div class="tag-row">
+              <span class="tag">Pure: no IO, no Eio</span>
+              <span class="tag">OCaml 5.2+</span>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h3 class="pkg-name">wei_eio</h3>
+              <span class="pkg-path">packages/wei_eio</span>
+            </div>
+            <p>
+              Eio-native runtime: <code>cohttp-eio</code> HTTP with <code>tls-eio</code> system certificates, retry
+              with jitter and <code>Retry-After</code>, transport-only fallback, chain-checked <code>Provider</code>,
+              EIP-1898 pinned state reads, per-address <code>Nonce</code> manager, <code>Wallet</code> write pipeline,
+              reorg-aware polling and RFC 6455 WebSocket watchers, <code>Siwe</code>, <code>Eip1271</code>, and
+              <code>Reorg</code>.
+            </p>
+            <div class="tag-row">
+              <span class="tag">Eio only: no Lwt or Async</span>
+              <span class="tag">OCaml 5.2+</span>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h3 class="pkg-name">wei_ppx</h3>
+              <span class="pkg-path">packages/wei_ppx</span>
+            </div>
+            <p>
+              Build-time contract bindings: <code>wei-bindgen ocaml</code> generates typed calls with mutability
+              indices, event modules, and <code>decode_error</code> from ABI JSON, Foundry, Hardhat, or solc outputs.
+              <code>wei-bindgen typescript</code> emits viem-ready <code>const</code> ABIs with <code>--check</code>
+              mode. Optional <code>%wei.contract</code> ppx in <code>wei_ppx.ppx</code>.
+            </p>
+            <div class="tag-row">
+              <span class="tag">Build time: no network IO</span>
+              <span class="tag">OCaml 5.2+</span>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h3 class="pkg-name">wei_camavel</h3>
+              <span class="pkg-path">overlays/wei_camavel</span>
+            </div>
+            <p>
+              Optional <a href="https://github.com/georgebuilds/camavel">Camavel</a> integration in a separate Dune
+              project: <code>Contracts</code> codecs, redacted <code>Config</code> (<code>WEI_RPC_URLS</code> and
+              keystore files only), <code>Siwe</code> routes with atomic server-side nonce claims and EIP-1271 support,
+              a reorg-aware PostgreSQL and SQLite <code>Indexer</code>, and the read-only token balance example.
+            </p>
+            <div class="tag-row">
+              <span class="tag">Optional Camavel overlay</span>
+              <span class="tag">OCaml 5.5+</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="boundary-bar">
+          <p>
+            <strong>Unidirectional graph:</strong> <code>wei_camavel</code> → <code>wei_eio</code> → <code>wei</code>,
+            and <code>wei_ppx</code> → <code>wei</code>. Enforced in CI from installed <code>META</code> files.
+          </p>
+          <a
+            class="text-link"
+            href="https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/package-boundaries.md"
+            >Read boundary rules <span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </section>
+
+      <section class="band wrap" id="lantern-stack" aria-labelledby="stack-heading">
+        <div class="section-title">
+          <h2 id="stack-heading">Part of the Lantern OCaml Ethereum stack</h2>
+          <span class="mono-note">Small, composable libraries with clear IO boundaries</span>
+        </div>
+
+        <div class="flow">
+          <div class="flow-node active">
+            <div class="pkg"><span>lantern-wei · this page</span></div>
+            <h3>Wei</h3>
+            <p>
+              Pure primitives, typed ABI, transactions, SIWE, RPC codecs, Eio provider, bindgen, and Camavel overlay.
+              Encodes calls and talks to Ethereum nodes.
+            </p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node">
+            <!-- Activate links to https://georgebuilds.github.io/lantern-restrike/ and https://github.com/georgebuilds/lantern-restrike once public. -->
+            <div class="pkg"><span>lantern-restrike</span><span class="pkg-pill">In development</span></div>
+            <h3>Restrike</h3>
+            <p>
+              Replays one EVM message call offline against an explicit state snapshot and returns typed gas, logs,
+              state diff, and bounded call trace without live RPC.
+            </p>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node">
+            <div class="pkg"><span>lantern · next</span></div>
+            <h3>Execution work</h3>
+            <p>
+              Room in the Lantern umbrella for native OCaml Ethereum execution packages without renaming or reshuffling
+              existing libraries.
+            </p>
+          </div>
+        </div>
+
+        <div class="pair-callout">
+          <!-- Activate Restrike link (https://georgebuilds.github.io/lantern-restrike/) once georgebuilds/lantern-restrike is public. -->
+          <p>
+            <strong>Need offline call replay?</strong> Pair <code>wei</code> with <strong>Restrike</strong> to replay
+            EVM message calls against explicit snapshots without live RPC.
+          </p>
+          <span class="pkg-pill">Restrike · In development</span>
+        </div>
+      </section>
+
+      <section class="band wrap" id="modules" aria-labelledby="modules-heading">
+        <div class="section-title">
+          <h2 id="modules-heading">Built across M1 through M7</h2>
+          <span class="mono-note">Verified against main · conformance, Anvil, and 65-entry fuzz harness</span>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <h3>Core &amp; cryptography</h3>
+            <p>
+              Checked <code>U256</code> and <code>I256</code> with explicit wrapping, EIP-55 addresses with CREATE and
+              CREATE2, Keccak-256, exact decimal <code>Units</code>, bounded canonical <code>Rlp</code>, and
+              deterministic low-s secp256k1 with EIP-2098 and strict DER support.
+            </p>
+            <div class="tag-row"><span class="tag">M1 complete</span><span class="tag">wei</span></div>
+          </article>
+
+          <article class="card">
+            <h3>ABI, envelopes &amp; SIWE</h3>
+            <p>
+              GADT <code>Wei.Abi</code> codec with strict offset and padding checks, bounded <code>Abi_json</code>,
+              transactions from legacy and EIP-155 through EIP-1559, EIP-4844 envelopes, and EIP-7702, plus EIP-191,
+              EIP-712, and EIP-4361 SIWE.
+            </p>
+            <div class="tag-row"><span class="tag">M2 complete</span><span class="tag">wei</span></div>
+          </article>
+
+          <article class="card">
+            <h3>RPC, Eio &amp; watchers</h3>
+            <p>
+              Typed JSON-RPC request GADT, EIP-1898 hash-selected state reads, Multicall3, Eio HTTP/TLS retry and
+              fallback, nonce manager, write pipeline, parent-hash reorg detection, and optional reconnecting RFC 6455
+              WebSocket subscriptions.
+            </p>
+            <div class="tag-row"><span class="tag">M3 &amp; M3b complete</span><span class="tag">wei_eio</span></div>
+          </article>
+
+          <article class="card">
+            <h3>Bindings &amp; signers</h3>
+            <p>
+              Mutability-indexed <code>Wei.Call</code> prevents reading state-changing calls at compile time.
+              <code>wei-bindgen</code> targets OCaml and viem TypeScript. Payload-based <code>Wei.Signer</code> pairs
+              with <code>Local_signer</code>, keystore v3, and <code>Wei.Kms</code>.
+            </p>
+            <div class="tag-row">
+              <span class="tag">M4 &amp; M5 complete</span>
+              <span class="tag">wei_ppx</span>
+              <span class="tag">wei.keystore</span>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>Camavel overlay &amp; example</h3>
+            <p>
+              <code>Wei_camavel</code> delivers contract codecs, redacted startup configuration, atomic-nonce SIWE
+              routes with EIP-1271 contract wallets, a durable PostgreSQL and SQLite event indexer, and the read-only
+              ERC-20 token balance Camavel example.
+            </p>
+            <div class="tag-row"><span class="tag">M6 complete</span><span class="tag">wei_camavel</span></div>
+          </article>
+
+          <article class="card">
+            <h3>Conformance &amp; fuzzing</h3>
+            <p>
+              Pinned <code>ethereum/tests</code> fixtures with an explicit skip list, Anvil differential tests for
+              types 0, 1, 2, 4 and EIP-1898 reads, a 65-entry public decoder fuzz harness, and a nightly
+              <code>reuna-labs/ocaml-evm</code> crosscheck.
+            </p>
+            <div class="tag-row"><span class="tag">M7 prepared</span><span class="tag">Release gates open</span></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="band wrap" id="start" aria-labelledby="start-heading">
+        <div class="section-title">
+          <h2 id="start-heading">Build from source</h2>
+          <span class="mono-note">0.1.0 prepared · not published on opam yet</span>
+        </div>
+
+        <div class="start-grid">
+          <article class="card">
+            <h3>Requirements</h3>
+            <ul class="req-list">
+              <li><strong>OCaml 5.2+</strong> and <strong>Dune 3.17+</strong> via opam for the standalone packages.</li>
+              <li><strong>OCaml 5.5+</strong> if you build the optional <code>wei_camavel</code> overlay.</li>
+              <li>
+                System <code>libsecp256k1</code> built with the <strong>recovery</strong>, <strong>extrakeys</strong>,
+                and <strong>schnorr-sig</strong> modules (Ubuntu 24.04 <code>libsecp256k1-dev</code> 0.2.0 and current
+                Homebrew both work).
               </li>
-              <li class="tick">
-                <div><strong>EIP-55 addresses</strong> <span>checksums · CREATE · CREATE2</span></div>
-              </li>
-              <li class="tick">
-                <div><strong>Keccak · hex · hashes</strong> <span>canonical encodings</span></div>
-              </li>
-              <li class="tick">
-                <div><strong>RLP</strong> <span>canonical encoder, bounded decoder</span></div>
-              </li>
-              <li class="tick">
-                <div><strong>secp256k1</strong> <span>deterministic low-s · recovery · DER</span></div>
-              </li>
-              <li class="tick">
-                <div><strong>exact units</strong> <span>ether, gwei, and tokens</span></div>
+              <li>
+                Optional <code>anvil</code> for the differential suite and Node 22 for checking emitted viem TypeScript
+                bindings.
               </li>
             </ul>
-          </div>
+            <p>
+              See <a href="https://github.com/georgebuilds/lantern-wei/blob/main/README.md">README.md</a> for the full
+              dependency list and CI verification commands.
+            </p>
+          </article>
 
-          <aside class="specimen-wrap" aria-label="interface specimen">
-            <div class="specimen">
-              <span class="bracket tl" aria-hidden="true"></span>
-              <span class="bracket tr" aria-hidden="true"></span>
-              <span class="bracket bl" aria-hidden="true"></span>
-              <span class="bracket br" aria-hidden="true"></span>
-
-              <div class="terminal-bar">
-                <span class="dot" aria-hidden="true"></span>
-                <span class="dot" aria-hidden="true"></span>
-                <span class="dot" aria-hidden="true"></span>
-                <span class="label">lantern-wei/ · pure core</span>
-                <span class="specimen-meta">
-                  <span class="ok-dot" aria-hidden="true"></span>
-                  <span>m1 merged</span>
-                </span>
+          <div class="cmd-stack">
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span>build &amp; test standalone packages</span>
+                <button type="button" class="spec-copy" data-copy-target="cmd-build">copy</button>
               </div>
-
-              <div class="spec-tabs" role="tablist" aria-label="module examples">
-                <button type="button" class="spec-tab" role="tab" id="tab-surface" aria-selected="true" aria-controls="panel-surface">
-                  surface
-                </button>
-                <button type="button" class="spec-tab" role="tab" id="tab-u256" aria-selected="false" aria-controls="panel-u256" tabindex="-1">
-                  u256
-                </button>
-                <button type="button" class="spec-tab" role="tab" id="tab-address" aria-selected="false" aria-controls="panel-address" tabindex="-1">
-                  eip-55
-                </button>
-                <button type="button" class="spec-tab" role="tab" id="tab-signature" aria-selected="false" aria-controls="panel-signature" tabindex="-1">
-                  signature
-                </button>
-              </div>
-
-              <div class="spec-panel" role="tabpanel" id="panel-surface" aria-labelledby="tab-surface">
-                <div class="spec-cmdbar">
-                  <span class="file-tag" aria-hidden="true">◈</span>
-                  <div class="cmd-scroll">
-                    <code class="cmd">packages/</code>
-                  </div>
-                  <button class="copy" type="button" data-copy-target="src-surface">copy</button>
-                </div>
-                <pre class="spec-out"><code id="src-surface"><span class="t-dim">packages/</span>
-├── <span class="t-hi">wei/</span>                     <span class="t-acc">pure core</span>
-│   ├── U256, I256           checked 256-bit integers
-│   ├── Address              EIP-55 · CREATE · CREATE2
-│   ├── Hex, Keccak, Hash    canonical encodings
-│   ├── Units                exact ether &amp; gwei
-│   ├── Rlp                  canonical, bounded
-│   ├── Signature            secp256k1 · low-s · EIP-2098
-│   ├── Abi                  typed witnesses · codec        <span class="t-teal">m2</span>
-│   ├── Abi_json             functions · events · errors    <span class="t-teal">m2</span>
-│   ├── Transaction          legacy · 1559 · 7702           <span class="t-teal">m2</span>
-│   ├── Message              EIP-191                        <span class="t-teal">m2</span>
-│   ├── Typed_data           EIP-712                        <span class="t-teal">m2</span>
-│   └── Siwe                 EIP-4361                       <span class="t-teal">m2</span>
-├── <span class="t-hi">wei_eio/</span>                 <span class="t-dim">placeholder · planned</span>
-├── <span class="t-hi">wei_ppx/</span>                 <span class="t-dim">placeholder · planned</span>
-└── <span class="t-hi">overlays/wei_camavel/</span>    <span class="t-dim">placeholder · planned · ocaml 5.5</span></code></pre>
-                <div class="spec-foot">
-                  <span><code>wei</code> is pure. <code>wei_eio</code> and <code>wei_ppx</code> are planned placeholders; <code>wei_camavel</code> is the optional overlay.</span>
-                  <span class="exit-pill">no io</span>
-                </div>
-              </div>
-
-              <div class="spec-panel" role="tabpanel" id="panel-u256" aria-labelledby="tab-u256" hidden>
-                <div class="spec-cmdbar">
-                  <span class="file-tag" aria-hidden="true">◇</span>
-                  <div class="cmd-scroll">
-                    <code class="cmd">packages/wei/u256.mli</code>
-                  </div>
-                  <button class="copy" type="button" data-copy-target="src-u256">copy</button>
-                </div>
-                <pre class="spec-out"><code id="src-u256"><span class="t-acc">let</span> gas_limit = Wei.U256.of_int <span class="t-hi">21_000</span> |&gt; Result.get_ok
-<span class="t-acc">let</span> gas_price = Wei.U256.of_string <span class="t-teal">"0x3b9aca00"</span> |&gt; Result.get_ok
-
-<span class="t-acc">let</span> max_fee = Wei.U256.mul gas_limit gas_price
-<span class="t-dim">(* checked: Wei.U256.Overflow past 2^256 - 1 *)</span></code></pre>
-                <div class="spec-foot">
-                  <span>Checked operations raise <code>Overflow</code>; wrapping variants are explicit.</span>
-                  <span class="exit-pill">2^256</span>
-                </div>
-              </div>
-
-              <div class="spec-panel" role="tabpanel" id="panel-address" aria-labelledby="tab-address" hidden>
-                <div class="spec-cmdbar">
-                  <span class="file-tag" aria-hidden="true">◇</span>
-                  <div class="cmd-scroll">
-                    <code class="cmd">packages/wei/address.mli</code>
-                  </div>
-                  <button class="copy" type="button" data-copy-target="src-address">copy</button>
-                </div>
-                <pre class="spec-out"><code id="src-address"><span class="t-acc">let</span> parsed =
-  Wei.Address.of_string
-    <span class="t-teal">"0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"</span>
-
-<span class="t-acc">match</span> parsed <span class="t-acc">with</span>
-| Ok address -&gt; Wei.Address.to_checksum address
-| Error error -&gt;
-    Format.asprintf <span class="t-teal">"%a"</span> Wei.Address.pp_error error</code></pre>
-                <div class="spec-foot">
-                  <span>Mixed-case input is checksum-validated; output is canonical EIP-55.</span>
-                  <span class="exit-pill">eip-55</span>
-                </div>
-              </div>
-
-              <div class="spec-panel" role="tabpanel" id="panel-signature" aria-labelledby="tab-signature" hidden>
-                <div class="spec-cmdbar">
-                  <span class="file-tag" aria-hidden="true">◇</span>
-                  <div class="cmd-scroll">
-                    <code class="cmd">packages/wei/signature.mli</code>
-                  </div>
-                  <button class="copy" type="button" data-copy-target="src-signature">copy</button>
-                </div>
-                <pre class="spec-out"><code id="src-signature"><span class="t-acc">let</span> key =
-  Wei.Signature.secret_key_of_hex secret_hex |&gt; Result.get_ok
-
-<span class="t-acc">let</span> digest = Wei.Keccak.hash message
-<span class="t-acc">let</span> signature = Wei.Signature.sign key digest
-
-<span class="t-acc">match</span> Wei.Signature.recover_address digest signature <span class="t-acc">with</span>
-| Ok signer -&gt; Wei.Address.to_checksum signer
-| Error _ -&gt; <span class="t-teal">"unrecoverable"</span></code></pre>
-                <div class="spec-foot">
-                  <span>Deterministic RFC 6979, low-s by default, recovery parity included.</span>
-                  <span class="exit-pill">secp256k1</span>
-                </div>
-              </div>
-            </div>
-          </aside>
-        </section>
-
-        <section class="status-band" aria-label="Project status">
-          <div class="status-cell">
-            <div class="status-label"><span class="status-dot merged" aria-hidden="true"></span>m1</div>
-            <div class="status-value">merged</div>
-            <div class="status-note">Core primitives are on main.</div>
-          </div>
-          <div class="status-cell">
-            <div class="status-label"><span class="status-dot merged" aria-hidden="true"></span>m2</div>
-            <div class="status-value">merged</div>
-            <div class="status-note">ABI, transactions, messages, and SIWE.</div>
-          </div>
-          <div class="status-cell">
-            <div class="status-label"><span class="status-dot review" aria-hidden="true"></span>m3</div>
-            <div class="status-value">in review</div>
-            <div class="status-note">RPC codecs and the Eio provider.</div>
-          </div>
-          <div class="status-cell">
-            <div class="status-label"><span class="status-dot none" aria-hidden="true"></span>opam</div>
-            <div class="status-value">not published</div>
-            <div class="status-note">Build from source for now.</div>
-          </div>
-        </section>
-
-        <section class="section" id="boundary" aria-labelledby="boundary-title">
-          <div class="section-head">
-            <div class="kicker">01 / boundary<span class="sub">one direction</span></div>
-            <div>
-              <h2 id="boundary-title">Pure at the core. <em>IO only at the edges.</em></h2>
-              <p>
-                <code>wei</code> is the pure package. It does not perform IO and does not depend on Eio,
-                Lwt, or Async. Sibling packages add transports, bindings, and the Camavel overlay without
-                pulling those dependencies into the core.
-              </p>
-            </div>
-          </div>
-
-          <div class="packages">
-            <article class="package">
-              <div class="package-head">
-                <h3 class="package-name">wei</h3>
-                <span class="package-role">pure core</span>
-              </div>
-              <p>
-                Ethereum primitives, ABI, transactions, and signing. It may use pure libraries and
-                cryptographic bindings. It must not depend on Unix, Eio, Lwt, Async, HTTP, TLS, or Camavel.
-              </p>
-              <div class="package-foot">
-                <span class="pill merged">m2 merged</span>
-                <span>m3 core in review</span>
-              </div>
-            </article>
-
-            <article class="package">
-              <div class="package-head">
-                <h3 class="package-name">wei_eio</h3>
-                <span class="package-role">eio transports + provider</span>
-              </div>
-              <p>
-                Eio-native JSON-RPC transports with retry and fallback, the provider, the wallet nonce
-                manager, and polling watchers. It may depend on Eio, HTTP, and TLS, and it does not depend
-                on Lwt or Async.
-              </p>
-              <div class="package-foot">
-                <span class="pill review">in review</span>
-                <span>m3</span>
-              </div>
-            </article>
-
-            <article class="package">
-              <div class="package-head">
-                <h3 class="package-name">wei_ppx</h3>
-                <span class="package-role">typed bindings</span>
-              </div>
-              <p>
-                Will generate typed contract bindings from ABI JSON or solc artifacts at build time. It
-                does not perform network IO and does not depend on Eio or Lwt. A placeholder today: no ppx
-                is implemented yet.
-              </p>
-              <div class="package-foot">
-                <span class="pill placeholder">placeholder</span>
-                <span>planned</span>
-              </div>
-            </article>
-
-            <article class="package">
-              <div class="package-head">
-                <h3 class="package-name">wei_camavel</h3>
-                <span class="package-role">optional camavel overlay</span>
-              </div>
-              <p>
-                The optional Camavel integration and the only package that may depend on Camavel. It is a
-                separate Dune project because Camavel requires OCaml 5.5, while the standalone packages
-                support OCaml 5.2 and later. A placeholder today.
-              </p>
-              <div class="package-foot">
-                <span class="pill placeholder">placeholder</span>
-                <span>ocaml 5.5</span>
-              </div>
-            </article>
-          </div>
-
-          <p class="boundary-rule">
-            <strong>Dependencies point one way:</strong> <code>wei_camavel</code> → <code>wei_eio</code> →
-            <code>wei</code>, and <code>wei_ppx</code> → <code>wei</code>. CI enforces the boundaries with
-            installed <code>META</code> files. See
-            <a href="https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/package-boundaries.md" target="_blank" rel="noopener">the package boundary note</a>.
-          </p>
-        </section>
-
-        <section class="section" id="m1" aria-labelledby="m1-title">
-          <div class="section-head">
-            <div class="kicker">02 / m1 · merged<span class="sub">on main</span></div>
-            <div>
-              <h2 id="m1-title">Core primitives, <em>exact by construction.</em></h2>
-              <p>
-                The first milestone is on main. These are the pieces a backend needs before it talks to a
-                node: numbers that do not drift, encodings that round-trip, and signatures with Ethereum's
-                rules.
-              </p>
-            </div>
-          </div>
-
-          <div class="grid">
-            <article class="card" data-index="01">
-              <h3>Exact integers</h3>
-              <p>
-                <code>Wei.U256</code> and <code>Wei.I256</code> hold full-width 256-bit values. Ordinary
-                arithmetic is checked and raises <code>Overflow</code>; wrapping operations are opt-in.
-                <code>mul_div</code> keeps full intermediate precision.
-              </p>
-            </article>
-            <article class="card" data-index="02">
-              <h3>EIP-55 addresses</h3>
-              <p>
-                Parse all-lowercase or all-uppercase input, validate mixed-case EIP-55 checksums, and print
-                canonical mixed-case output. CREATE and CREATE2 (EIP-1014) derivation is included.
-              </p>
-            </article>
-            <article class="card" data-index="03">
-              <h3>Hex, data, and quantities</h3>
-              <p>
-                Two encodings, one API. Data keeps leading zero bytes; quantities reject them. Output is
-                lowercase with a <code>0x</code> prefix, and decoding is strict about odd lengths and
-                leading zeroes.
-              </p>
-            </article>
-            <article class="card" data-index="04">
-              <h3>Keccak-256</h3>
-              <p>
-                Ethereum's original Keccak padding, not NIST SHA3-256, backed by <code>digestif</code>.
-                One function for the hash Ethereum actually uses.
-              </p>
-            </article>
-            <article class="card" data-index="05">
-              <h3>32-byte hashes</h3>
-              <p>
-                Validated 32-byte values for hashes and words, with hex parsing, comparison, formatting,
-                and maps. The constructor is hidden, so a hash always has the right length.
-              </p>
-            </article>
-            <article class="card" data-index="06">
-              <h3>RLP</h3>
-              <p>
-                Canonical encoding and bounded decoding. Rejects non-canonical lengths, trailing bytes,
-                deep nesting, and oversized payloads before copying them. Tested against a pinned
-                <code>ethereum/tests</code> subset.
-              </p>
-            </article>
-            <article class="card" data-index="07">
-              <h3>secp256k1 signatures</h3>
-              <p>
-                Deterministic signing, low-s normalization, public-key recovery, EIP-2098 compaction, and
-                strict DER import and export. Secret keys print redacted and have no JSON encoder.
-              </p>
-            </article>
-            <article class="card" data-index="08">
-              <h3>Exact units</h3>
-              <p>
-                Parse and format ether, gwei, and token amounts with integer math only. No floating point,
-                no rounding surprises, and checked results in <code>U256</code>.
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <section class="section" id="m2" aria-labelledby="m2-title">
-          <div class="section-head">
-            <div class="kicker">03 / m2 · in review<span class="sub">not merged</span></div>
-            <div>
-              <h2 id="m2-title">ABI, transactions, <em>and signed messages.</em></h2>
-              <p>
-                The second milestone is a review stack, not merged yet. It builds on the pure core with
-                typed contract calls, every current transaction envelope, and the message standards wallets
-                expect.
-              </p>
-            </div>
-          </div>
-
-          <div class="grid">
-            <article class="card" data-index="01">
-              <h3>Typed ABI witnesses</h3>
-              <p>
-                <code>Wei.Abi</code> uses GADT witnesses for addresses, bools, integers, bytes, strings,
-                arrays, tuples, and records. The codec checks canonical offsets, zero padding, widths,
-                exact input consumption, and nesting limits.
-              </p>
-            </article>
-            <article class="card" data-index="02">
-              <h3>ABI JSON</h3>
-              <p>
-                <code>Wei.Abi_json</code> parses functions, events, custom errors, constructors, fallback,
-                and receive entries, including tuple components and bounded input. Helpers produce
-                signatures, selectors, and topics.
-              </p>
-            </article>
-            <article class="card" data-index="03">
-              <h3>Transactions</h3>
-              <p>
-                Legacy and EIP-155, EIP-2930, EIP-1559, EIP-4844 envelope-only, and EIP-7702. Canonical
-                RLP integers, signing hashes, sender recovery, and strict encode and decode.
-              </p>
-            </article>
-            <article class="card" data-index="04">
-              <h3>65-byte signatures</h3>
-              <p>
-                <code>r || s || v</code> parsing and serialization. <code>v</code> accepts 0/1 and 27/28
-                only; EIP-155 chain-encoded values are rejected. Serialization normalizes low-s.
-              </p>
-            </article>
-            <article class="card" data-index="05">
-              <h3>EIP-191</h3>
-              <p>
-                Version <code>0x45</code> prefixed message hashing, signing, and recovery, with the
-                prefixed payload exposed. The same rules wallets use for personal messages.
-              </p>
-            </article>
-            <article class="card" data-index="06">
-              <h3>EIP-712</h3>
-              <p>
-                Typed data over ABI records, plus a bounded <code>eth_signTypedData_v4</code> parser.
-                Nested structs, arrays, negative integers, domain salts, and cycle detection.
-              </p>
-            </article>
-            <article class="card" data-index="07">
-              <h3>SIWE</h3>
-              <p>
-                EIP-4361 format, strict parsing, EIP-191 hashing, signing, and signature verification,
-                with accessors and a nonce validator. Canonical text, because normalizing would change the
-                signed message.
-              </p>
-            </article>
-          </div>
-
-          <div class="next-strip">
-            <span class="next-label">next / m4</span>
-            <span>
-              <strong>Typed contract bindings</strong>, generated OCaml functions from ABI JSON,
-              event and error decoding, and the viem-compatible ABI emitter.
-            </span>
-          </div>
-        </section>
-
-        <section class="section" id="start" aria-labelledby="start-title">
-          <div class="section-head">
-            <div class="kicker">04 / build from source<span class="sub">no opam package</span></div>
-            <div>
-              <h2 id="start-title">Nothing on opam yet. <em>Build the repository.</em></h2>
-              <p>
-                The packages are not published. With opam, OCaml 5.2 or later, Dune 3.17 or later, and a
-                system libsecp256k1 built with recovery, extrakeys, and schnorr-sig, the README commands
-                are:
-              </p>
-            </div>
-          </div>
-
-          <div class="start-grid">
-            <div class="panel">
-              <div class="panel-title">requirements</div>
-              <ul class="req-list">
-                <li><span><strong>opam</strong>, with the repository dependencies installed.</span></li>
-                <li><span><strong>OCaml 5.2+</strong> and <strong>Dune 3.17+</strong>. The overlay targets OCaml 5.5 because Camavel does.</span></li>
-                <li>
-                  <span>
-                    A system <code>libsecp256k1</code> with the <strong>recovery</strong>,
-                    <strong>extrakeys</strong>, and <strong>schnorr-sig</strong> modules. Ubuntu 24.04's
-                    <code>libsecp256k1-dev</code> 0.2.0 works, as does Homebrew's current release.
-                  </span>
-                </li>
-                <li>
-                  <span>
-                    Full instructions and the dependency notes are in the
-                    <a href="https://github.com/georgebuilds/lantern-wei/blob/main/README.md" target="_blank" rel="noopener">README</a>.
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            <div class="code-stack">
-              <div class="code-block">
-                <div class="code-head">
-                  <span class="label">source build</span>
-                  <button class="copy" type="button" data-copy-target="start-build">copy</button>
-                </div>
-                <pre class="code-body" id="start-build"><code>git clone https://github.com/georgebuilds/lantern-wei.git
+              <pre class="cmd-body"><code id="cmd-build">git clone https://github.com/georgebuilds/lantern-wei.git
 cd lantern-wei
-dune build --profile ci @all @install @fmt @check
+dune build --profile ci @all @install @melange @check @fmt
 dune runtest</code></pre>
-              </div>
+            </div>
 
-              <div class="code-block">
-                <div class="code-head">
-                  <span class="label">pinned libsecp256k1</span>
-                    <button class="copy" type="button" data-copy-target="start-secp">copy</button>
-                  </div>
-                <pre class="code-body" id="start-secp"><code>./scripts/build-libsecp256k1.sh "$HOME/.local/opt/secp256k1"
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span>pinned libsecp256k1 0.8.0 reference build (optional)</span>
+                <button type="button" class="spec-copy" data-copy-target="cmd-secp">copy</button>
+              </div>
+              <pre class="cmd-body"><code id="cmd-secp">./scripts/build-libsecp256k1.sh "$HOME/.local/opt/secp256k1"
 export PKG_CONFIG_PATH="$HOME/.local/opt/secp256k1/lib/pkgconfig:$PKG_CONFIG_PATH"</code></pre>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span>optional Camavel overlay (OCaml 5.5+)</span>
+                <button type="button" class="spec-copy" data-copy-target="cmd-overlay">copy</button>
               </div>
-
-              <div class="code-block">
-                <div class="code-head">
-                  <span class="label">camavel overlay · ocaml 5.5</span>
-                  <button class="copy" type="button" data-copy-target="start-overlay">copy</button>
-                </div>
-                <pre class="code-body" id="start-overlay"><code>OCAMLPATH="$PWD/_build/install/default/lib" dune build --root overlays/wei_camavel</code></pre>
-              </div>
+              <pre class="cmd-body"><code id="cmd-overlay">dune build @install
+(cd "$CAMAVEL_ROOT" &amp;&amp; dune build @install)
+CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh</code></pre>
             </div>
           </div>
+        </div>
+      </section>
 
-          <div class="overlay-note">
-            <strong>Separate Dune project.</strong> Build the standalone packages first, then the overlay.
-            The overlay is part of the repository but not of the core release; it exists so Camavel's OCaml
-            5.5 floor does not raise the floor for every contributor.
+      <section class="band wrap" id="security" aria-labelledby="security-heading">
+        <div class="section-title">
+          <h2 id="security-heading">Security &amp; release status</h2>
+          <span class="mono-note">0.1.0 prepared · unaudited and unpublished</span>
+        </div>
+
+        <div class="security-callout">
+          <div class="security-head">
+            <span class="status-pill">Unaudited · release gates open</span>
+            <span class="mono-note">Use local test fixtures and test keys for evaluation</span>
           </div>
-        </section>
-
-        <section class="section" id="security" aria-labelledby="security-title">
-          <div class="section-head">
-            <div class="kicker">05 / security<span class="sub">read before use</span></div>
-            <div>
-              <h2 id="security-title">Unaudited.<br /><em>Treat it that way.</em></h2>
-            </div>
+          <p>
+            <strong>Wei is unaudited and unpublished while release gates complete.</strong> Do not use it to protect
+            production keys or real funds. <code>Local_signer</code> holds keys in a Bigarray and overwrites on
+            <code>dispose</code>, but erasure remains best effort; prefer a KMS or hardware wallet for valuable keys.
+            Report suspected vulnerabilities privately through the
+            <a href="https://github.com/georgebuilds/lantern-wei/security/policy">repository security policy</a>.
+          </p>
+          <p>
+            Tagging <code>0.1.0</code> and submitting <code>wei</code>, <code>wei_eio</code>, and <code>wei_ppx</code>
+            to opam require all seven release gates to hold. Five gates are met; Gate 3 (24 accumulated hours on the
+            65-entry decoder fuzz harness) and Gate 6 (exact-candidate independent review confirmation) remain open.
+            Track live evidence in the
+            <a href="https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md"
+              >release gate ledger</a
+            >.
+          </p>
+          <div class="gate-strip" aria-label="Seven release gates summary">
+            <span class="gate-chip met">Gate 1 Conformance: met</span>
+            <span class="gate-chip met">Gate 2 Anvil diff: met</span>
+            <span class="gate-chip open">Gate 3 24h fuzzing: open</span>
+            <span class="gate-chip met">Gate 4 odoc: met</span>
+            <span class="gate-chip met">Gate 5 Oldest deps: met</span>
+            <span class="gate-chip open">Gate 6 Candidate review: pending</span>
+            <span class="gate-chip met">Gate 7 SECURITY.md: met</span>
           </div>
+        </div>
+      </section>
 
-          <div class="callout">
-            <span class="callout-badge">unaudited</span>
-            <div class="callout-body">
-              <p>
-                <strong>wei has not had an independent security audit.</strong> Do not use it to protect
-                production keys or real funds. The core does not include production key management,
-                keystores, or KMS signers. Signing, RLP, ABI, and SIWE code deserves a careful review
-                before it is trusted with anything valuable.
-              </p>
-              <p>
-                Report suspected vulnerabilities through the
-                <a href="https://github.com/georgebuilds/lantern-wei/security/policy" target="_blank" rel="noopener">repository security policy</a>,
-                not a public issue. The M2 hardening stack adds the reporting process and a nightly decoder
-                fuzzing target; both are in review with the rest of M2.
-              </p>
-            </div>
-          </div>
-        </section>
+      <section class="band wrap" id="links" aria-labelledby="links-heading">
+        <div class="section-title">
+          <h2 id="links-heading">Documentation &amp; source</h2>
+          <span class="mono-note">Repository files and machine-readable summary</span>
+        </div>
 
-        <section class="section" id="links" aria-labelledby="links-title">
-          <div class="section-head">
-            <div class="kicker">06 / links<span class="sub">source · notes · changes</span></div>
-            <div>
-              <h2 id="links-title">Read the code, <em>the notes, and the changes.</em></h2>
-            </div>
-          </div>
+        <div class="link-grid">
+          <a class="link-card" href="https://github.com/georgebuilds/lantern-wei">
+            <span class="link-label">Repository ↗</span>
+            <span class="link-desc">Source tree, issues, pull requests, and CI workflows</span>
+          </a>
+          <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/blob/main/README.md">
+            <span class="link-label">README ↗</span>
+            <span class="link-desc">Modules, package boundaries, dependencies, and build steps</span>
+          </a>
+          <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md">
+            <span class="link-label">Release gates ↗</span>
+            <span class="link-desc">Evidence ledger for the seven 0.1.0 release gates</span>
+          </a>
+          <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/tree/main/docs/knowledge">
+            <span class="link-label">Knowledge bundle ↗</span>
+            <span class="link-desc">OKF v0.3 architecture notes across all four packages</span>
+          </a>
+          <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md">
+            <span class="link-label">CHANGELOG ↗</span>
+            <span class="link-desc">Prepared 0.1.0 release history and review milestones</span>
+          </a>
+          <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/security/policy">
+            <span class="link-label">Security policy ↗</span>
+            <span class="link-desc">Threat model, key-erasure limits, and private reporting</span>
+          </a>
+          <a class="link-card" href="https://github.com/georgebuilds/camavel">
+            <span class="link-label">Camavel ↗</span>
+            <span class="link-desc">OCaml web framework used by the optional wei_camavel overlay</span>
+          </a>
+          <a class="link-card" href="./llms.txt">
+            <span class="link-label">llms.txt</span>
+            <span class="link-desc">Compact, machine-readable summary of lantern-wei</span>
+          </a>
+        </div>
+      </section>
+    </main>
 
-          <div class="link-grid">
-            <a class="link-card" href="https://github.com/georgebuilds/lantern-wei" target="_blank" rel="noopener">
-              <span class="link-label">repository</span>
-              <span class="link-desc">github.com/georgebuilds/lantern-wei · source, issues, and pull requests</span>
-            </a>
-            <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/blob/main/README.md" target="_blank" rel="noopener">
-              <span class="link-label">README</span>
-              <span class="link-desc">packages, boundaries, dependencies, and the development checklist</span>
-            </a>
-            <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
-              <span class="link-label">CHANGELOG</span>
-              <span class="link-desc">what shipped in M1 and what changed after review</span>
-            </a>
-            <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/tree/main/docs/knowledge" target="_blank" rel="noopener">
-              <span class="link-label">docs/knowledge</span>
-              <span class="link-desc">the design decisions and package boundary notes</span>
-            </a>
-            <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/releases" target="_blank" rel="noopener">
-              <span class="link-label">releases</span>
-              <span class="link-desc">tagged releases · none published yet</span>
-            </a>
-            <a class="link-card" href="https://github.com/georgebuilds/camavel" target="_blank" rel="noopener">
-              <span class="link-label">Camavel</span>
-              <span class="link-desc">the framework behind the optional wei_camavel overlay</span>
-            </a>
-            <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/security/policy" target="_blank" rel="noopener">
-              <span class="link-label">security policy</span>
-              <span class="link-desc">how to report a vulnerability privately</span>
-            </a>
-            <a class="link-card local" href="llms.txt">
-              <span class="link-label">llms.txt</span>
-              <span class="link-desc">a compact, machine-readable summary of this page</span>
-            </a>
-          </div>
-        </section>
-      </main>
-
-      <footer class="footnote">
-        <span>ocaml 5.2+ · pure core · <code>mit</code> · unaudited</span>
-        <span class="sep" aria-hidden="true">·</span>
-        <span><a href="llms.txt">llms.txt</a></span>
-        <span class="sep" aria-hidden="true">·</span>
-        <span><a href="https://github.com/georgebuilds/lantern-wei/blob/main/LICENSE" target="_blank" rel="noopener">license</a></span>
-        <span class="sep" aria-hidden="true">·</span>
-        <span><a href="https://github.com/georgebuilds/lantern-wei" target="_blank" rel="noopener">github</a></span>
-        <span class="sep" aria-hidden="true">·</span>
-        <span><a href="https://georgebuilds.github.io/">georgebuilds</a></span>
-      </footer>
-    </div>
+    <footer class="product-footer">
+      <div class="footer-row wrap">
+        <a class="credit" href="https://georgebuilds.com/">georgebuilds <b>/</b> lantern <b>/</b> wei.</a>
+        <span class="legal">
+          <a href="./llms.txt">llms.txt</a> ·
+          <a href="https://github.com/georgebuilds/lantern-wei/blob/main/LICENSE">MIT</a> ·
+          OCaml 5.2+ · Unaudited
+        </span>
+      </div>
+    </footer>
 
     <div class="sr-only" id="live-status" aria-live="polite" aria-atomic="true"></div>
 
     <script>
-      // ===== STARS =====
       (() => {
-        const sky = document.querySelector('.stars');
-        if (!sky) return;
-        const SVGNS = 'http://www.w3.org/2000/svg';
-        const N = 115;
-        const render = () => {
-          const w = Math.max(window.innerWidth || 1440, 320);
-          const h = Math.max(window.innerHeight || 900, 480);
-          sky.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-          sky.textContent = '';
-          let seed = 4219;
-          const rand = () => {
-            seed = (seed * 1664525 + 1013904223) >>> 0;
-            return seed / 4294967296;
-          };
-          for (let i = 0; i < N; i++) {
-            const c = document.createElementNS(SVGNS, 'circle');
-            const x = rand() * w;
-            const y = Math.pow(rand(), 1.45) * h * 0.88;
-            const big = rand() < 0.08;
-            const r = big ? 1.15 + rand() * 0.65 : 0.45 + rand() * 0.65;
-            const o = (0.2 + rand() * 0.52).toFixed(2);
-            c.setAttribute('cx', x.toFixed(1));
-            c.setAttribute('cy', y.toFixed(1));
-            c.setAttribute('r', r.toFixed(2));
-            c.setAttribute('fill', big ? '#ffeed0' : '#efe7d7');
-            c.setAttribute('opacity', o);
-            c.style.setProperty('--o', o);
-            c.style.setProperty('--d', (3 + rand() * 5).toFixed(2) + 's');
-            c.style.setProperty('--delay', (rand() * -8).toFixed(2) + 's');
-            sky.appendChild(c);
-          }
-        };
-        render();
-        let resizeTimer = null;
-        window.addEventListener('resize', () => {
-          clearTimeout(resizeTimer);
-          resizeTimer = setTimeout(render, 120);
-        });
-      })();
+        const SPECS = {
+          core: {
+            note: "Pure core: zero IO, checked U256 math, EIP-55 checksums, Keccak-256.",
+            path: "packages/wei/",
+            html: `<span class="tok-dim">(* Pure core: no IO, no Eio, checked 256-bit arithmetic *)</span>
+<span class="tok-kw">let</span> recipient =
+  <span class="tok-ty">Wei.Address</span>.of_string
+    <span class="tok-str">"0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"</span>
+  |&gt; <span class="tok-ty">Result</span>.get_ok
 
-      // ===== BUILD STEP TOGGLE =====
-      (() => {
-        const COMMANDS = {
-          build: 'dune build --profile ci @all @install @fmt @check',
-          test: 'dune runtest',
-          secp: './scripts/build-libsecp256k1.sh "$HOME/.local/opt/secp256k1"',
-        };
-        const NOTES = {
-          build:
-            'not on opam yet<span class="dot-sep">·</span><code>ocaml 5.2+</code><span class="dot-sep">·</span><code>dune 3.17+</code><span class="dot-sep">·</span>system <code>libsecp256k1</code> with recovery, extrakeys &amp; schnorr-sig',
-          test:
-            'the full Alcotest suite, property tests, and the pinned <code>ethereum/tests</code> RLP fixtures',
-          secp:
-            'pinned <code>libsecp256k1 0.8.0</code><span class="dot-sep">·</span>then export <code>PKG_CONFIG_PATH</code> from its <code>lib/pkgconfig</code>',
-        };
-        const tabs = Array.from(document.querySelectorAll('[data-build]'));
-        const cmdEl = document.getElementById('build-cmd');
-        const noteEl = document.getElementById('build-note');
-        const panelEl = document.getElementById('build-panel');
-        if (!tabs.length || !cmdEl || !noteEl || !panelEl) return;
+<span class="tok-kw">let</span> gas_limit = <span class="tok-ty">Wei.U256</span>.of_int <span class="tok-str">21_000</span> |&gt; <span class="tok-ty">Result</span>.get_ok
+<span class="tok-kw">let</span> gas_price = <span class="tok-ty">Wei.Units</span>.parse_gwei <span class="tok-str">"25"</span> |&gt; <span class="tok-ty">Result</span>.get_ok
+<span class="tok-kw">let</span> max_fee   = <span class="tok-ty">Wei.U256</span>.mul gas_limit gas_price
+<span class="tok-dim">(* Raises Wei.U256.Overflow past 2^256 - 1; wrapping is opt-in *)</span>
 
-        function select(mode, focusTab) {
-          if (!COMMANDS[mode]) return;
+<span class="tok-kw">let</span> digest  = <span class="tok-ty">Wei.Keccak</span>.hash (<span class="tok-ty">Wei.Address</span>.to_bytes recipient)
+<span class="tok-kw">let</span> fee_eth = <span class="tok-ty">Wei.Units</span>.format_ether max_fee`,
+          },
+          ppx: {
+            note: "Build-time bindgen & %wei.contract: mutability is enforced in the type.",
+            path: "packages/wei_ppx/",
+            html: `<span class="tok-dim">(* Generated via wei-bindgen or the optional %wei.contract ppx *)</span>
+<span class="tok-kw">module</span> <span class="tok-ty">Erc20</span> = [<span class="tok-kw">%wei.contract</span> <span class="tok-str">"abi/erc20.json"</span>]
+
+<span class="tok-kw">let</span> token = <span class="tok-ty">Erc20</span>.at token_address
+
+<span class="tok-kw">let</span> balance : ([ <span class="tok-ty">\`View</span> ], <span class="tok-ty">Wei.U256</span>.t) <span class="tok-ty">Wei.Call</span>.t =
+  <span class="tok-ty">Erc20</span>.balance_of token holder
+
+<span class="tok-kw">let</span> send : ([ <span class="tok-ty">\`Nonpayable</span> ], <span class="tok-ty">bool</span>) <span class="tok-ty">Wei.Call</span>.t =
+  <span class="tok-ty">Erc20</span>.transfer token recipient amount
+
+<span class="tok-dim">(* Passing [send] to Wei_eio.Provider.read is a compile error *)</span>
+<span class="tok-kw">let</span> filter : <span class="tok-ty">Wei.Log</span>.filter = <span class="tok-ty">Erc20.Transfer</span>.filter ()`,
+          },
+          eio: {
+            note: "Chain-checked Eio provider, typed contract reads, and EIP-1898 pinned state.",
+            path: "packages/wei_eio/",
+            html: `<span class="tok-dim">(* Eio transport, startup chain-id check, and EIP-1898 reads *)</span>
+<span class="tok-kw">let</span> transport =
+  <span class="tok-ty">Wei_eio.Transport</span>.http ~net:env#net ~clock:env#clock rpc_uri
+
+<span class="tok-kw">let</span> ( <span class="tok-kw">let*</span> ) = <span class="tok-ty">Result</span>.bind
+
+<span class="tok-kw">let*</span> provider =
+  <span class="tok-ty">Wei_eio.Provider</span>.create ~chain_id:(<span class="tok-ty">Z</span>.of_int <span class="tok-str">1</span>) transport <span class="tok-kw">in</span>
+<span class="tok-kw">let*</span> balance =
+  <span class="tok-ty">Wei_eio.Provider</span>.read provider (<span class="tok-ty">Erc20</span>.balance_of token holder) <span class="tok-kw">in</span>
+<span class="tok-kw">let</span> block =
+  <span class="tok-ty">Wei.Rpc.State_block</span>.by_hash ~require_canonical:<span class="tok-kw">true</span> block_hash <span class="tok-kw">in</span>
+<span class="tok-kw">let*</span> eth =
+  <span class="tok-ty">Wei_eio.Provider</span>.request_state provider ~block
+    (<span class="tok-ty">Wei.Rpc.Read_balance</span> holder) <span class="tok-kw">in</span>
+<span class="tok-ty">Ok</span> (balance, eth)`,
+          },
+          camavel: {
+            note: "Optional OCaml 5.5 Camavel overlay: redacted config, SIWE, and durable indexer.",
+            path: "overlays/wei_camavel/",
+            html: `<span class="tok-dim">(* Reads WEI_RPC_URLS, WEI_CHAIN_ID, WEI_SIWE_DOMAIN, keystore files.</span>
+<span class="tok-dim">   Raw private-key env vars are rejected; URLs print &lt;REDACTED&gt;. *)</span>
+<span class="tok-kw">let</span> ( <span class="tok-kw">let*</span> ) = <span class="tok-ty">Result</span>.bind
+
+<span class="tok-kw">let*</span> config =
+  <span class="tok-ty">Wei_camavel.Config</span>.load ()
+  |&gt; <span class="tok-ty">Result</span>.map_error (<span class="tok-kw">fun</span> e -&gt; <span class="tok-ty">\`Boot</span> e) <span class="tok-kw">in</span>
+<span class="tok-kw">let*</span> transport =
+  <span class="tok-ty">Wei_camavel.Config</span>.transport ~net:env#net ~clock:env#clock config
+  |&gt; <span class="tok-ty">Result</span>.map_error (<span class="tok-kw">fun</span> msg -&gt; <span class="tok-ty">\`Transport</span> msg) <span class="tok-kw">in</span>
+<span class="tok-kw">let*</span> provider =
+  <span class="tok-ty">Wei_camavel.Config</span>.provider config transport
+  |&gt; <span class="tok-ty">Result</span>.map_error (<span class="tok-kw">fun</span> e -&gt; <span class="tok-ty">\`Wei</span> e) <span class="tok-kw">in</span>
+<span class="tok-ty">Ok</span> provider`,
+          },
+        };
+
+        const specCode = document.getElementById("spec-code");
+        const captionNote = document.getElementById("spec-caption-note");
+        const captionPath = document.getElementById("spec-caption-path");
+        const tabs = Array.from(document.querySelectorAll('[role="tab"][data-spec]'));
+        const specCopyBtn = document.getElementById("spec-copy-btn");
+        const live = document.getElementById("live-status");
+
+        function selectSpec(key, focusTab) {
+          const item = SPECS[key];
+          if (!item || !specCode) return;
+          specCode.innerHTML = item.html;
+          if (captionNote) captionNote.textContent = item.note;
+          if (captionPath) captionPath.innerHTML = "<code>" + item.path + "</code>";
           tabs.forEach((btn) => {
-            const on = btn.dataset.build === mode;
-            btn.setAttribute('aria-selected', on ? 'true' : 'false');
-            btn.tabIndex = on ? 0 : -1;
-            if (on) panelEl.setAttribute('aria-labelledby', btn.id);
-            if (on && focusTab) btn.focus();
+            const active = btn.dataset.spec === key;
+            btn.setAttribute("aria-selected", String(active));
+            btn.tabIndex = active ? 0 : -1;
+            if (active) {
+              specCode.setAttribute("aria-labelledby", btn.id);
+              if (focusTab) btn.focus();
+            }
           });
-          cmdEl.classList.remove('swapping');
-          void cmdEl.offsetWidth;
-          cmdEl.textContent = COMMANDS[mode];
-          cmdEl.classList.add('swapping');
-          noteEl.innerHTML = NOTES[mode];
         }
 
         tabs.forEach((btn, idx) => {
-          btn.addEventListener('click', () => select(btn.dataset.build, false));
-          btn.addEventListener('keydown', (e) => {
-            let nextIdx = null;
-            if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
-            else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
-            else if (e.key === 'Home') nextIdx = 0;
-            else if (e.key === 'End') nextIdx = tabs.length - 1;
-            if (nextIdx !== null) {
+          btn.addEventListener("click", () => selectSpec(btn.dataset.spec, false));
+          btn.addEventListener("keydown", (e) => {
+            let next = null;
+            if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
+            else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+            else if (e.key === "Home") next = 0;
+            else if (e.key === "End") next = tabs.length - 1;
+            if (next !== null) {
               e.preventDefault();
-              select(tabs[nextIdx].dataset.build, true);
+              selectSpec(tabs[next].dataset.spec, true);
             }
           });
         });
-      })();
 
-      // ===== SPECIMEN TABS =====
-      (() => {
-        const tabs = Array.from(document.querySelectorAll('.spec-tab[role="tab"]'));
-        if (!tabs.length) return;
+        selectSpec("core", false);
 
-        function activate(target, focusTab) {
-          tabs.forEach((tab) => {
-            const on = tab === target;
-            tab.setAttribute('aria-selected', on ? 'true' : 'false');
-            tab.tabIndex = on ? 0 : -1;
-            const panel = document.getElementById(tab.getAttribute('aria-controls'));
-            if (panel) panel.hidden = !on;
-            if (on && focusTab) tab.focus();
-          });
+        async function copyText(button, text) {
+          let ok = false;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+              ok = true;
+            }
+          } catch (_) {}
+          if (!ok) {
+            try {
+              const ta = document.createElement("textarea");
+              ta.value = text;
+              ta.setAttribute("readonly", "");
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              ok = document.execCommand("copy");
+              document.body.removeChild(ta);
+            } catch (_) {}
+          }
+          if (ok) {
+            button.textContent = "copied";
+            button.classList.add("copied");
+            if (live) live.textContent = "Copied to clipboard";
+            clearTimeout(button._copyTimer);
+            button._copyTimer = setTimeout(() => {
+              button.textContent = "copy";
+              button.classList.remove("copied");
+            }, 1400);
+          }
         }
 
-        tabs.forEach((tab, idx) => {
-          tab.addEventListener('click', () => activate(tab, false));
-          tab.addEventListener('keydown', (e) => {
-            let nextIdx = null;
-            if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
-            else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
-            else if (e.key === 'Home') nextIdx = 0;
-            else if (e.key === 'End') nextIdx = tabs.length - 1;
-            if (nextIdx !== null) {
-              e.preventDefault();
-              activate(tabs[nextIdx], true);
-            }
-          });
-        });
-      })();
+        if (specCopyBtn && specCode) {
+          specCopyBtn.addEventListener("click", () => copyText(specCopyBtn, specCode.textContent.trim()));
+        }
 
-      // ===== COPY BUTTONS =====
-      (() => {
-        const live = document.getElementById('live-status');
-        document.querySelectorAll('[data-copy-target]').forEach((btn) => {
-          let timer = null;
-          btn.addEventListener('click', async () => {
+        document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+          btn.addEventListener("click", () => {
             const target = document.getElementById(btn.dataset.copyTarget);
-            if (!target) return;
-            const text = target.textContent.trim();
-            let ok = false;
-            try {
-              if (navigator.clipboard && navigator.clipboard.writeText) {
-                await navigator.clipboard.writeText(text);
-                ok = true;
-              }
-            } catch (_) {}
-            if (!ok) {
-              try {
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                ta.setAttribute('readonly', '');
-                ta.style.position = 'fixed';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                ok = document.execCommand('copy');
-                document.body.removeChild(ta);
-              } catch (_) {}
-            }
-            if (ok) {
-              btn.textContent = 'copied';
-              btn.classList.add('copied');
-              if (live) live.textContent = 'copied: ' + text.slice(0, 60);
-              clearTimeout(timer);
-              timer = setTimeout(() => {
-                btn.classList.remove('copied');
-                btn.textContent = 'copy';
-              }, 1400);
-            } else {
-              const range = document.createRange();
-              range.selectNodeContents(target);
-              const sel = window.getSelection();
-              if (sel) {
-                sel.removeAllRanges();
-                sel.addRange(range);
-              }
-            }
+            if (target) copyText(btn, target.textContent.trim());
           });
         });
       })();

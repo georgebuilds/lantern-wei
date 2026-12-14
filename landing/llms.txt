@@ -1,119 +1,97 @@
-# wei
+# Wei (lantern-wei)
 
-> Pure Ethereum core for OCaml: exact integers, EIP-55 addresses, Keccak, RLP, secp256k1, typed ABI, transactions, EIP-191/712, SIWE, RPC codecs, Multicall3, subscription codecs, generated contract bindings, and payload-based signers. The Eio transport, provider, wallet, nonce manager, polling and WebSocket watchers, and the binding generator are implemented.
+> Typed Ethereum for OCaml. Four unidirectional packages: pure `wei` core (zero IO, zero Eio), `wei_eio` HTTP and WebSocket provider with reorg-aware watchers, `wei_ppx` contract bindgen and optional ppx, and the optional `wei_camavel` overlay.
 
-wei is a standalone Ethereum client library for OCaml backends and the first package family under the `lantern` umbrella. The repository and Pages project are named `lantern-wei`; the package family is `wei`.
+`wei` is a standalone Ethereum client library for OCaml backends and the first public package family under the `lantern` umbrella from George Builds (`https://georgebuilds.com/`). The repository and GitHub Pages site are named `lantern-wei`; the package family is `wei`.
 
 The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async, or ppxlib. Transports, generated bindings, the ppx, and the Camavel overlay live in sibling packages.
 
-## Status
+## Status (0.1.0 prepared, release gates open)
 
-- **M1 — merged.** Core primitives are on `main`.
-- **M2 — merged.** ABI witnesses and codec, ABI JSON, legacy/EIP-155/EIP-2930/EIP-1559/EIP-4844-envelope/EIP-7702 transactions, 65-byte signatures, EIP-191, EIP-712, and SIWE.
-- **M3 — merged.** Typed RPC requests and codecs, Multicall3, the Eio HTTP transport with retry and fallback, the provider, the wallet nonce manager, polling block and log watchers, and the Anvil differential suite.
-- **M3b — merged.** A private RFC 6455 client with masked frames from `Mirage_crypto_rng`, fragmentation, control frames, close, and size limits; `newHeads` and `logs` subscription codecs; and optional reconnecting WebSocket subscriptions in `Watch.blocks` and `Watch.logs`. A reconnect backfills through polling and deduplicates the overlap; polling remains the source of truth.
-- **M4 — merged.** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
-- **M5 — merged.** The payload-based `Wei.Signer` interface, the deterministic `Wei.Local_signer`, the keystore v3 sublibrary, and the `Wei.Kms` DER and parity helpers.
-- **M6 — complete.** The optional `wei_camavel` overlay has contract codecs, startup configuration, Sign-In with Ethereum, and a reorg-aware event indexer with PostgreSQL and SQLite cursors. A sample application test logs in with a linked wallet and survives an indexer restart and reorganization.
-- **M7 — blocked on gates 3 and 6.** The conformance fixtures have an explicit skip list, the Anvil suite covers transaction types 0, 1, 2, and 4, every public decoder has a fuzz entry, the nightly `ocaml-evm` crosscheck runs in an isolated switch, and the read-only Camavel token balance example is buildable. The historical security fixes and the independently reviewed raw submission acknowledgement fix have merged. Gate 6 awaits coordinator confirmation for the exact release candidate. Public-release fuzzing has resumed. At resumption, 18,060 historical CPU-seconds were verified on the 63-entry registry, with zero credited campaign seconds on the expanded 65-entry registry. [Release gate ledger](https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md)
-- **opam — not published.** There is no `opam install wei` flow yet. Build from source.
+- **M1 (complete):** Core primitives on `main`.
+- **M2 (complete):** ABI witnesses and codec, ABI JSON, legacy/EIP-155/EIP-2930/EIP-1559/EIP-4844-envelope/EIP-7702 transactions, 65-byte signatures, EIP-191, EIP-712, and SIWE.
+- **M3 (complete):** Typed RPC requests and codecs, EIP-1898 pinned state reads (`Wei.Rpc.state_read` and `Wei_eio.Provider.request_state`), Multicall3, Eio HTTP transport with retry and fallback, chain-checked provider, wallet nonce manager, polling block and log watchers, and the Anvil differential suite.
+- **M3b (complete):** Private RFC 6455 client with masked frames from `Mirage_crypto_rng`, fragmentation, control frames, close, and size limits; `newHeads` and `logs` subscription codecs; and optional reconnecting WebSocket subscriptions in `Watch.blocks` and `Watch.logs` that backfill through polling on reconnect.
+- **M4 (complete):** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter with `--check` mode, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
+- **M5 (complete):** Payload-based `Wei.Signer` interface, deterministic `Wei.Local_signer`, keystore v3 sublibrary (`wei.keystore`), and `Wei.Kms` DER and parity helpers.
+- **M6 (complete):** Optional `wei_camavel` overlay with contract codecs, redacted startup configuration, Sign-In with Ethereum with atomic server-side nonce claims and EIP-1271 support, a reorg-aware PostgreSQL and SQLite event indexer, and the read-only ERC-20 token balance example application.
+- **M7 (prepared; blocked on release gates 3 and 6):** Pinned `ethereum/tests` conformance fixtures with an explicit skip list, Anvil differential suite for tx types 0, 1, 2, 4 and EIP-1898 state reads, 65-entry public decoder fuzz harness, nightly `ocaml-evm` crosscheck, and release preparation (`0.1.0`). Gates 1, 2, 4, 5, and 7 are met. Gate 3 (24 accumulated hours of fuzzing on the expanded 65-entry registry; 18,060 historical CPU-seconds verified on the prior 63-entry registry at resumption) and Gate 6 (exact-candidate independent review confirmation) remain open. See the [release gate ledger](https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md).
+- **opam (not published):** Unaudited and unpublished while release gates complete. Build from source.
 
 ## Packages
 
-| Package | Role | Boundary | State |
-| --- | --- | --- | --- |
-| `wei` | Primitives, ABI, transactions, RPC and subscription codecs, signing, typed calls, and events | Pure. No IO, no Eio, Lwt, Async, HTTP, TLS, ppxlib, or Camavel. | M6 merged |
-| `wei_eio` | Eio transports, provider, wallet, and polling and WebSocket watchers | May use Eio, HTTP, and TLS. No Lwt or Async. | M3b complete |
-| `wei_ppx` | `wei-bindgen` OCaml and TypeScript generation, plus the optional ppx | Build time only. No network IO, no Eio or Lwt. | M4 merged |
-| `wei_camavel` | Optional Camavel overlay | The only package that may depend on Camavel. | M6 complete; targets OCaml 5.5 |
+| Package | Location | Role | Boundary | Target |
+| --- | --- | --- | --- | --- |
+| `wei` | `packages/wei` | Primitives, ABI, transactions, RPC and subscription codecs, Multicall3, signing, keystore v3, typed calls, and events | Pure. No IO, no Eio, Lwt, Async, HTTP, TLS, ppxlib, or Camavel. | OCaml 5.2+ |
+| `wei_eio` | `packages/wei_eio` | Eio HTTP/TLS transports, chain-checked provider, EIP-1898 reads, nonce manager, wallet, polling and WebSocket watchers, SIWE, EIP-1271, and reorg walk | Eio only. No Lwt or Async. | OCaml 5.2+ |
+| `wei_ppx` | `packages/wei_ppx` | `wei-bindgen` OCaml and viem TypeScript emitters, plus the optional `%wei.contract` ppx | Build time only. No network IO, no Eio or Lwt. | OCaml 5.2+ |
+| `wei_camavel` | `overlays/wei_camavel` | Optional Camavel overlay: contract codecs, redacted config, SIWE routes, durable indexer, and token balance example | The only package that may depend on Camavel. | OCaml 5.5+ |
 
-Dependencies point one way: `wei_camavel` uses `wei_eio`, and both `wei_eio` and `wei_ppx` use `wei`. CI enforces the boundaries.
+Dependencies point one way: `wei_camavel` uses `wei_eio`, and both `wei_eio` and `wei_ppx` use `wei`. CI enforces the boundaries from installed `META` files.
 
-The standalone packages target OCaml 5.2 or later. The Camavel overlay targets OCaml 5.5 or later, because Camavel does.
+## Lantern umbrella
 
-## M1 core primitives (merged)
+Wei is part of the Lantern OCaml Ethereum toolkit from George Builds:
+
+- **Wei (`lantern-wei`, public):** Pure client core, typed ABI, Eio provider, bindgen, and Camavel overlay.
+- **Restrike (in development):** Companion offline EVM message-call replay library against explicit caller-supplied snapshots without live RPC. Not yet public.
+
+## Implemented capabilities
+
+### Core primitives (M1)
 
 - Exact 256-bit integers: `Wei.U256` and `Wei.I256`, with checked arithmetic and explicit wrapping variants.
 - EIP-55 addresses, including CREATE and CREATE2 derivation.
 - Canonical hex data and quantity encodings, Keccak-256, and 32-byte hashes.
-- Exact decimal parsing and formatting for ether, gwei, and tokens.
+- Exact decimal parsing and formatting for ether, gwei, and tokens (`Wei.Units`).
 - Canonical RLP with bounded decoding.
 - secp256k1 signing, verification, recovery, EIP-2 low-s, EIP-2098 compaction, and strict DER import and export.
 
-## M2 stack (merged)
+### ABI, transactions, and messages (M2)
 
-- Typed ABI witnesses and a strict ABI codec.
-- ABI JSON parsing for functions, events, errors, constructors, fallback, and receive.
+- Typed ABI witnesses (`Wei.Abi`) and a strict ABI codec.
+- Bounded ABI JSON parsing (`Wei.Abi_json`) for functions, events, errors, constructors, fallback, and receive.
 - Legacy, EIP-155, EIP-2930, EIP-1559, EIP-4844 envelope-only, and EIP-7702 transactions.
-- The 65-byte `r || s || v` signature format.
-- EIP-191 personal message hashing.
-- EIP-712 typed data.
-- SIWE (EIP-4361).
+- 65-byte `r || s || v` signature format, EIP-191 personal message hashing, EIP-712 typed data, and EIP-4361 SIWE.
 
-## M3 (merged)
+### RPC, Eio provider, and WebSocket watchers (M3 and M3b)
 
-- Typed JSON-RPC request values with pure, recorded-JSON codecs for chain, state, fee, call, transaction, receipt, log, and block methods.
-- `Rpc.state_read` and `Provider.request_state` support EIP-1898 selectors for call, balance, nonce, code and storage reads.
+- Typed JSON-RPC request GADT (`Wei.Rpc`) with pure codecs for chain, state, fee, call, transaction, receipt, log, block, and subscription methods.
+- `Wei.Rpc.state_read` and `Wei_eio.Provider.request_state` support EIP-1898 block selectors (`State_block.Tag` and `State_block.Hash`) for call, balance, nonce, code, and storage reads.
 - Multicall3 `aggregate3` and `aggregate3Value` with an applicative API and per-call outcomes.
-- `wei_eio` HTTP transport with `tls-eio`, system certificates, transport-only fallback, retries with jitter, and `Retry-After`.
-- Chain-checked provider, receipt polling, per-address nonce manager, and a write pipeline behind a caller-provided signer.
-- Polling block and log watchers with parent-hash reorg detection and `Log.Removed`.
-- Anvil differential suite and a CI job that installs Foundry.
+- `Wei_eio.Transport` HTTP transport with `tls-eio`, system certificates, transport-only fallback, retries with jitter, and `Retry-After`.
+- Chain-checked `Wei_eio.Provider`, receipt polling, per-address `Wei_eio.Nonce` manager, and `Wei_eio.Wallet` write pipeline behind a caller-provided signer.
+- Polling block and log watchers (`Wei_eio.Watch`) with parent-hash reorg detection and `Log.Removed`, plus optional reconnecting RFC 6455 WebSocket subscriptions that backfill through polling on reconnect.
 
-## M3b WebSocket (merged)
-
-- A private RFC 6455 client in `wei_eio` with the opening handshake, masked text and binary frames, fragmentation with interleaved control frames, ping and pong, close with a reason, UTF-8 validation, and bounded frames and messages.
-- Client masks and the handshake key come from `Mirage_crypto_rng`, not `Random`. The `httpun-ws-eio` path is not used.
-- `wss://` shares the transport TLS setup through a private helper, including system certificates and the IP-literal rejection rule.
-- `Wei.Subscription` and `Wei.Rpc` provide `eth_subscribe`, `eth_unsubscribe`, and `eth_subscription` notification codecs for `newHeads` and `logs`.
-- `Watch.blocks` and `Watch.logs` accept an optional `~websocket` endpoint. Notifications wake the poller; a reconnect backfills from the last seen block and deduplicates the overlap. `Removed` still comes from the polling parent-hash check.
-- Fault, deduplication, reorg-during-outage, failed-subscription, and unsubscribe tests run against an in-process fake server.
-
-## M4 typed bindings (merged)
+### Typed bindings and signers (M4 and M5)
 
 - `Wei.Call` and `Wei.Contract` with a mutability index: view and pure calls can be read, nonpayable and payable calls can be written, and misuse is a compile error.
-- `wei-bindgen ocaml` accepts a plain ABI array, Foundry and Hardhat artifacts, and solc standard JSON, and writes typed calls, event modules, and `decode_error`.
-- Generated event modules check topics, decode indexed values, decode indexed reference types to `Wei.Hash.t`, and build `Wei.Log.filter` values.
-- `wei-bindgen typescript` emits the ABI as a `const` for viem, with an optional address map and a `--check` stale-output mode. CI type-checks the output against viem.
-- `%wei.contract "abi/erc20.json"` is optional sugar in the `wei_ppx.ppx` sublibrary; use `(preprocessor_deps)` for rebuilds.
+- `wei-bindgen ocaml` accepts plain ABI arrays, Foundry and Hardhat artifacts, and solc standard JSON to write typed calls, event modules, and `decode_error`.
+- `wei-bindgen typescript` emits viem-ready `const` ABIs with an optional address map and `--check` stale-output mode.
+- `%wei.contract "abi/erc20.json"` optional ppx in `wei_ppx.ppx`.
+- Payload-based `Wei.Signer`, deterministic `Wei.Local_signer` (Bigarray key buffer overwritten on `dispose`, erasure best effort), Ethereum keystore v3 in `Wei_keystore.Keystore`, and `Wei.Kms` DER and recovery-parity helpers without a network KMS client.
 
-## M5 signers (merged)
+### Camavel overlay (M6, complete)
 
-- `Wei.Signer` receives a payload rather than a digest: `Transaction`, `Message`, `Typed_data`, or `Authorization`, with `Signer.digest` as the canonical signing hash.
-- `Wei.Local_signer` signs with libsecp256k1's RFC 6979 deterministic nonces, holds the key in a Bigarray, serializes signing and disposal, and overwrites the buffer on `dispose`.
-- `Wei_keystore.Keystore` implements Ethereum keystore v3 with scrypt and PBKDF2, AES-128-CTR, a constant-time MAC check, bounded parsing, and decryption to a `Local_signer`. Encryption takes a caller-supplied IV, KDF salt, and id.
-- `Wei.Kms` parses strict DER signatures, normalizes low-s, discovers the recovery parity by trial recovery against the expected address, and adapts a caller-supplied DER-producing signer to `Signer.t`. No network KMS client is included.
-- `Signature.secret_key_to_bytes` is the explicit export path for handing a key to a local signer or keystore.
-- Key erasure is best effort. The OCaml runtime and libsecp256k1 can copy key bytes; use a KMS or hardware wallet for valuable keys.
-
-## M6 Camavel overlay (in progress)
-
-- `Wei_camavel.Contracts` supplies `Camavel_shared.Contract.custom` codecs for EIP-55 addresses, lowercase hashes, and decimal-string uint256 values. Each has a fixture for Camavel's round-trip check.
-- `Wei_camavel.Config` reads `WEI_RPC_URLS` as redacted ordered endpoints, enforces a positive `WEI_CHAIN_ID` at startup, requires `WEI_SIWE_DOMAIN` in production, and accepts only keystore-file signer configuration. Raw private-key environment variables are rejected.
-- `Wei_camavel.Siwe` adds `POST /siwe/nonce` and `POST /siwe/verify` with a single-use session nonce, Camavel CSRF and per-IP rate limits, EIP-4361 domain, URI, chain, nonce, and time checks, key recovery, EIP-1271 contract wallets, linked-wallet login, and session regeneration. Wallet-only registration is not implemented.
-- `Wei_eio.Siwe` holds the challenge checks, `Wei_eio.Eip1271` makes the provider-backed `isValidSignature(bytes32,bytes)` call, and `Wei_eio.Reorg` walks the orphaned chain to the last common block.
-- `Wei_camavel.Indexer` keeps one cursor per contract and event, ships PostgreSQL and SQLite migrations, enqueues bounded durable jobs from a `Without_overlapping` cron task, applies events and moves the cursor in one transaction, follows up with `available_at`, indexes finalized blocks by default, and calls `on_revert` on a reorganization.
-- A sample application test logs in with a linked wallet, then survives an indexer restart and reorganization.
+- `Wei_camavel.Contracts`: `Camavel_shared.Contract.custom` codecs for EIP-55 addresses, hashes, and decimal-string uint256 values.
+- `Wei_camavel.Config`: redacted `WEI_RPC_URLS`, positive `WEI_CHAIN_ID` startup check, `WEI_SIWE_DOMAIN`, and keystore-file-only signer config (raw private-key env vars rejected).
+- `Wei_camavel.Siwe`: `POST /siwe/nonce` and `POST /siwe/verify` with atomic server-side nonce claims, Camavel CSRF and rate limits, EIP-4361 checks, key recovery, EIP-1271 contract wallets, linked-wallet login, and session regeneration.
+- `Wei_camavel.Indexer`: per-contract cursor, PostgreSQL and SQLite migrations, `Without_overlapping` cron task, bounded durable jobs, transactional application, finalized indexing by default, and `on_revert` reorganization walk.
+- `overlays/wei_camavel/example`: read-only Camavel ERC-20 token balance page backed by `Wei_eio.Provider.read`.
 
 ## Testing and release evidence
 
-- The `ethereum/tests` RLP, transaction, ABI, and keystore fixtures are pinned subsets with their MIT licenses. `packages/wei/test/fixtures/CONFORMANCE.md` is the explicit skip list.
-- The Anvil differential job submits signed transaction types 0, 1, 2, and 4 and compares the node transaction, sender, access list, authorization list, hash, and receipt.
-- Anvil compares five hash-selected state reads at canonical blocks. The installed RPC check replays the recorded Geth retained-orphan responses offline and checks legacy source compatibility.
-- The public decoder fuzz harness has 65 entries. A one-second smoke run is part of `dune runtest`; the nightly workflow runs a one-hour budget and accumulates successful time toward the 24 hours required by release gate 3.
-- A nightly `reuna-labs/ocaml-evm` crosscheck compares hex, quantities, addresses, U256, hashes, Keccak, and ABI types, selectors, encoding, and decoding.
-- `SECURITY.md` contains the threat model and the unaudited notice. Use local test fixtures and test keys for evaluation.
-
-The shared version is `0.1.0`. Release preparation is recorded in `CHANGELOG.md`, `RELEASE_NOTES.md`, and `RELEASE.md`. The tag, GitHub release, and opam submission require all seven gates and separate authorization.
+- Pinned `ethereum/tests` RLP, transaction, ABI, and keystore fixtures with explicit skip list (`packages/wei/test/fixtures/CONFORMANCE.md`).
+- Anvil differential job covering signed transaction types 0, 1, 2, and 4 and five EIP-1898 state reads at canonical blocks.
+- 65-entry public decoder mutational fuzz harness (one-second smoke slice in `dune runtest`; nightly one-hour campaign toward the 24-hour release gate 3 requirement).
+- Nightly `reuna-labs/ocaml-evm` crosscheck in an isolated opam switch.
 
 ## Quick start
 
-Requirements: opam, OCaml 5.2 or later, Dune 3.17 or later, and a system `libsecp256k1` built with the recovery, extrakeys, and schnorr-sig modules. Ubuntu 24.04's `libsecp256k1-dev` 0.2.0 works, as does Homebrew's current release.
-
-From the repository root, with the dependencies installed:
+Requirements: opam, OCaml 5.2 or later, Dune 3.17 or later, and system `libsecp256k1` built with the recovery, extrakeys, and schnorr-sig modules.
 
 ```sh
-dune build --profile ci @all @install @fmt @check
+dune build --profile ci @all @install @melange @check @fmt
 dune runtest
 npm ci --prefix packages/wei_ppx/test/typescript
 npm run check --prefix packages/wei_ppx/test/typescript
@@ -124,14 +102,14 @@ knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
 PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe
 ```
 
-To build the pinned libsecp256k1 0.8.0 reference library:
+Optional pinned `libsecp256k1` 0.8.0 build:
 
 ```sh
 ./scripts/build-libsecp256k1.sh "$HOME/.local/opt/secp256k1"
 export PKG_CONFIG_PATH="$HOME/.local/opt/secp256k1/lib/pkgconfig:$PKG_CONFIG_PATH"
 ```
 
-The Camavel overlay is a separate Dune project and targets OCaml 5.5. Camavel is not in opam yet. Build the standalone packages and a Camavel checkout, then run the overlay check with both install trees:
+Optional Camavel overlay (OCaml 5.5+; CI pins Camavel at `65a58d7b90b96c7f2791a5d08667b85ac281cc79`):
 
 ```sh
 dune build @install
@@ -139,20 +117,19 @@ dune build @install
 CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh
 ```
 
-CI pins Camavel at commit `65a58d7b90b96c7f2791a5d08667b85ac281cc79`. The overlay is not published to opam until Camavel is.
-
 ## Security
 
-wei is unaudited. Do not use it to protect production keys or real funds. The core includes local signing and keystore decryption, but no network KMS client or hardware-wallet integration. Report suspected vulnerabilities through the repository security policy at <https://github.com/georgebuilds/lantern-wei/security/policy>, not a public issue.
+Wei is unaudited and unpublished. Do not use it to protect production keys or real funds. Report suspected vulnerabilities through the repository security policy at <https://github.com/georgebuilds/lantern-wei/security/policy>, not a public issue.
 
 ## Links
 
 - [Landing page](https://georgebuilds.github.io/lantern-wei/)
+- [George Builds](https://georgebuilds.com/)
 - [Source code](https://github.com/georgebuilds/lantern-wei)
 - [README](https://github.com/georgebuilds/lantern-wei/blob/main/README.md)
 - [CHANGELOG](https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md)
+- [Release gate ledger](https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md)
 - [Design notes](https://github.com/georgebuilds/lantern-wei/tree/main/docs/knowledge)
-- [Releases](https://github.com/georgebuilds/lantern-wei/releases)
 - [Camavel](https://github.com/georgebuilds/camavel)
 - [Security policy](https://github.com/georgebuilds/lantern-wei/security/policy)
 
