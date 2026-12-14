@@ -34,7 +34,7 @@ Dependencies point one way: `wei_camavel` uses `wei_eio`, and both `wei_eio` and
 Wei is part of the Lantern OCaml Ethereum toolkit from George Builds:
 
 - **Wei (`lantern-wei`, public):** Pure client core, typed ABI, Eio provider, bindgen, and Camavel overlay.
-- **Restrike (private pilot):** Companion offline EVM message-call replay library against explicit caller-supplied snapshots without live RPC. Not yet public.
+- **Restrike (in development):** Companion offline EVM message-call replay library against explicit caller-supplied snapshots without live RPC. Not yet public.
 
 ## Implemented capabilities
 
