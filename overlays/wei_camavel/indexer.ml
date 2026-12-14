@@ -56,49 +56,70 @@ type plan = {
   follow : bool;
 }
 
+let equal_cursor left right =
+  Int64.equal left.number right.number && Hash.equal left.hash right.hash
+
 let module_path = "overlays/wei_camavel/indexer.ml"
 
 let select_req =
-  Camavel_db.Query_registry.register ~dialects:`Both
-    ~name:"Wei_camavel.Indexer.select" ~module_path
-    Caqti_request.Infix.(
-      (Caqti_type.(t2 string string) ->? Caqti_type.(t2 int64 string))
-      @@ "SELECT block_number, block_hash FROM wei_indexer_cursors WHERE \
-          event_name = ? AND contract_address = ?")
+  Caqti_request.Infix.(
+    (Caqti_type.(t2 string string) ->? Caqti_type.(t2 int64 string))
+    @@ "SELECT block_number, block_hash FROM wei_indexer_cursors WHERE \
+        event_name = ? AND contract_address = ?")
 
 let select_for_update_req =
-  Camavel_db.Query_registry.register ~dialects:`Postgres_only
-    ~name:"Wei_camavel.Indexer.select_for_update" ~module_path
-    Caqti_request.Infix.(
-      (Caqti_type.(t2 string string) ->? Caqti_type.(t2 int64 string))
-      @@ "SELECT block_number, block_hash FROM wei_indexer_cursors WHERE \
-          event_name = ? AND contract_address = ? FOR UPDATE")
+  Caqti_request.Infix.(
+    (Caqti_type.(t2 string string) ->? Caqti_type.(t2 int64 string))
+    @@ "SELECT block_number, block_hash FROM wei_indexer_cursors WHERE \
+        event_name = ? AND contract_address = ? FOR UPDATE")
 
 let lock_req =
-  Camavel_db.Query_registry.register ~dialects:`Postgres_only
-    ~name:"Wei_camavel.Indexer.lock" ~module_path
-    Caqti_request.Infix.(
-      (Caqti_type.string ->! Caqti_type.int)
-      @@ "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(?, 0))) \
-          AS wei_indexer_lock")
+  Caqti_request.Infix.(
+    (Caqti_type.string ->! Caqti_type.int)
+    @@ "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(?, 0))) \
+        AS wei_indexer_lock")
 
 let upsert_req =
-  Camavel_db.Query_registry.register ~dialects:`Both
-    ~name:"Wei_camavel.Indexer.upsert" ~module_path
-    Caqti_request.Infix.(
-      (Caqti_type.(t4 string string int64 string) ->. Caqti_type.unit)
-      @@ "INSERT INTO wei_indexer_cursors (event_name, contract_address, \
-          block_number, block_hash) VALUES (?, ?, ?, ?) ON CONFLICT \
-          (event_name, contract_address) DO UPDATE SET block_number = \
-          excluded.block_number, block_hash = excluded.block_hash")
+  Caqti_request.Infix.(
+    (Caqti_type.(t4 string string int64 string) ->. Caqti_type.unit)
+    @@ "INSERT INTO wei_indexer_cursors (event_name, contract_address, \
+        block_number, block_hash) VALUES (?, ?, ?, ?) ON CONFLICT (event_name, \
+        contract_address) DO UPDATE SET block_number = excluded.block_number, \
+        block_hash = excluded.block_hash")
 
 let delete_req =
-  Camavel_db.Query_registry.register ~dialects:`Both
-    ~name:"Wei_camavel.Indexer.delete" ~module_path
-    Caqti_request.Infix.(
-      (Caqti_type.(t2 string string) ->. Caqti_type.unit)
-      @@ "DELETE FROM wei_indexer_cursors WHERE event_name = ? AND \
-          contract_address = ?")
+  Caqti_request.Infix.(
+    (Caqti_type.(t2 string string) ->. Caqti_type.unit)
+    @@ "DELETE FROM wei_indexer_cursors WHERE event_name = ? AND \
+        contract_address = ?")
+
+let registered_mutex = Mutex.create ()
+let registered = Atomic.make false
+
+let ensure_registered () =
+  if not (Atomic.get registered) then (
+    Mutex.lock registered_mutex;
+    Fun.protect
+      ~finally:(fun () -> Mutex.unlock registered_mutex)
+      (fun () ->
+        if not (Atomic.get registered) then (
+          ignore
+            (Camavel_db.Query_registry.register ~dialects:`Both
+               ~name:"Wei_camavel.Indexer.select" ~module_path select_req);
+          ignore
+            (Camavel_db.Query_registry.register ~dialects:`Postgres_only
+               ~name:"Wei_camavel.Indexer.select_for_update" ~module_path
+               select_for_update_req);
+          ignore
+            (Camavel_db.Query_registry.register ~dialects:`Postgres_only
+               ~name:"Wei_camavel.Indexer.lock" ~module_path lock_req);
+          ignore
+            (Camavel_db.Query_registry.register ~dialects:`Both
+               ~name:"Wei_camavel.Indexer.upsert" ~module_path upsert_req);
+          ignore
+            (Camavel_db.Query_registry.register ~dialects:`Both
+               ~name:"Wei_camavel.Indexer.delete" ~module_path delete_req);
+          Atomic.set registered true)))
 
 let migrations_dir = "overlays/wei_camavel/migrations"
 
@@ -185,15 +206,22 @@ let target_header indexer =
 let range_end indexer start target =
   if Int64.compare start target > 0 then Int64.pred start
   else
-    let candidate =
-      Int64.add start (Int64.of_int (max 0 (indexer.range - 1)))
-    in
-    if Int64.compare candidate target < 0 then candidate else target
+    let span = Int64.of_int (max 0 (indexer.range - 1)) in
+    if Int64.compare (Int64.sub target start) span <= 0 then target
+    else Int64.add start span
 
-let target_number (target : Block.header) = Z.to_int64 target.number
+let target_number (target : Block.header) =
+  if Z.sign target.number < 0 || not (Z.fits_int64 target.number) then
+    Error "the target block number is outside int64 range"
+  else Ok (Z.to_int64 target.number)
 
-let hash_at indexer (target : Block.header) number =
-  if Int64.equal (target_number target) number then Ok target.hash
+let next_block number =
+  if Int64.equal number Int64.max_int then
+    Error "the indexer cursor reached Int64.max_int"
+  else Ok (Int64.succ number)
+
+let hash_at indexer ~target_num (target : Block.header) number =
+  if Int64.equal target_num number then Ok target.hash
   else
     match block_by_number indexer (Z.of_int64 number) with
     | Error _ as error -> error
@@ -201,14 +229,14 @@ let hash_at indexer (target : Block.header) number =
 
 let make_plan indexer ~before ~reverts ~rewind_to ~from_block
     ~(target : Block.header) =
-  let target_number = target_number target in
-  let to_block = range_end indexer from_block target_number in
-  let anchor = match reverts with [] -> before | _ -> rewind_to in
   let ( let* ) = Result.bind in
+  let* target_num = target_number target in
+  let to_block = range_end indexer from_block target_num in
+  let anchor = match reverts with [] -> before | _ -> rewind_to in
   let* cursor_after =
     if Int64.compare to_block from_block < 0 then Ok rewind_to
     else
-      let* hash = hash_at indexer target to_block in
+      let* hash = hash_at indexer ~target_num target to_block in
       Ok (Some { number = to_block; hash })
   in
   Ok
@@ -219,7 +247,7 @@ let make_plan indexer ~before ~reverts ~rewind_to ~from_block
       from_block;
       to_block;
       cursor_after;
-      follow = Int64.compare to_block target_number < 0;
+      follow = Int64.compare to_block target_num < 0;
     }
 
 let build_plan indexer pool =
@@ -243,13 +271,13 @@ let build_plan indexer pool =
       let rewind_to =
         Option.map (fun (number, hash) -> { number; hash }) common
       in
-      let from_block =
+      let* from_block =
         match reverts with
-        | [] -> Int64.succ cursor.number
+        | [] -> next_block cursor.number
         | _ -> (
             match rewind_to with
-            | Some common -> Int64.succ common.number
-            | None -> indexer.start_block)
+            | Some common -> next_block common.number
+            | None -> Ok indexer.start_block)
       in
       make_plan indexer ~before ~reverts ~rewind_to ~from_block ~target
 
@@ -339,7 +367,7 @@ let rec apply indexer pool plan handlers =
     lock indexer tx;
     match read_cursor_tx tx indexer with
     | Error message -> Error message
-    | Ok current when current <> plan.before ->
+    | Ok current when not (Option.equal equal_cursor current plan.before) ->
         Error "the indexer cursor moved; retrying"
     | Ok _ ->
         List.iter (indexer.on_revert tx) plan.reverts;
@@ -361,6 +389,8 @@ let rec apply indexer pool plan handlers =
   in
   match Tx.transaction pool transaction with
   | result -> result
+  | exception (Eio.Cancel.Cancelled _ as exn) -> raise exn
+  | exception (Eio.Exn.Multiple _ as exn) -> raise exn
   | exception error -> Error (Printexc.to_string error)
 
 and job indexer =
@@ -377,6 +407,7 @@ and job indexer =
     ()
 
 and run indexer pool =
+  ensure_registered ();
   let rec fetch_consistent remaining =
     if remaining <= 0 then
       Error "chain reorganized repeatedly while fetching logs; retrying"
@@ -428,6 +459,7 @@ let make ?(start_block = 0L) ?(range = 1_000) ?(poll_interval_s = 12)
     invalid_arg
       "Wei_camavel.Indexer.make: name must match ^[a-z0-9][a-z0-9._:-]{0,127}$";
   Jobs.validate_queue_name queue;
+  ensure_registered ();
   {
     name;
     provider;
