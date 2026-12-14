@@ -888,6 +888,67 @@ let test_burst_and_finite_to_block_closes_ws env =
           Alcotest.(check int)
             "delivered both logs in bounded range" 2 (List.length !seen)))
 
+let test_websocket_timeout_validation_and_subscribe_timeout env =
+  List.iter
+    (fun timeout_s ->
+      match
+        Wei_eio.Watch.websocket ~net:env#net ~clock:env#clock ~timeout_s
+          (Uri.of_string "ws://127.0.0.1:1/")
+      with
+      | exception Invalid_argument _ -> ()
+      | _ -> Alcotest.fail "invalid Watch.websocket timeout_s was accepted")
+    [ Float.nan; Float.infinity; Float.neg_infinity; 0.0; -1.0 ];
+  let attempts = ref 0 in
+  let subscribed = ref false in
+  Eio.Switch.run @@ fun server_sw ->
+  let listener =
+    Eio.Net.listen ~sw:server_sw ~backlog:8 env#net
+      (`Tcp (Eio.Net.Ipaddr.V4.loopback, 0))
+  in
+  let port =
+    match Eio.Net.listening_addr listener with
+    | `Tcp (_, port) -> port
+    | _ -> Alcotest.fail "the test listener is not TCP"
+  in
+  Eio.Fiber.fork_daemon ~sw:server_sw (fun () ->
+      Eio.Net.run_server
+        ~on_error:(fun _ -> ())
+        listener
+        (fun flow _address ->
+          incr attempts;
+          let attempt = !attempts in
+          let reader = Eio.Buf_read.of_flow ~max_size:65536 flow in
+          ignore (accept_handshake flow reader);
+          let frame = read_frame reader in
+          if attempt = 1 then
+            (* Stall before replying to eth_subscribe; timeout_s must cut it. *)
+            Eio.Time.sleep env#clock 2.0
+          else
+            let id =
+              match request_id frame.payload with `Int id -> id | _ -> 1
+            in
+            write_frame flow ~fin:true ~opcode:0x1
+              (subscription_response id "0x2");
+            subscribed := true;
+            Eio.Time.sleep env#clock 2.0));
+  let uri = "ws://127.0.0.1:" ^ string_of_int port ^ "/" in
+  let websocket =
+    Wei_eio.Watch.websocket ~net:env#net ~clock:env#clock ~timeout_s:0.05
+      ~backoff (Uri.of_string uri)
+  in
+  let block0 = make_block ~number:0 ~parent:zero_hash () in
+  let chain = ref [ block0 ] in
+  with_provider chain (fun provider ->
+      try
+        Eio.Switch.run @@ fun watcher_sw ->
+        Wei_eio.Watch.blocks ~sw:watcher_sw ~clock:env#clock
+          ~poll_interval_s:5.0 ~websocket provider (fun _ -> ());
+        Alcotest.(check bool)
+          "stalled eth_subscribe timed out and reconnected" true
+          (wait_until env#clock (fun () -> !subscribed));
+        Eio.Switch.fail watcher_sw Exit
+      with Exit -> ())
+
 let () =
   Eio_main.run @@ fun env ->
   Alcotest.run "wei_eio_subscriptions"
@@ -912,5 +973,8 @@ let () =
             (fun () -> test_backoff_grows_across_immediate_closes env);
           Alcotest.test_case "burst wakeup and finite to_block closes ws" `Quick
             (fun () -> test_burst_and_finite_to_block_closes_ws env);
+          Alcotest.test_case "timeout_s validation and subscribe timeout" `Quick
+            (fun () ->
+              test_websocket_timeout_validation_and_subscribe_timeout env);
         ] );
     ]

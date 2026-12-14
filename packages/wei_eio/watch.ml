@@ -136,20 +136,20 @@ let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
             | Error _ -> None
             | Ok parent -> ancestor parent (depth - 1))
   in
-  let rec loop (next : Z.t) (last : Block.header option) =
+  let rec loop ~start (next : Z.t) (last : Block.header option) =
     match Provider.request provider Rpc.Block_number with
     | Error _ ->
         wait ();
-        loop next last
+        loop ~start next last
     | Ok head -> (
         if Z.compare next head > 0 then (
           wait ();
-          loop next last)
+          loop ~start next last)
         else
           match fetch_by_number provider next with
           | Error _ ->
               wait ();
-              loop next last
+              loop ~start next last
           | Ok header -> (
               match last with
               | Some previous
@@ -157,19 +157,19 @@ let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                      && not (Hash.equal header.parent_hash previous.hash) -> (
                   match ancestor header reorg_depth with
                   | Some common ->
-                      loop (Z.add common.number Z.one) (Some common)
+                      loop ~start (Z.add common.number Z.one) (Some common)
                   | None ->
                       Hashtbl.clear history;
-                      let restart =
+                      let fallback =
                         if Z.compare header.number (Z.of_int reorg_depth) > 0
                         then Z.sub header.number (Z.of_int reorg_depth)
                         else Z.zero
                       in
-                      loop restart None)
+                      loop ~start (Z.max start fallback) None)
               | _ ->
                   on_block header;
                   remember header;
-                  loop (Z.add header.number Z.one) (Some header)))
+                  loop ~start (Z.add header.number Z.one) (Some header)))
   in
   let resolve_start () =
     match from with
@@ -181,7 +181,7 @@ let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
   in
   let initial_start = resolve_start () in
   let rec start_loop = function
-    | Ok start -> loop start None
+    | Ok start -> loop ~start start None
     | Error _ ->
         Eio.Time.sleep clock poll_interval_s;
         start_loop (resolve_start ())

@@ -193,51 +193,62 @@ let read_line reader =
   | End_of_file -> Error (Closed "connection closed during the handshake")
   | exn -> Error (Connection (Printexc.to_string exn))
 
+let max_handshake_header_bytes = 65536
+
 let read_handshake_response reader =
   match read_line reader with
   | Error _ as error -> error
   | Ok status_line -> (
-      let parts = String.split_on_char ' ' (String.trim status_line) in
-      let status =
-        match parts with
-        | version :: code :: _
-          when String.length version >= 5
-               && String.equal (String.sub version 0 5) "HTTP/" -> (
-            match int_of_string_opt code with
-            | Some status -> Some status
-            | None -> None)
-        | _ -> None
-      in
-      match status with
-      | None -> Error (Invalid_handshake "the status line is malformed")
-      | Some status -> (
-          let reason =
-            match parts with
-            | _ :: _ :: rest -> String.concat " " rest
-            | _ -> ""
-          in
-          let rec headers acc =
-            match read_line reader with
+      let initial_bytes = String.length status_line + 2 in
+      if initial_bytes > max_handshake_header_bytes then
+        Error (Invalid_handshake "the response headers are too large")
+      else
+        let parts = String.split_on_char ' ' (String.trim status_line) in
+        let status =
+          match parts with
+          | version :: code :: _
+            when String.length version >= 5
+                 && String.equal (String.sub version 0 5) "HTTP/" -> (
+              match int_of_string_opt code with
+              | Some status -> Some status
+              | None -> None)
+          | _ -> None
+        in
+        match status with
+        | None -> Error (Invalid_handshake "the status line is malformed")
+        | Some status -> (
+            let reason =
+              match parts with
+              | _ :: _ :: rest -> String.concat " " rest
+              | _ -> ""
+            in
+            let rec headers total_bytes acc =
+              match read_line reader with
+              | Error _ as error -> error
+              | Ok "" -> Ok (List.rev acc)
+              | Ok line -> (
+                  let next_bytes = total_bytes + String.length line + 2 in
+                  if next_bytes > max_handshake_header_bytes then
+                    Error
+                      (Invalid_handshake "the response headers are too large")
+                  else
+                    match String.index_opt line ':' with
+                    | None -> headers next_bytes acc
+                    | Some index ->
+                        let name =
+                          String.sub line 0 index |> String.trim
+                          |> String.lowercase_ascii
+                        in
+                        let value =
+                          String.sub line (index + 1)
+                            (String.length line - index - 1)
+                          |> String.trim
+                        in
+                        headers next_bytes ((name, value) :: acc))
+            in
+            match headers initial_bytes [] with
             | Error _ as error -> error
-            | Ok "" -> Ok (List.rev acc)
-            | Ok line -> (
-                match String.index_opt line ':' with
-                | None -> headers acc
-                | Some index ->
-                    let name =
-                      String.sub line 0 index |> String.trim
-                      |> String.lowercase_ascii
-                    in
-                    let value =
-                      String.sub line (index + 1)
-                        (String.length line - index - 1)
-                      |> String.trim
-                    in
-                    headers ((name, value) :: acc))
-          in
-          match headers [] with
-          | Error _ as error -> error
-          | Ok headers -> Ok (status, reason, headers)))
+            | Ok headers -> Ok (status, reason, headers)))
 
 let check_handshake key (status, reason, headers) =
   if status <> 101 then Error (Handshake_rejected { status; reason })
@@ -289,9 +300,7 @@ let with_timeout clock timeout action =
       | Error `Timeout -> Error Timeout)
 
 let close_stream stream =
-  try Eio.Flow.close stream with
-  | Eio.Cancel.Cancelled _ as exn -> raise exn
-  | _ -> ()
+  Eio.Cancel.protect (fun () -> try Eio.Flow.close stream with _ -> ())
 
 let open_stream ~sw ~net ?https uri =
   let scheme = scheme uri in
@@ -300,7 +309,9 @@ let open_stream ~sw ~net ?https uri =
     | Error _ as error -> error
     | Ok raw -> (
         try Ok (Ws_tls.client_of_flow https uri raw :> stream) with
-        | Eio.Cancel.Cancelled _ as exn -> raise exn
+        | Eio.Cancel.Cancelled _ as exn ->
+            close_stream raw;
+            raise exn
         | (Tls_eio.Tls_alert _ | Tls_eio.Tls_failure _) as exn ->
             close_stream raw;
             Error (Tls (Printexc.to_string exn))

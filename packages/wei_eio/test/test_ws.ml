@@ -499,6 +499,52 @@ let test_wss_ip_literal env =
       | _ -> Alcotest.fail "non-finite or non-positive timeout_s was accepted")
     [ Float.nan; Float.infinity; Float.neg_infinity; 0.0; -1.0 ]
 
+let test_handshake_oversized_headers env =
+  with_server env
+    (fun flow ->
+      let reader = Eio.Buf_read.of_flow ~max_size:65536 flow in
+      ignore (read_handshake reader);
+      let line = "X-Pad: " ^ String.make 1000 'a' ^ "\r\n" in
+      try
+        Eio.Flow.copy_string "HTTP/1.1 101 Switching Protocols\r\n" flow;
+        for _ = 1 to 80 do
+          Eio.Flow.copy_string line flow
+        done;
+        Eio.Flow.copy_string "\r\n" flow
+      with _ -> ())
+    (fun ~sw uri ->
+      match
+        Ws.connect ~sw ~net:env#net ~clock:env#clock (Uri.of_string uri)
+      with
+      | Error (Ws.Invalid_handshake _) -> ()
+      | Error error -> failf "unexpected error: %a" Ws.pp_error error
+      | Ok connection ->
+          Ws.release connection;
+          Alcotest.fail "oversized cumulative handshake headers should fail")
+
+let test_handshake_timeout_closes_socket env =
+  let peer_closed = ref false in
+  with_server env
+    (fun flow ->
+      let reader = Eio.Buf_read.of_flow ~max_size:65536 flow in
+      ignore (read_handshake reader);
+      (try ignore (Eio.Buf_read.any_char reader) with End_of_file | _ -> ());
+      peer_closed := true)
+    (fun ~sw uri ->
+      (match
+         Ws.connect ~sw ~net:env#net ~clock:env#clock ~timeout_s:0.05
+           (Uri.of_string uri)
+       with
+      | Error Ws.Timeout -> ()
+      | Error error -> failf "unexpected error: %a" Ws.pp_error error
+      | Ok connection ->
+          Ws.release connection;
+          Alcotest.fail "stalled handshake should time out");
+      Alcotest.(check bool)
+        "timed-out handshake closes client socket while outer switch stays open"
+        true
+        (wait_until env#clock (fun () -> !peer_closed)))
+
 let () =
   Eio_main.run @@ fun env ->
   Alcotest.run "wei_eio_ws"
@@ -525,5 +571,9 @@ let () =
               test_large_frame_above_64k env);
           Alcotest.test_case "wss IP literal" `Quick (fun () ->
               test_wss_ip_literal env);
+          Alcotest.test_case "handshake oversized headers" `Quick (fun () ->
+              test_handshake_oversized_headers env);
+          Alcotest.test_case "handshake timeout closes socket" `Quick (fun () ->
+              test_handshake_timeout_closes_socket env);
         ] );
     ]

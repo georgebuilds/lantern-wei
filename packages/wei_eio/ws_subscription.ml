@@ -24,12 +24,17 @@ let check_backoff backoff =
 
 type websocket = {
   connect : sw:Eio.Switch.t -> (Wei_eio_ws.Ws.t, Wei_eio_ws.Ws.error) result;
+  timeout_s : float option;
   backoff : backoff;
 }
 
 let websocket ~net ~clock ?https ?headers ?timeout_s ?max_message_bytes
     ?(backoff = default_backoff) uri =
   check_backoff backoff;
+  (match timeout_s with
+  | Some seconds when (not (Float.is_finite seconds)) || seconds <= 0. ->
+      invalid_arg "Watch.websocket: timeout_s must be positive"
+  | _ -> ());
   (match max_message_bytes with
   | Some limit when limit <= 0 ->
       invalid_arg "Watch.websocket: max_message_bytes must be positive"
@@ -40,6 +45,7 @@ let websocket ~net ~clock ?https ?headers ?timeout_s ?max_message_bytes
       (fun ~sw ->
         Wei_eio_ws.Ws.connect ~sw ~net ~clock ?https ?headers ?timeout_s
           ?max_message_bytes uri);
+    timeout_s;
     backoff;
   }
 
@@ -76,36 +82,46 @@ let subscribe_request kind =
 let unsubscribe_request subscription_id =
   Rpc.encode ~id:2 (Rpc.Unsubscribe subscription_id) |> Yojson.Safe.to_string
 
-let await_subscription connection kind ~notify =
-  match Wei_eio_ws.Ws.send_text connection (subscribe_request kind) with
-  | Error _ as error -> error
-  | Ok () ->
-      let rec loop () =
-        match Wei_eio_ws.Ws.recv connection with
-        | Error _ as error -> error
-        | Ok (Wei_eio_ws.Ws.Close _) ->
-            Error
-              (Wei_eio_ws.Ws.Closed "the connection closed before subscribing")
-        | Ok (Wei_eio_ws.Ws.Ping _ | Wei_eio_ws.Ws.Pong _) -> loop ()
-        | Ok (Wei_eio_ws.Ws.Text text | Wei_eio_ws.Ws.Binary text) -> (
-            match json text with
-            | None -> loop ()
-            | Some json -> (
-                if is_response_for 1 json then
-                  match Rpc.decode_response ~id:1 (Rpc.Subscribe kind) json with
-                  | Ok subscription_id -> Ok subscription_id
-                  | Error error ->
-                      Error
-                        (Wei_eio_ws.Ws.Protocol_error
-                           (Format.asprintf "%a" Wei.Error.pp error))
-                else
-                  match Subscription.notification_of_json kind json with
-                  | Ok _ ->
-                      notify ();
-                      loop ()
-                  | Error _ -> loop ()))
-      in
-      loop ()
+let await_subscription ~clock ~timeout_s connection kind ~notify =
+  let run () =
+    match Wei_eio_ws.Ws.send_text connection (subscribe_request kind) with
+    | Error _ as error -> error
+    | Ok () ->
+        let rec loop () =
+          match Wei_eio_ws.Ws.recv connection with
+          | Error _ as error -> error
+          | Ok (Wei_eio_ws.Ws.Close _) ->
+              Error
+                (Wei_eio_ws.Ws.Closed "the connection closed before subscribing")
+          | Ok (Wei_eio_ws.Ws.Ping _ | Wei_eio_ws.Ws.Pong _) -> loop ()
+          | Ok (Wei_eio_ws.Ws.Text text | Wei_eio_ws.Ws.Binary text) -> (
+              match json text with
+              | None -> loop ()
+              | Some json -> (
+                  if is_response_for 1 json then
+                    match
+                      Rpc.decode_response ~id:1 (Rpc.Subscribe kind) json
+                    with
+                    | Ok subscription_id -> Ok subscription_id
+                    | Error error ->
+                        Error
+                          (Wei_eio_ws.Ws.Protocol_error
+                             (Format.asprintf "%a" Wei.Error.pp error))
+                  else
+                    match Subscription.notification_of_json kind json with
+                    | Ok _ ->
+                        notify ();
+                        loop ()
+                    | Error _ -> loop ()))
+        in
+        loop ()
+  in
+  match timeout_s with
+  | None -> run ()
+  | Some seconds -> (
+      match Eio.Time.with_timeout clock seconds (fun () -> Ok (run ())) with
+      | Ok result -> result
+      | Error `Timeout -> Error Wei_eio_ws.Ws.Timeout)
 
 let read_loop connection kind subscription_id ~notify =
   let rec loop () =
@@ -168,7 +184,10 @@ let run ~sw ~clock websocket kind ~notify ~reconnects =
     match connect ~sw:conn_sw with
     | Error _ -> (`Failed, had_connection, attempt)
     | Ok connection -> (
-        match await_subscription connection kind ~notify with
+        match
+          await_subscription ~clock ~timeout_s:websocket.timeout_s connection
+            kind ~notify
+        with
         | Error _ ->
             Wei_eio_ws.Ws.release connection;
             (`Failed, had_connection, attempt)
