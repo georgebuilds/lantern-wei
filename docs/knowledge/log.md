@@ -2,6 +2,17 @@
 
 ## 2026-12-14
 
+- Completed Round 2 quality-pass hardening across [ABI](abi.md),
+  [WebSocket subscriptions](websocket.md), [watchers](watchers.md),
+  [SIWE](siwe.md), [bindings](bindings.md), and the
+  [Camavel overlay](camavel-overlay.md) (12 verified findings: bounded public
+  SIWE JSON nesting, WebSocket cancel socket cleanup and cumulative handshake
+  header cap, `Watch.websocket` `timeout_s` validation and `eth_subscribe`
+  timeout, optional `0x`/`0X` signature prefixes in `Wei_eio.Siwe.verify`,
+  `Watch.blocks` start-block clamping, `Reorg.find_common` bounds and header
+  verification, negative `Fixed_array` witness validation, `Wei_camavel.Siwe`
+  RNG preservation and whitespace rejection, `wei-bindgen` chain ID and module
+  name/witness validation, and `Indexer.valid_name` leading character checks).
 - Remediated 19 verified quality-pass findings across [ABI](abi.md),
   [transactions](transactions.md), [SIWE](siwe.md),
   [WebSocket subscriptions](websocket.md), [watchers](watchers.md),

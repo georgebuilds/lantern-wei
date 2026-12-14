@@ -423,6 +423,59 @@ let test_reserved_decode_error_and_param_shadowing () =
     && contains ml "Wei.Contract.address wei_contract"
     && contains ml "wei_contract_2")
 
+let test_typescript_invalid_and_duplicate_chain_ids () =
+  let source = load_ok "[]" in
+  let addr =
+    Wei.Address.of_string "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+    |> Result.get_ok
+  in
+  List.iter
+    (fun (label, addresses) ->
+      match
+        Wei_ppx.Typescript.generate { name = "erc20"; addresses } source
+      with
+      | Ok _ -> Alcotest.failf "%s should have been rejected" label
+      | Error (Wei_ppx.Bindgen_error.Generate _) -> ()
+      | Error error ->
+          Alcotest.failf "%s unexpected error: %s" label
+            (Wei_ppx.Bindgen_error.message error))
+    [
+      ("duplicate chain id", [ (Z.one, addr); (Z.one, addr) ]);
+      ("zero chain id", [ (Z.zero, addr) ]);
+      ("negative chain id", [ (Z.of_int (-1), addr) ]);
+    ]
+
+let test_module_name_and_record_witness_collision () =
+  let source = load_ok "[]" in
+  List.iter
+    (fun bad_name ->
+      match
+        Wei_ppx.Generator.generate
+          (Wei_ppx.Generator.default_options bad_name)
+          source
+      with
+      | Ok _ ->
+          Alcotest.failf "module name %S should have been rejected" bad_name
+      | Error (Wei_ppx.Bindgen_error.Generate _) -> ()
+      | Error error ->
+          Alcotest.failf "unexpected error for %S: %s" bad_name
+            (Wei_ppx.Bindgen_error.message error))
+    [ "_leading_underscore"; "quote'name"; "123digit"; "" ];
+  let collision_abi =
+    {|[
+      {"type":"function","name":"set","inputs":[
+        {"name":"pair","type":"tuple","components":[
+          {"name":"a","type":"uint256"}
+        ]}
+      ],"outputs":[],"stateMutability":"nonpayable"},
+      {"type":"function","name":"structSetPairWitness","inputs":[],"outputs":[],"stateMutability":"view"}
+    ]|}
+  in
+  let message = load_and_generate_error collision_abi in
+  Alcotest.(check bool)
+    "function colliding with record witness is rejected cleanly" true
+    (contains message "collides with another binding")
+
 let tests =
   [
     Alcotest.test_case "plain array" `Quick test_plain_array;
@@ -451,6 +504,10 @@ let tests =
       test_valid_solidity_special_identifiers;
     Alcotest.test_case "reserved decode_error and handle shadowing" `Quick
       test_reserved_decode_error_and_param_shadowing;
+    Alcotest.test_case "typescript invalid and duplicate chain ids" `Quick
+      test_typescript_invalid_and_duplicate_chain_ids;
+    Alcotest.test_case "module name and record witness collision" `Quick
+      test_module_name_and_record_witness_collision;
   ]
 
 let () = Alcotest.run "wei_ppx_generator" [ ("generator", tests) ]

@@ -167,7 +167,8 @@ let rec validate_witness : type a. a ty -> (unit, error) result = function
       | Ok _ -> Ok ()
       | Error error -> Error error)
   | Array element -> validate_witness element
-  | Fixed_array (_, element) -> validate_witness element
+  | Fixed_array (count, element) ->
+      if count < 0 then Error Too_many_items else validate_witness element
   | Record { record_fields; _ } -> validate_witness_fields record_fields
 
 and validate_witness_fields : type r k. (r, k) fields -> (unit, error) result =

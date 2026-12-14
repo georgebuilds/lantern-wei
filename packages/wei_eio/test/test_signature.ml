@@ -195,6 +195,43 @@ let test_transport_error () =
           | Error.Transport _ -> ()
           | _ -> Alcotest.failf "unexpected error: %a" Error.pp error))
 
+let test_siwe_optional_hex_prefix () =
+  let secret =
+    Signature.secret_key_of_hex
+      "0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318"
+    |> Result.get_ok
+  in
+  let signer_address = Signature.address secret in
+  let message =
+    Siwe.make ~domain:"example.com" ~address:signer_address
+      ~uri:"https://example.com/login" ~chain_id:U256.one ~nonce:"abcd1234"
+      ~issued_at:"2025-01-01T00:00:00Z" ()
+    |> Result.get_ok
+  in
+  let signed = Siwe.sign secret message in
+  let prefixed = Hex.encode (Signature.to_bytes signed) in
+  let bare = String.sub prefixed 2 (String.length prefixed - 2) in
+  let upper = "0X" ^ bare in
+  let expectation : Wei_eio.Siwe.expectation =
+    {
+      domain = "example.com";
+      uri = "https://example.com/login";
+      chain_id = U256.one;
+      nonce = "abcd1234";
+      issued_after = 1735689590.0;
+      now = 1735689610.0;
+      skew_s = 60.0;
+    }
+  in
+  List.iter
+    (fun (label, sig_hex) ->
+      match Wei_eio.Siwe.verify message ~signature:sig_hex expectation with
+      | Ok () -> ()
+      | Error error ->
+          Alcotest.failf "%s signature rejected: %a" label Wei_eio.Siwe.pp_error
+            error)
+    [ ("0x-prefixed", prefixed); ("unprefixed", bare); ("0X-prefixed", upper) ]
+
 let () =
   Alcotest.run "wei_eio_signature"
     [
@@ -208,5 +245,10 @@ let () =
           Alcotest.test_case "other return value" `Quick test_other_value;
           Alcotest.test_case "revert is false" `Quick test_revert_is_false;
           Alcotest.test_case "transport error" `Quick test_transport_error;
+        ] );
+      ( "siwe",
+        [
+          Alcotest.test_case "optional 0x prefix" `Quick
+            test_siwe_optional_hex_prefix;
         ] );
     ]

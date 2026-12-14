@@ -145,6 +145,15 @@ let expected_scheme uri =
 let actual_scheme message =
   match Siwe.scheme message with Some scheme -> scheme | None -> "https"
 
+let decode_signature_hex text =
+  let length = String.length text in
+  let body =
+    if length >= 2 && text.[0] = '0' && (text.[1] = 'x' || text.[1] = 'X') then
+      String.sub text 2 (length - 2)
+    else text
+  in
+  Hex.decode ("0x" ^ body)
+
 let verify ?eip1271 message ~signature expectation =
   let actual_domain = Siwe.domain message in
   if not (String.equal actual_domain expectation.domain) then
@@ -176,6 +185,6 @@ let verify ?eip1271 message ~signature expectation =
           match check_time expectation message with
           | Error _ as error -> error
           | Ok () -> (
-              match Hex.decode signature with
+              match decode_signature_hex signature with
               | Error _ -> Error Invalid_signature
               | Ok raw -> verify_signature ?eip1271 message raw)

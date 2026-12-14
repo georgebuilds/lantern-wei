@@ -432,6 +432,22 @@ let test_decode_tuple () =
    with
   | Error Abi.Too_many_items -> ()
   | _ -> Alcotest.fail "zero-size Fixed_array ignored limits.max_array_length");
+  let negative_fixed = Abi.Array (Abi.Fixed_array (-1, Abi.uint256)) in
+  (match Abi.encode negative_fixed [] with
+  | Error Abi.Too_many_items -> ()
+  | _ -> Alcotest.fail "encode accepted negative Fixed_array length");
+  (match Abi.decode negative_fixed empty_array_data with
+  | Error Abi.Too_many_items -> ()
+  | _ -> Alcotest.fail "decode accepted negative Fixed_array length");
+  let negative_tuple =
+    Abi.tuple "Neg" Abi.(Cons (field "" negative_fixed Fun.id, Nil)) Fun.id
+  in
+  (match Abi.decode_tuple negative_tuple empty_array_data with
+  | Error Abi.Too_many_items -> ()
+  | _ -> Alcotest.fail "decode_tuple accepted negative Fixed_array length");
+  (match Abi.indexed_topic negative_fixed [] with
+  | Error Abi.Too_many_items -> ()
+  | _ -> Alcotest.fail "indexed_topic accepted negative Fixed_array length");
   Alcotest.check_raises "a non-tuple witness is rejected"
     (Invalid_argument "Abi.decode_tuple: not a record witness") (fun () ->
       ignore (Abi.decode_tuple Abi.uint256 ""))

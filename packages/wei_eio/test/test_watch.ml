@@ -592,6 +592,99 @@ let test_logs_initial_block_mid_poll_reorg () =
           Alcotest.failf "expected one canonical log at block 5, got %d"
             (List.length changes))
 
+let test_blocks_deep_reorg_clamps_to_from () =
+  let b0 = make_block ~number:0 ~parent:zero_hash () in
+  let b1 = make_block ~number:1 ~parent:b0.hash () in
+  let b2 = make_block ~number:2 ~parent:b1.hash () in
+  let b3 = make_block ~number:3 ~parent:b2.hash () in
+  let b4 = make_block ~number:4 ~parent:b3.hash () in
+  let b5_a =
+    { number = Z.of_int 5; hash = hash_of_int 501; parent = b4.hash; logs = [] }
+  in
+  let b5_b =
+    { number = Z.of_int 5; hash = hash_of_int 502; parent = b4.hash; logs = [] }
+  in
+  let b6_b =
+    {
+      number = Z.of_int 6;
+      hash = hash_of_int 602;
+      parent = b5_b.hash;
+      logs = [];
+    }
+  in
+  let prefix = [ b0; b1; b2; b3; b4 ] in
+  let chain = ref (prefix @ [ b5_a ]) in
+  with_provider chain (fun env provider ->
+      let seen = ref [] in
+      (try
+         Eio.Switch.run @@ fun sw ->
+         Wei_eio.Watch.blocks ~sw ~clock:env#clock ~poll_interval_s:0.01
+           ~reorg_depth:3 ~from:(Z.of_int 5) provider (fun header ->
+             seen := header :: !seen);
+         wait_for env 1 seen;
+         chain := prefix @ [ b5_b; b6_b ];
+         wait_for env 3 seen;
+         Eio.Time.sleep env#clock 0.03;
+         Eio.Switch.fail sw Exit
+       with Exit -> ());
+      let emitted = List.rev !seen in
+      Alcotest.(check bool)
+        "never rewinds before from block 5" true
+        (List.for_all
+           (fun (h : Block.header) -> Z.compare h.number (Z.of_int 5) >= 0)
+           emitted);
+      Alcotest.(check (list string))
+        "emits 5a, then replacement 5b and 6b"
+        [ Hash.to_hex b5_a.hash; Hash.to_hex b5_b.hash; Hash.to_hex b6_b.hash ]
+        (List.map (fun (h : Block.header) -> Hash.to_hex h.hash) emitted))
+
+let test_reorg_find_common_guards () =
+  let b0 = make_block ~number:0 ~parent:zero_hash () in
+  let b1_canonical =
+    { number = Z.one; hash = hash_of_int 11; parent = b0.hash; logs = [] }
+  in
+  let b1_orphan =
+    { number = Z.one; hash = hash_of_int 12; parent = b0.hash; logs = [] }
+  in
+  let wrong_height_block =
+    { number = Z.of_int 99; hash = b1_orphan.hash; parent = b0.hash; logs = [] }
+  in
+  let chain = ref [ b0; b1_canonical ] in
+  let upstream = transport chain in
+  let transport =
+    Wei_eio.Transport.of_fun ~name:"reorg-mismatch" (fun body ->
+        match request_method body with
+        | "eth_getBlockByHash" ->
+            Ok (result body (Block.to_json (as_block wrong_height_block)))
+        | _ ->
+            Wei_eio.Transport.send upstream body
+            |> Result.map_error (fun error -> error.Wei.Error.reason))
+  in
+  with_transport transport (fun _env provider ->
+      Alcotest.check_raises "negative start_block"
+        (Invalid_argument "Reorg.find_common: start_block must not be negative")
+        (fun () ->
+          ignore
+            (Wei_eio.Reorg.find_common provider ~start_block:(-1L)
+               ~cursor:(1L, b1_canonical.hash)));
+      Alcotest.check_raises "negative cursor block"
+        (Invalid_argument
+           "Reorg.find_common: cursor block number must not be negative")
+        (fun () ->
+          ignore
+            (Wei_eio.Reorg.find_common provider ~start_block:0L
+               ~cursor:(-1L, b1_canonical.hash)));
+      match
+        Wei_eio.Reorg.find_common provider ~start_block:0L
+          ~cursor:(1L, b1_orphan.hash)
+      with
+      | Error (Error.Decode { method_ = "eth_getBlockByHash"; _ }) -> ()
+      | Ok _ ->
+          Alcotest.fail
+            "find_common accepted mismatched block number from \
+             eth_getBlockByHash"
+      | Error error -> Alcotest.failf "unexpected error: %a" Error.pp error)
+
 let tests =
   [
     Alcotest.test_case "blocks" `Quick test_blocks;
@@ -609,6 +702,10 @@ let tests =
     Alcotest.test_case "logs mid-poll reorg" `Quick test_logs_mid_poll_reorg;
     Alcotest.test_case "logs initial block mid-poll reorg" `Quick
       test_logs_initial_block_mid_poll_reorg;
+    Alcotest.test_case "blocks deep reorg clamps to from" `Quick
+      test_blocks_deep_reorg_clamps_to_from;
+    Alcotest.test_case "reorg find_common guards" `Quick
+      test_reorg_find_common_guards;
   ]
 
 let () = Alcotest.run "wei_eio_watch" [ ("watch", tests) ]

@@ -169,7 +169,10 @@ let unique_type_name context base =
     let candidate =
       if index = 1 then base else Printf.sprintf "%s_%d" base index
     in
-    if List.mem candidate context.type_names then loop (index + 1)
+    if
+      List.mem candidate context.type_names
+      || List.mem (candidate ^ "_witness") context.value_names
+    then loop (index + 1)
     else candidate
   in
   loop 1
@@ -183,6 +186,7 @@ let make_record context path fields =
       in
       let record_name = unique_type_name context ("struct_" ^ joined) in
       context.type_names <- record_name :: context.type_names;
+      context.value_names <- (record_name ^ "_witness") :: context.value_names;
       let record = { record_name; record_fields = fields } in
       context.records <- context.records @ [ record ];
       Tuple record
@@ -1075,13 +1079,13 @@ let assemble_ml event_bindings function_bindings error_bindings =
 
 let valid_module_name name =
   name <> ""
-  && (match name.[0] with 'a' .. 'z' | 'A' .. 'Z' | '_' -> true | _ -> false)
+  && (match name.[0] with 'a' .. 'z' | 'A' .. 'Z' -> true | _ -> false)
   && not
        (String.exists
           (fun character ->
             not
               (match character with
-              | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\'' -> true
+              | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true
               | _ -> false))
           name)
 
