@@ -57,6 +57,10 @@ let generate_ocaml ~contract ~name ~out_dir path =
             | Error _ as error -> error
             | Ok () -> write_file ml_path ml))
 
+let is_decimal text =
+  String.length text > 0
+  && String.for_all (function '0' .. '9' -> true | _ -> false) text
+
 let parse_address text =
   match String.index_opt text ':' with
   | None -> Error (Printf.sprintf "%S is not <chain-id>:<address>" text)
@@ -65,19 +69,24 @@ let parse_address text =
       let address =
         String.sub text (index + 1) (String.length text - index - 1)
       in
-      match
-        try Some (Z.of_string chain_text) with Invalid_argument _ -> None
-      with
-      | None -> Error (Printf.sprintf "%S is not a chain id" chain_text)
-      | Some chain_id when Z.sign chain_id < 0 ->
-          Error (Printf.sprintf "%S is not a chain id" chain_text)
-      | Some chain_id -> (
-          match Address.of_string address with
-          | Ok address -> Ok (chain_id, address)
-          | Error error ->
-              Error
-                (Format.asprintf "invalid address %S: %a" address
-                   Address.pp_error error)))
+      if not (is_decimal chain_text) then
+        Error
+          (Printf.sprintf "%S is not a positive decimal chain id" chain_text)
+      else
+        match
+          try Some (Z.of_string chain_text) with Invalid_argument _ -> None
+        with
+        | None -> Error (Printf.sprintf "%S is not a chain id" chain_text)
+        | Some chain_id when Z.sign chain_id <= 0 ->
+            Error
+              (Printf.sprintf "%S is not a positive decimal chain id" chain_text)
+        | Some chain_id -> (
+            match Address.of_string address with
+            | Ok address -> Ok (chain_id, address)
+            | Error error ->
+                Error
+                  (Format.asprintf "invalid address %S: %a" address
+                     Address.pp_error error)))
 
 let generate_typescript ~contract ~name ~out ~check ~addresses path =
   match read_source ~contract path with

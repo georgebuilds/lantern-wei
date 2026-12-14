@@ -10,7 +10,11 @@ let generated_module_name path =
         | _ -> '_')
       name
   in
-  if name = "" then "contract" else name
+  if name = "" then "contract"
+  else
+    match name.[0] with
+    | 'a' .. 'z' | 'A' .. 'Z' -> name
+    | _ -> "contract_" ^ name
 
 let resolve_path ~input_name path =
   let candidates =
