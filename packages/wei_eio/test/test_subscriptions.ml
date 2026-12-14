@@ -841,6 +841,53 @@ let test_backoff_grows_across_immediate_closes env =
             (d_reset < 0.10)
       | _ -> Alcotest.fail "expected at least five connection timestamps")
 
+let test_burst_and_finite_to_block_closes_ws env =
+  let block0 = make_block ~number:0 ~parent:zero_hash () in
+  let block1 = make_block ~number:1 ~parent:block0.hash () in
+  let block1 =
+    {
+      block1 with
+      logs = [ make_log ~block:block1 0; make_log ~block:block1 1 ];
+    }
+  in
+  let chain = ref [ block0 ] in
+  with_server env (fun ~sw:_ server uri ->
+      with_provider chain (fun provider ->
+          let seen = ref [] in
+          let websocket = make_websocket env uri in
+          let filter =
+            Log.filter ~from_block:(Block.Number Z.zero)
+              ~to_block:(Block.Number Z.one) ()
+          in
+          (* The switch must terminate on its own once to_block is reached,
+             closing the WebSocket subscription without leaking a fiber. *)
+          let finished =
+            Eio.Time.with_timeout env#clock 2.0 (fun () ->
+                Eio.Switch.run @@ fun watcher_sw ->
+                Wei_eio.Watch.logs ~sw:watcher_sw ~clock:env#clock
+                  ~poll_interval_s:5.0 ~websocket provider filter (fun change ->
+                    seen := change :: !seen);
+                if
+                  not (wait_until env#clock (fun () -> server.connections >= 1))
+                then Alcotest.fail "the subscription did not connect";
+                chain := [ block0; block1 ];
+                let subscription = current_subscription server in
+                for _ = 1 to 10 do
+                  List.iter
+                    (fun log ->
+                      send server (log_notification ~subscription log))
+                    block1.logs
+                done;
+                Ok ())
+          in
+          (match finished with
+          | Ok () -> ()
+          | Error `Timeout ->
+              Alcotest.fail
+                "finite to_block watcher hung with leaked WebSocket fiber");
+          Alcotest.(check int)
+            "delivered both logs in bounded range" 2 (List.length !seen)))
+
 let () =
   Eio_main.run @@ fun env ->
   Alcotest.run "wei_eio_subscriptions"
@@ -863,5 +910,7 @@ let () =
               test_unsubscribe_on_stop env);
           Alcotest.test_case "backoff grows across immediate closes" `Quick
             (fun () -> test_backoff_grows_across_immediate_closes env);
+          Alcotest.test_case "burst wakeup and finite to_block closes ws" `Quick
+            (fun () -> test_burst_and_finite_to_block_closes_ws env);
         ] );
     ]

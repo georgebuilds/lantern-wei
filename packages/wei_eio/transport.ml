@@ -48,15 +48,17 @@ let http ~net ~clock ?https ?(headers = []) ?timeout_s
       invalid_arg "Transport.http: the URI must have a host"
   | Some _ -> ());
   let name = Option.value name ~default:(name_of_uri uri) in
-  (match (scheme, ip_literal) with
-  | "https", Some host ->
-      let endpoint = if String.equal name "" then host else name in
-      invalid_arg
-        (Format.asprintf
-           "Transport.http: HTTPS endpoint %s has IP literal host %s; use a \
-            DNS hostname so the TLS certificate can be verified"
-           endpoint host)
-  | _ -> ());
+  (if String.equal scheme "https" then
+     match Wei_eio_ws.Ws_tls.tls_host uri with
+     | Ok _ -> ()
+     | Error reason ->
+         let endpoint =
+           if String.equal name "" then Option.value ip_literal ~default:"https"
+           else name
+         in
+         invalid_arg
+           (Format.asprintf "Transport.http: HTTPS endpoint %s %s" endpoint
+              reason));
   let https, https_error =
     if scheme = "https" then
       match https with
@@ -216,6 +218,17 @@ let retry ~clock ?(policy = default_policy) ?max_retry_after_s transport =
   in
   { name = transport.name; send; children = Some [ transport ] }
 
+let demote order transport =
+  let rec update () =
+    let current = Atomic.get order in
+    let next =
+      List.filter (fun candidate -> candidate != transport) current
+      @ [ transport ]
+    in
+    if not (Atomic.compare_and_set order current next) then update ()
+  in
+  update ()
+
 let fallback ?(rank = true) transports =
   let order = Atomic.make transports in
   let name = "fallback" in
@@ -228,10 +241,7 @@ let fallback ?(rank = true) transports =
           match transport.send body with
           | Ok _ as result -> result
           | Error error -> (
-              if rank then
-                Atomic.set order
-                  (List.filter (fun candidate -> candidate != transport) current
-                  @ [ transport ]);
+              if rank then demote order transport;
               match rest with [] -> Error error | _ -> loop rest))
     in
     loop current

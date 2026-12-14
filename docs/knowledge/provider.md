@@ -93,7 +93,9 @@ resynchronizes after a nonce error.
 - Concurrent fibers and domains inside one process are serialized per address.
   The lock unlocks via `Fun.protect` on exception instead of using Eio's
   poisoning `use_rw` wrapper, so a raising callback cannot poison the address
-  entry.
+  entry, and network calls inside `with_nonce` and `resync` remain cancellable
+  (clearing the local cached nonce on `Eio.Cancel.Cancelled` so the next caller
+  resynchronizes from the node).
 - A nonce error triggers one resync and one retry of the callback with the new
   nonce.
 - A builder, signer, or node failure does not consume the nonce.

@@ -82,11 +82,15 @@ The optional `backoff` record controls `initial_delay_s`, `max_delay_s`, and
 `jitter_s`.
 
 `Watch.blocks` subscribes to `newHeads`; `Watch.logs` subscribes to `logs` with
-the address and topic filters. A notification wakes the poller immediately, so
-the event is delivered without waiting for the next poll interval. The
-subscription payload is not trusted for canonicality: the poller fetches the
-header and `eth_getLogs` range and applies the same parent-hash and history
-checks.
+the address and topic filters. A notification wakes the poller via a
+non-blocking coalescing wakeup signal so bursts cannot stall WebSocket reads or
+ping replies. The subscription payload is not trusted for canonicality: the
+poller fetches the header and `eth_getLogs` range, verifies parent-hash
+continuity and `log.block_hash` against each fetched header before emitting,
+and runs reorg recovery if a fork lands mid-poll. Each WebSocket connection
+runs in a per-session switch with a bounded cleanup timeout, and `Watch.logs`
+shuts down its subscription switch automatically when a finite `to_block` range
+finishes.
 
 A dropped connection reconnects with exponential backoff and deterministic
 jitter; the attempt counter persists across premature drops and resets once a

@@ -428,6 +428,30 @@ let test_masks_are_not_predictable env =
         "masks are not zero" true
         (not (List.exists (fun mask -> mask = "\000\000\000\000") masks)))
 
+let test_large_frame_above_64k env =
+  let payload = String.make 100_000 'z' in
+  with_server env
+    (fun flow ->
+      let reader = Eio.Buf_read.of_flow ~max_size:65536 flow in
+      let _handshake, _key = accept_handshake flow reader in
+      ignore (read_frame reader);
+      write_frame flow ~fin:true ~opcode:0x1 payload)
+    (fun ~sw uri ->
+      let connection = connect env ~sw uri in
+      (match Ws.send_text connection "go" with
+      | Ok () -> ()
+      | Error error -> failf "send failed: %a" Ws.pp_error error);
+      (match Ws.recv connection with
+      | Ok (Ws.Text received) ->
+          Alcotest.(check int)
+            "100 KB frame length" 100_000 (String.length received);
+          Alcotest.(check bool)
+            "100 KB frame matches" true
+            (String.equal payload received)
+      | Ok _ -> Alcotest.fail "unexpected frame type"
+      | Error error -> failf "large frame failed: %a" Ws.pp_error error);
+      Ws.release connection)
+
 let test_wss_ip_literal env =
   let check uri host =
     match
@@ -450,8 +474,30 @@ let test_wss_ip_literal env =
         Alcotest.(check bool) (uri ^ " names the host") true found
     | _ -> Alcotest.failf "%s was accepted" uri
   in
+  let check_invalid uri =
+    match
+      Eio.Switch.run (fun sw ->
+          Ws.connect ~sw ~net:env#net ~clock:env#clock (Uri.of_string uri))
+    with
+    | exception Invalid_argument _ -> ()
+    | _ -> Alcotest.failf "%s was accepted" uri
+  in
   check "wss://127.0.0.1/rpc" "127.0.0.1";
-  check "wss://[2001:db8::1]/rpc" "2001:db8::1"
+  check "wss://[2001:db8::1]/rpc" "2001:db8::1";
+  check_invalid "wss://127.0.0.1./rpc";
+  check_invalid "wss://2130706433/rpc";
+  check_invalid "wss://0x7f000001/rpc";
+  check_invalid "wss://rpc_node.internal/rpc";
+  List.iter
+    (fun timeout_s ->
+      match
+        Eio.Switch.run (fun sw ->
+            Ws.connect ~sw ~net:env#net ~clock:env#clock ~timeout_s
+              (Uri.of_string "ws://127.0.0.1:1/rpc"))
+      with
+      | exception Invalid_argument _ -> ()
+      | _ -> Alcotest.fail "non-finite or non-positive timeout_s was accepted")
+    [ Float.nan; Float.infinity; Float.neg_infinity; 0.0; -1.0 ]
 
 let () =
   Eio_main.run @@ fun env ->
@@ -475,6 +521,8 @@ let () =
               test_oversized_message env);
           Alcotest.test_case "mask unpredictability" `Quick (fun () ->
               test_masks_are_not_predictable env);
+          Alcotest.test_case "large frame above 64 KiB" `Quick (fun () ->
+              test_large_frame_above_64k env);
           Alcotest.test_case "wss IP literal" `Quick (fun () ->
               test_wss_ip_literal env);
         ] );

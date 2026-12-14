@@ -384,6 +384,41 @@ let test_eip7702_wallet_preflight () =
                     "reused nonce 0" "0" (U256.to_string tx.nonce)
               | _ -> Alcotest.fail "expected EIP-7702 transaction")))
 
+let test_nonce_cancellation_unblocks_and_clears_cache () =
+  let state = create_state () in
+  Eio_mock.Backend.run_full (fun _env ->
+      match Wei_eio.Provider.create (transport state) with
+      | Error error -> Alcotest.failf "unexpected error: %a" Wei.Error.pp error
+      | Ok provider -> (
+          let nonces = Wei_eio.Nonce.create () in
+          let addr = (signer ()).address in
+          let started = Eio.Promise.create () in
+          let outcome =
+            Eio.Fiber.first
+              (fun () ->
+                let _ =
+                  Wei_eio.Nonce.with_nonce nonces provider addr (fun ~nonce:_ ->
+                      Eio.Promise.resolve (snd started) ();
+                      Eio.Fiber.await_cancel ())
+                in
+                `Completed)
+              (fun () ->
+                Eio.Promise.await (fst started);
+                `Cancelled)
+          in
+          (match outcome with
+          | `Cancelled -> ()
+          | `Completed -> Alcotest.fail "stalled with_nonce ignored cancel");
+          Alcotest.(check bool)
+            "cancelled with_nonce clears cached nonce" true
+            (Option.is_none (Wei_eio.Nonce.peek nonces addr));
+          let wallet = Wei_eio.Wallet.create ~nonces provider (signer ()) in
+          match Wei_eio.Wallet.write_builder wallet ~build with
+          | Ok _ -> Alcotest.(check int) "follow-up send succeeds" 1 state.sends
+          | Error error ->
+              Alcotest.failf "follow-up write after cancel failed: %a"
+                Wei.Error.pp error))
+
 let tests =
   [
     Alcotest.test_case "sequential nonces" `Quick test_sequential_nonces;
@@ -396,6 +431,8 @@ let tests =
     Alcotest.test_case "callback exception keeps lock usable" `Quick
       test_callback_exception_does_not_poison_nonce;
     Alcotest.test_case "EIP-7702 preflight" `Quick test_eip7702_wallet_preflight;
+    Alcotest.test_case "nonce cancellation unblocks and clears cache" `Quick
+      test_nonce_cancellation_unblocks_and_clears_cache;
   ]
 
 let () = Alcotest.run "wei_eio_wallet" [ ("wallet", tests) ]

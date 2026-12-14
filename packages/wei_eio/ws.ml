@@ -60,19 +60,17 @@ let validate_uri uri =
   | Some "" when ip_literal = None ->
       invalid_arg "Ws.connect: the URI must have a host"
   | Some _ -> ());
-  match (scheme, ip_literal) with
-  | "wss", Some literal ->
-      let endpoint =
-        match Uri.host uri with
-        | Some host when host <> "" -> host
-        | _ -> literal
-      in
-      invalid_arg
-        (Format.asprintf
-           "Ws.connect: WSS endpoint %s has IP literal host %s; use a DNS \
-            hostname so the TLS certificate can be verified"
-           endpoint literal)
-  | _ -> ()
+  if String.equal scheme "wss" then
+    match Ws_tls.tls_host uri with
+    | Ok _ -> ()
+    | Error reason ->
+        let endpoint =
+          match Uri.host uri with
+          | Some host when host <> "" -> host
+          | _ -> Option.value ip_literal ~default:"wss"
+        in
+        invalid_arg
+          (Format.asprintf "Ws.connect: WSS endpoint %s %s" endpoint reason)
 
 let scheme uri =
   match Uri.scheme uri with
@@ -366,15 +364,32 @@ let connect ~sw ~net ~clock ?https ?(headers = []) ?timeout_s
   if max_frame_bytes <= 0 then
     invalid_arg "Ws.connect: max_frame_bytes must be positive";
   (match timeout_s with
-  | Some seconds when seconds <= 0. ->
+  | Some seconds when (not (Float.is_finite seconds)) || seconds <= 0. ->
       invalid_arg "Ws.connect: timeout_s must be positive"
   | _ -> ());
   Ws_tls.ensure_rng ();
   with_timeout clock timeout_s (fun () ->
       establish ~sw ~net ?https ~headers ~max_message_bytes ~max_frame_bytes uri)
 
+let read_chunk_limit = 65536
+
 let read_exact connection count =
-  try Ok (Eio.Buf_read.take count connection.reader) with
+  try
+    if count = 0 then Ok ""
+    else if count <= read_chunk_limit then
+      Ok (Eio.Buf_read.take count connection.reader)
+    else
+      let buffer = Bytes.create count in
+      let rec loop offset remaining =
+        if remaining = 0 then Ok (Bytes.unsafe_to_string buffer)
+        else
+          let step = min read_chunk_limit remaining in
+          let chunk = Eio.Buf_read.take step connection.reader in
+          Bytes.blit_string chunk 0 buffer offset step;
+          loop (offset + step) (remaining - step)
+      in
+      loop 0 count
+  with
   | Eio.Cancel.Cancelled _ as exn -> raise exn
   | Eio.Buf_read.Buffer_limit_exceeded ->
       Error (Message_too_large { limit = connection.max_frame_bytes })

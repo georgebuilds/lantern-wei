@@ -44,16 +44,18 @@ request headers are allowed for authentication but a newline is rejected.
   frames, and oversized control payloads are rejected.
 - Text messages are validated as UTF-8.
 - `max_frame_bytes` is checked before the payload is allocated.
-  `max_message_bytes` bounds a reassembled message. Both default to 16 MiB.
+  `max_message_bytes` bounds a reassembled message. Both default to 16 MiB, and
+  payloads larger than the 64 KiB handshake reader buffer are read in bounded
+  chunks so large frames succeed without expanding the handshake limit.
 
 ## TLS
 
 `wss://` uses the same TLS setup as `Transport.http`: the system trust anchors
 from `ca-certs`, the process CSPRNG installed only when no generator exists,
 and `tls-eio`. The shared helpers live in `ws_tls`, which `Transport` also uses.
-A `wss` URI whose host is an IP literal is rejected for the same reason as
-HTTPS: the current `tls-eio` interface cannot verify a certificate against an
-IP address, so accepting one would skip name validation.
+Both `https://` and `wss://` require a verifiable DNS hostname (`Domain_name.host`)
+and reject IP literals or invalid DNS hostnames rather than calling `tls-eio`
+without a host name.
 
 ## Subscriptions
 

@@ -245,10 +245,39 @@ let test_error_retryable () =
     (Wei.Error.is_retryable
        (Wei.Error.Rpc { code = -32005; message = "limit"; data = None }))
 
+let test_fallback_multi_demote () =
+  let calls = ref [] in
+  let fail name =
+    Wei_eio.Transport.of_fun ~name (fun _ ->
+        calls := name :: !calls;
+        Error Wei.Error.Timeout)
+  in
+  let succeed name =
+    Wei_eio.Transport.of_fun ~name (fun _ ->
+        calls := name :: !calls;
+        Ok "ok")
+  in
+  let fallback =
+    Wei_eio.Transport.fallback [ fail "a"; fail "b"; succeed "c" ]
+  in
+  Alcotest.(check (result string string))
+    "first call reaches c" (Ok "ok")
+    (Wei_eio.Transport.send fallback "1" |> Result.map_error (fun _ -> "err"));
+  Alcotest.(check (list string))
+    "first call order" [ "a"; "b"; "c" ] (List.rev !calls);
+  calls := [];
+  Alcotest.(check (result string string))
+    "second call hits c first" (Ok "ok")
+    (Wei_eio.Transport.send fallback "2" |> Result.map_error (fun _ -> "err"));
+  Alcotest.(check (list string))
+    "both a and b remain demoted behind c" [ "c" ] (List.rev !calls)
+
 let tests =
   [
     Alcotest.test_case "of_fun" `Quick test_of_fun;
     Alcotest.test_case "fallback order" `Quick test_fallback_order;
+    Alcotest.test_case "fallback multi-failure demotion" `Quick
+      test_fallback_multi_demote;
     Alcotest.test_case "fallback empty" `Quick test_fallback_empty;
     Alcotest.test_case "fallback all fail" `Quick test_fallback_all_fail;
     Alcotest.test_case "retry success" `Quick test_retry_success;
