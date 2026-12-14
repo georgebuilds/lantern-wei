@@ -546,7 +546,7 @@ let build_functions context (contract : Abi_json.contract) =
               (Printf.sprintf
                  "generated function name %S collides with another binding" name);
           context.value_names <- name :: context.value_names;
-          let used = ref [] in
+          let used = ref [ "wei_contract" ] in
           let inputs =
             List.mapi
               (fun index (param : Abi_json.param) ->
@@ -1130,7 +1130,7 @@ let generate options (source : Abi_source.t) =
     let context =
       {
         records = [];
-        value_names = [ "at" ];
+        value_names = [ "at"; "decode_error" ];
         type_names = [ "t"; "error" ];
         module_names = [];
         constructor_names = [ "Unknown" ];
