@@ -91,6 +91,7 @@
       href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=Geist:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap"
     />
     <link rel="stylesheet" href="./wei.css" />
+    <script defer src="https://analytics.georgebuilds.com/b.js" data-site="b38pad"></script>
   </head>
   <body>
     <a class="skip" href="#main-content">Skip to content</a>
@@ -149,7 +150,7 @@
             >
           </div>
           <ul class="hero-meta" aria-label="Release summary">
-            <li>M1 to M7 implemented</li>
+            <li>Four composable packages</li>
             <li>Unaudited &amp; unpublished</li>
             <li>MIT license</li>
           </ul>
@@ -355,7 +356,7 @@
 
       <section class="band wrap" id="modules" aria-labelledby="modules-heading">
         <div class="section-title">
-          <h2 id="modules-heading">Built across M1 through M7</h2>
+          <h2 id="modules-heading">Capabilities across the four packages</h2>
           <span class="mono-note">Verified against main · conformance, Anvil, and 65-entry fuzz harness</span>
         </div>
 
@@ -367,7 +368,7 @@
               CREATE2, Keccak-256, exact decimal <code>Units</code>, bounded canonical <code>Rlp</code>, and
               deterministic low-s secp256k1 with EIP-2098 and strict DER support.
             </p>
-            <div class="tag-row"><span class="tag">M1 complete</span><span class="tag">wei</span></div>
+            <div class="tag-row"><span class="tag">wei</span></div>
           </article>
 
           <article class="card">
@@ -377,7 +378,7 @@
               transactions from legacy and EIP-155 through EIP-1559, EIP-4844 envelopes, and EIP-7702, plus EIP-191,
               EIP-712, and EIP-4361 SIWE.
             </p>
-            <div class="tag-row"><span class="tag">M2 complete</span><span class="tag">wei</span></div>
+            <div class="tag-row"><span class="tag">wei</span></div>
           </article>
 
           <article class="card">
@@ -387,7 +388,7 @@
               fallback, nonce manager, write pipeline, parent-hash reorg detection, and optional reconnecting RFC 6455
               WebSocket subscriptions.
             </p>
-            <div class="tag-row"><span class="tag">M3 &amp; M3b complete</span><span class="tag">wei_eio</span></div>
+            <div class="tag-row"><span class="tag">wei_eio</span></div>
           </article>
 
           <article class="card">
@@ -398,7 +399,6 @@
               with <code>Local_signer</code>, keystore v3, and <code>Wei.Kms</code>.
             </p>
             <div class="tag-row">
-              <span class="tag">M4 &amp; M5 complete</span>
               <span class="tag">wei_ppx</span>
               <span class="tag">wei.keystore</span>
             </div>
@@ -411,7 +411,7 @@
               routes with EIP-1271 contract wallets, a durable PostgreSQL and SQLite event indexer, and the read-only
               ERC-20 token balance Camavel example.
             </p>
-            <div class="tag-row"><span class="tag">M6 complete</span><span class="tag">wei_camavel</span></div>
+            <div class="tag-row"><span class="tag">wei_camavel</span></div>
           </article>
 
           <article class="card">
@@ -421,7 +421,7 @@
               types 0, 1, 2, 4 and EIP-1898 reads, a 65-entry public decoder fuzz harness, and a nightly
               <code>reuna-labs/ocaml-evm</code> crosscheck.
             </p>
-            <div class="tag-row"><span class="tag">M7 prepared</span><span class="tag">Release gates open</span></div>
+            <div class="tag-row"><span class="tag">Release gates open</span></div>
           </article>
         </div>
       </section>
@@ -508,21 +508,21 @@ CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh</code></pre>
           </p>
           <p>
             Tagging <code>0.1.0</code> and submitting <code>wei</code>, <code>wei_eio</code>, and <code>wei_ppx</code>
-            to opam require all seven release gates to hold. Five gates are met; Gate 3 (24 accumulated hours on the
-            65-entry decoder fuzz harness) and Gate 6 (exact-candidate independent review confirmation) remain open.
-            Track live evidence in the
+            to opam require all seven release gates to hold. Five gates are met; 24 accumulated hours on the 65-entry
+            decoder fuzz harness and exact-candidate independent review confirmation remain open. Track live evidence in
+            the
             <a href="https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md"
               >release gate ledger</a
             >.
           </p>
           <div class="gate-strip" aria-label="Seven release gates summary">
-            <span class="gate-chip met">Gate 1 Conformance: met</span>
-            <span class="gate-chip met">Gate 2 Anvil diff: met</span>
-            <span class="gate-chip open">Gate 3 24h fuzzing: open</span>
-            <span class="gate-chip met">Gate 4 odoc: met</span>
-            <span class="gate-chip met">Gate 5 Oldest deps: met</span>
-            <span class="gate-chip open">Gate 6 Candidate review: pending</span>
-            <span class="gate-chip met">Gate 7 SECURITY.md: met</span>
+            <span class="gate-chip met">Conformance: met</span>
+            <span class="gate-chip met">Anvil diff: met</span>
+            <span class="gate-chip open">24h fuzzing: open</span>
+            <span class="gate-chip met">odoc: met</span>
+            <span class="gate-chip met">Oldest deps: met</span>
+            <span class="gate-chip open">Candidate review: pending</span>
+            <span class="gate-chip met">SECURITY.md: met</span>
           </div>
         </div>
       </section>
@@ -552,7 +552,7 @@ CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh</code></pre>
           </a>
           <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md">
             <span class="link-label">CHANGELOG ↗</span>
-            <span class="link-desc">Prepared 0.1.0 release history and review milestones</span>
+            <span class="link-desc">Prepared 0.1.0 release notes and change history</span>
           </a>
           <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/security/policy">
             <span class="link-label">Security policy ↗</span>
