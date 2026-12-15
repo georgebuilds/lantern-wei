@@ -6,17 +6,11 @@
 
 The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async, or ppxlib. Transports, generated bindings, the ppx, and the Camavel overlay live in sibling packages.
 
-## Status (0.1.0 prepared, release gates open)
+## Status
 
-- **M1 (complete):** Core primitives on `main`.
-- **M2 (complete):** ABI witnesses and codec, ABI JSON, legacy/EIP-155/EIP-2930/EIP-1559/EIP-4844-envelope/EIP-7702 transactions, 65-byte signatures, EIP-191, EIP-712, and SIWE.
-- **M3 (complete):** Typed RPC requests and codecs, EIP-1898 pinned state reads (`Wei.Rpc.state_read` and `Wei_eio.Provider.request_state`), Multicall3, Eio HTTP transport with retry and fallback, chain-checked provider, wallet nonce manager, polling block and log watchers, and the Anvil differential suite.
-- **M3b (complete):** Private RFC 6455 client with masked frames from `Mirage_crypto_rng`, fragmentation, control frames, close, and size limits; `newHeads` and `logs` subscription codecs; and optional reconnecting WebSocket subscriptions in `Watch.blocks` and `Watch.logs` that backfill through polling on reconnect.
-- **M4 (complete):** `wei-bindgen` typed OCaml bindings, generated events and custom errors, the viem TypeScript emitter with `--check` mode, the Anvil generated-binding end-to-end test, and the optional `%wei.contract` ppx.
-- **M5 (complete):** Payload-based `Wei.Signer` interface, deterministic `Wei.Local_signer`, keystore v3 sublibrary (`wei.keystore`), and `Wei.Kms` DER and parity helpers.
-- **M6 (complete):** Optional `wei_camavel` overlay with contract codecs, redacted startup configuration, Sign-In with Ethereum with atomic server-side nonce claims and EIP-1271 support, a reorg-aware PostgreSQL and SQLite event indexer, and the read-only ERC-20 token balance example application.
-- **M7 (prepared; blocked on release gates 3 and 6):** Pinned `ethereum/tests` conformance fixtures with an explicit skip list, Anvil differential suite for tx types 0, 1, 2, 4 and EIP-1898 state reads, 65-entry public decoder fuzz harness, nightly `ocaml-evm` crosscheck, and release preparation (`0.1.0`). Gates 1, 2, 4, 5, and 7 are met. Gate 3 (24 accumulated hours of fuzzing on the expanded 65-entry registry; 18,060 historical CPU-seconds verified on the prior 63-entry registry at resumption) and Gate 6 (exact-candidate independent review confirmation) remain open. See the [release gate ledger](https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md).
-- **opam (not published):** Unaudited and unpublished while release gates complete. Build from source.
+- **Release:** `0.1.0` prepared; unaudited and unpublished on opam while decoder fuzzing and final release-candidate review confirmation complete. Build from source.
+- **Implemented surface:** All four packages (`wei`, `wei_eio`, `wei_ppx`, and the optional `wei_camavel` overlay) are implemented and tested in CI on `main`.
+- **Release readiness:** Five of the seven pre-release checks hold (pinned `ethereum/tests` conformance fixtures, Anvil differential suite, zero-warning `odoc` coverage, oldest allowed dependency lower bounds, and `SECURITY.md` threat model). Two remain open before tagging `0.1.0` and submitting `wei`, `wei_eio`, and `wei_ppx` to opam: 24 accumulated hours of fuzzing across the 65-entry public decoder registry and exact-candidate independent review confirmation. See the [release gate ledger](https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md).
 
 ## Packages
 
@@ -38,7 +32,7 @@ Wei is part of the Lantern OCaml Ethereum toolkit from George Builds:
 
 ## Implemented capabilities
 
-### Core primitives (M1)
+### Core primitives
 
 - Exact 256-bit integers: `Wei.U256` and `Wei.I256`, with checked arithmetic and explicit wrapping variants.
 - EIP-55 addresses, including CREATE and CREATE2 derivation.
@@ -47,23 +41,23 @@ Wei is part of the Lantern OCaml Ethereum toolkit from George Builds:
 - Canonical RLP with bounded decoding.
 - secp256k1 signing, verification, recovery, EIP-2 low-s, EIP-2098 compaction, and strict DER import and export.
 
-### ABI, transactions, and messages (M2)
+### ABI, transactions, and messages
 
 - Typed ABI witnesses (`Wei.Abi`) and a strict ABI codec.
 - Bounded ABI JSON parsing (`Wei.Abi_json`) for functions, events, errors, constructors, fallback, and receive.
 - Legacy, EIP-155, EIP-2930, EIP-1559, EIP-4844 envelope-only, and EIP-7702 transactions.
 - 65-byte `r || s || v` signature format, EIP-191 personal message hashing, EIP-712 typed data, and EIP-4361 SIWE.
 
-### RPC, Eio provider, and WebSocket watchers (M3 and M3b)
+### RPC, Eio provider, and WebSocket watchers
 
 - Typed JSON-RPC request GADT (`Wei.Rpc`) with pure codecs for chain, state, fee, call, transaction, receipt, log, block, and subscription methods.
 - `Wei.Rpc.state_read` and `Wei_eio.Provider.request_state` support EIP-1898 block selectors (`State_block.Tag` and `State_block.Hash`) for call, balance, nonce, code, and storage reads.
 - Multicall3 `aggregate3` and `aggregate3Value` with an applicative API and per-call outcomes.
 - `Wei_eio.Transport` HTTP transport with `tls-eio`, system certificates, transport-only fallback, retries with jitter, and `Retry-After`.
 - Chain-checked `Wei_eio.Provider`, receipt polling, per-address `Wei_eio.Nonce` manager, and `Wei_eio.Wallet` write pipeline behind a caller-provided signer.
-- Polling block and log watchers (`Wei_eio.Watch`) with parent-hash reorg detection and `Log.Removed`, plus optional reconnecting RFC 6455 WebSocket subscriptions that backfill through polling on reconnect.
+- Polling block and log watchers (`Wei_eio.Watch`) with parent-hash reorg detection and `Log.Removed`, plus a private RFC 6455 WebSocket client (`Mirage_crypto_rng` masked frames, fragmentation, control frames, close, and size limits) for optional reconnecting `newHeads` and `logs` subscriptions that backfill through polling on reconnect.
 
-### Typed bindings and signers (M4 and M5)
+### Typed bindings and signers
 
 - `Wei.Call` and `Wei.Contract` with a mutability index: view and pure calls can be read, nonpayable and payable calls can be written, and misuse is a compile error.
 - `wei-bindgen ocaml` accepts plain ABI arrays, Foundry and Hardhat artifacts, and solc standard JSON to write typed calls, event modules, and `decode_error`.
@@ -71,7 +65,7 @@ Wei is part of the Lantern OCaml Ethereum toolkit from George Builds:
 - `%wei.contract "abi/erc20.json"` optional ppx in `wei_ppx.ppx`.
 - Payload-based `Wei.Signer`, deterministic `Wei.Local_signer` (Bigarray key buffer overwritten on `dispose`, erasure best effort), Ethereum keystore v3 in `Wei_keystore.Keystore`, and `Wei.Kms` DER and recovery-parity helpers without a network KMS client.
 
-### Camavel overlay (M6, complete)
+### Camavel overlay
 
 - `Wei_camavel.Contracts`: `Camavel_shared.Contract.custom` codecs for EIP-55 addresses, hashes, and decimal-string uint256 values.
 - `Wei_camavel.Config`: redacted `WEI_RPC_URLS`, positive `WEI_CHAIN_ID` startup check, `WEI_SIWE_DOMAIN`, and keystore-file-only signer config (raw private-key env vars rejected).
@@ -83,7 +77,7 @@ Wei is part of the Lantern OCaml Ethereum toolkit from George Builds:
 
 - Pinned `ethereum/tests` RLP, transaction, ABI, and keystore fixtures with explicit skip list (`packages/wei/test/fixtures/CONFORMANCE.md`).
 - Anvil differential job covering signed transaction types 0, 1, 2, and 4 and five EIP-1898 state reads at canonical blocks.
-- 65-entry public decoder mutational fuzz harness (one-second smoke slice in `dune runtest`; nightly one-hour campaign toward the 24-hour release gate 3 requirement).
+- 65-entry public decoder mutational fuzz harness (one-second smoke slice in `dune runtest`; nightly one-hour campaign toward the 24-hour pre-release fuzzing requirement).
 - Nightly `reuna-labs/ocaml-evm` crosscheck in an isolated opam switch.
 
 ## Quick start
