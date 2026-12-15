@@ -9,6 +9,7 @@ _opam/
 dune.lock/
 *.install
 bisect*.coverage
+coverage.xml
 
 # Editor files.
 .merlin

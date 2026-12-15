@@ -1,5 +1,13 @@
 # Activity Log
 
+## 2026-12-15
+
+- Wired optional `bisect_ppx_ng` Dune instrumentation across the testable
+  libraries while preserving the [package boundaries](package-boundaries.md),
+  added an informational `codecov.yml` and the README coverage badge, and
+  updated the Ubuntu OCaml 5.5 CI job to generate Cobertura `coverage.xml` and
+  upload it to Codecov.
+
 ## 2026-12-14
 
 - Completed Round 2 quality-pass hardening across [ABI](abi.md),

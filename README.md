@@ -1,5 +1,7 @@
 # lantern-wei
 
+[![codecov](https://codecov.io/gh/georgebuilds/lantern-wei/graph/badge.svg?branch=main)](https://codecov.io/gh/georgebuilds/lantern-wei)
+
 `wei` is a standalone Ethereum client library for OCaml backends. It is the
 first package family under the `lantern` umbrella.
 

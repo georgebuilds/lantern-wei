@@ -1,6 +1,8 @@
 (library
  (name wei_eio)
  (public_name wei_eio)
+ (instrumentation
+  (backend bisect_ppx_ng))
  (modules
   (:standard \ ws ws_tls))
  (private_modules ws_subscription)
@@ -29,6 +31,8 @@
 (library
  (name wei_eio_ws)
  (package wei_eio)
+ (instrumentation
+  (backend bisect_ppx_ng))
  (modules ws ws_tls)
  (libraries
   base64

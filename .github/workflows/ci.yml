@@ -60,6 +60,28 @@ jobs:
       - name: Lint opam files
         run: opam lint ./*.opam overlays/wei_camavel/*.opam
 
+      - name: Install bisect_ppx_ng for coverage
+        if: matrix.ocaml == '5.5' && matrix.os == 'ubuntu-24.04'
+        run: opam install bisect_ppx_ng.3.0.0 --yes
+
+      - name: Generate test coverage report
+        if: matrix.ocaml == '5.5' && matrix.os == 'ubuntu-24.04'
+        run: |
+          rm -rf _coverage coverage.xml
+          mkdir -p _coverage
+          DUNE_CONFIG__LANDLOCK=disabled BISECT_FILE="$PWD/_coverage/bisect" \
+            opam exec -- dune runtest --profile ci --instrument-with bisect_ppx_ng --force
+          opam exec -- bisect-ppx-report cobertura coverage.xml --coverage-path _coverage
+          test -s coverage.xml
+
+      - name: Upload coverage to Codecov
+        if: matrix.ocaml == '5.5' && matrix.os == 'ubuntu-24.04'
+        uses: codecov/codecov-action@v6
+        with:
+          files: ./coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+
   overlay:
     name: Camavel overlay
     runs-on: ubuntu-24.04
