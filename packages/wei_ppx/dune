@@ -1,4 +1,6 @@
 (library
  (name wei_ppx)
  (public_name wei_ppx)
+ (instrumentation
+  (backend bisect_ppx_ng))
  (libraries wei yojson zarith))

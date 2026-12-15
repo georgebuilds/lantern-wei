@@ -1,0 +1,21 @@
+codecov:
+  require_ci_to_pass: false
+
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+
+comment: false
+
+ignore:
+  - "**/test/**"
+  - "packages/wei_ppx/bin/**"
+  - "overlays/wei_camavel/example/**"
+  - "crosscheck/**"
+  - "docs/**"
+  - "scripts/**"

@@ -33,3 +33,4 @@ The name is `wei_camavel` rather than `camavel_wei` because the Camavel reposito
 
 - `(implicit_transitive_deps false)` means that a library can only use the dependencies that it lists.
 - `scripts/check-package-boundaries.sh` reads the installed `META` files and fails when a package requires a forbidden library.
+- The testable libraries declare optional `(instrumentation (backend bisect_ppx_ng))` so CI can measure coverage on OCaml 5.5 and upload Cobertura reports to Codecov without adding `bisect_ppx_ng` or `unix` to the uninstrumented `META` files or `.opam` dependency closures.
