@@ -134,7 +134,7 @@
         <div class="hero-copy">
           <p class="overline">
             Lantern · OCaml 5.2+
-            <span class="status-pill">0.1.0 prepared · release gates open</span>
+            <span class="status-pill">Pre-release · build from source</span>
           </p>
           <h1 id="wei-title">Typed Ethereum for OCaml<span class="period">.</span></h1>
           <p class="lede">
@@ -421,7 +421,7 @@
               types 0, 1, 2, 4 and EIP-1898 reads, a 65-entry public decoder fuzz harness, and a nightly
               <code>reuna-labs/ocaml-evm</code> crosscheck.
             </p>
-            <div class="tag-row"><span class="tag">Release gates open</span></div>
+            <div class="tag-row"><span class="tag">Conformance &amp; fuzzing</span></div>
           </article>
         </div>
       </section>
@@ -429,7 +429,7 @@
       <section class="band wrap" id="start" aria-labelledby="start-heading">
         <div class="section-title">
           <h2 id="start-heading">Build from source</h2>
-          <span class="mono-note">0.1.0 prepared · not published on opam yet</span>
+          <span class="mono-note">Pre-release · not on opam yet</span>
         </div>
 
         <div class="start-grid">
@@ -491,39 +491,21 @@ CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh</code></pre>
       <section class="band wrap" id="security" aria-labelledby="security-heading">
         <div class="section-title">
           <h2 id="security-heading">Security &amp; release status</h2>
-          <span class="mono-note">0.1.0 prepared · unaudited and unpublished</span>
+          <span class="mono-note">Not yet published on opam</span>
         </div>
 
         <div class="security-callout">
           <div class="security-head">
-            <span class="status-pill">Unaudited · release gates open</span>
+            <span class="status-pill">Unaudited pre-release</span>
             <span class="mono-note">Use local test fixtures and test keys for evaluation</span>
           </div>
           <p>
-            <strong>Wei is unaudited and unpublished while release gates complete.</strong> Do not use it to protect
-            production keys or real funds. <code>Local_signer</code> holds keys in a Bigarray and overwrites on
+            <strong>Wei is unaudited and not yet published on opam.</strong> Do not use it to protect production keys or
+            real funds. <code>Local_signer</code> holds keys in a Bigarray and overwrites on
             <code>dispose</code>, but erasure remains best effort; prefer a KMS or hardware wallet for valuable keys.
             Report suspected vulnerabilities privately through the
             <a href="https://github.com/georgebuilds/lantern-wei/security/policy">repository security policy</a>.
           </p>
-          <p>
-            Tagging <code>0.1.0</code> and submitting <code>wei</code>, <code>wei_eio</code>, and <code>wei_ppx</code>
-            to opam require all seven release gates to hold. Five gates are met; 24 accumulated hours on the 65-entry
-            decoder fuzz harness and exact-candidate independent review confirmation remain open. Track live evidence in
-            the
-            <a href="https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md"
-              >release gate ledger</a
-            >.
-          </p>
-          <div class="gate-strip" aria-label="Seven release gates summary">
-            <span class="gate-chip met">Conformance: met</span>
-            <span class="gate-chip met">Anvil diff: met</span>
-            <span class="gate-chip open">24h fuzzing: open</span>
-            <span class="gate-chip met">odoc: met</span>
-            <span class="gate-chip met">Oldest deps: met</span>
-            <span class="gate-chip open">Candidate review: pending</span>
-            <span class="gate-chip met">SECURITY.md: met</span>
-          </div>
         </div>
       </section>
 
@@ -542,17 +524,13 @@ CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh</code></pre>
             <span class="link-label">README ↗</span>
             <span class="link-desc">Modules, package boundaries, dependencies, and build steps</span>
           </a>
-          <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md">
-            <span class="link-label">Release gates ↗</span>
-            <span class="link-desc">Evidence ledger for the seven 0.1.0 release gates</span>
-          </a>
           <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/tree/main/docs/knowledge">
             <span class="link-label">Knowledge bundle ↗</span>
             <span class="link-desc">OKF v0.3 architecture notes across all four packages</span>
           </a>
           <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md">
             <span class="link-label">CHANGELOG ↗</span>
-            <span class="link-desc">Prepared 0.1.0 release notes and change history</span>
+            <span class="link-desc">Release notes and change history</span>
           </a>
           <a class="link-card" href="https://github.com/georgebuilds/lantern-wei/security/policy">
             <span class="link-label">Security policy ↗</span>
