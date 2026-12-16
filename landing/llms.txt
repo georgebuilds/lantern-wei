@@ -8,9 +8,8 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 
 ## Status
 
-- **Release:** `0.1.0` prepared; unaudited and unpublished on opam while decoder fuzzing and final release-candidate review confirmation complete. Build from source.
+- **Release:** Pre-release; unaudited and not yet published on opam. Build from source.
 - **Implemented surface:** All four packages (`wei`, `wei_eio`, `wei_ppx`, and the optional `wei_camavel` overlay) are implemented and tested in CI on `main`.
-- **Release readiness:** Five of the seven pre-release checks hold (pinned `ethereum/tests` conformance fixtures, Anvil differential suite, zero-warning `odoc` coverage, oldest allowed dependency lower bounds, and `SECURITY.md` threat model). Two remain open before tagging `0.1.0` and submitting `wei`, `wei_eio`, and `wei_ppx` to opam: 24 accumulated hours of fuzzing across the 65-entry public decoder registry and exact-candidate independent review confirmation. See the [release gate ledger](https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md).
 
 ## Packages
 
@@ -122,7 +121,6 @@ Wei is unaudited and unpublished. Do not use it to protect production keys or re
 - [Source code](https://github.com/georgebuilds/lantern-wei)
 - [README](https://github.com/georgebuilds/lantern-wei/blob/main/README.md)
 - [CHANGELOG](https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md)
-- [Release gate ledger](https://github.com/georgebuilds/lantern-wei/blob/main/docs/knowledge/release-gates.md)
 - [Design notes](https://github.com/georgebuilds/lantern-wei/tree/main/docs/knowledge)
 - [Camavel](https://github.com/georgebuilds/camavel)
 - [Security policy](https://github.com/georgebuilds/lantern-wei/security/policy)
