@@ -134,7 +134,7 @@
         <div class="hero-copy">
           <p class="overline">
             Lantern · OCaml 5.2+
-            <span class="status-pill">Pre-release · build from source</span>
+            <span class="status-pill">0.1.0 · source release prepared</span>
           </p>
           <h1 id="wei-title">Typed Ethereum for OCaml<span class="period">.</span></h1>
           <p class="lede">
@@ -151,7 +151,7 @@
           </div>
           <ul class="hero-meta" aria-label="Release summary">
             <li>Four composable packages</li>
-            <li>Unaudited &amp; unpublished</li>
+            <li>Unaudited</li>
             <li>MIT license</li>
           </ul>
         </div>
@@ -429,7 +429,7 @@
       <section class="band wrap" id="start" aria-labelledby="start-heading">
         <div class="section-title">
           <h2 id="start-heading">Build from source</h2>
-          <span class="mono-note">Pre-release · not on opam yet</span>
+          <span class="mono-note">Opam submission on hold</span>
         </div>
 
         <div class="start-grid">
@@ -496,15 +496,18 @@ CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh</code></pre>
 
         <div class="security-callout">
           <div class="security-head">
-            <span class="status-pill">Unaudited pre-release</span>
+            <span class="status-pill">Unaudited</span>
             <span class="mono-note">Use local test fixtures and test keys for evaluation</span>
           </div>
           <p>
-            <strong>Wei is unaudited and not yet published on opam.</strong> Do not use it to protect production keys or
+            <strong>Wei is unaudited.</strong> Do not use it to protect production keys or
             real funds. <code>Local_signer</code> holds keys in a Bigarray and overwrites on
             <code>dispose</code>, but erasure remains best effort; prefer a KMS or hardware wallet for valuable keys.
             Report suspected vulnerabilities privately through the
             <a href="https://github.com/georgebuilds/lantern-wei/security/policy">repository security policy</a>.
+          </p>
+          <p>
+            Check <a href="https://github.com/georgebuilds/lantern-wei/releases">GitHub Releases</a> for the tagged source archive.
           </p>
         </div>
       </section>

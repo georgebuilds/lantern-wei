@@ -8,7 +8,7 @@ The core is pure. It does not perform IO and does not depend on Eio, Lwt, Async,
 
 ## Status
 
-- **Release:** Pre-release; unaudited and not yet published on opam. Build from source.
+- **Release**. 0.1.0 is prepared for GitHub source distribution. Build from source. Opam submission is on hold.
 - **Implemented surface:** All four packages (`wei`, `wei_eio`, `wei_ppx`, and the optional `wei_camavel` overlay) are implemented and tested in CI on `main`.
 
 ## Packages
@@ -76,7 +76,7 @@ Wei is part of the Lantern OCaml Ethereum toolkit from George Builds:
 
 - Pinned `ethereum/tests` RLP, transaction, ABI, and keystore fixtures with explicit skip list (`packages/wei/test/fixtures/CONFORMANCE.md`).
 - Anvil differential job covering signed transaction types 0, 1, 2, and 4 and five EIP-1898 state reads at canonical blocks.
-- 65-entry public decoder mutational fuzz harness (one-second smoke slice in `dune runtest`; nightly one-hour campaign toward the 24-hour pre-release fuzzing requirement).
+- 65-entry public decoder mutational fuzz harness (one-second smoke slice in `dune runtest`; nightly one-hour runs). The public campaign passed the 24-hour aggregate CPU-time threshold across multiple commits.
 - Nightly `reuna-labs/ocaml-evm` crosscheck in an isolated opam switch.
 
 ## Quick start
@@ -112,13 +112,14 @@ CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh
 
 ## Security
 
-Wei is unaudited and unpublished. Do not use it to protect production keys or real funds. Report suspected vulnerabilities through the repository security policy at <https://github.com/georgebuilds/lantern-wei/security/policy>, not a public issue.
+Wei is unaudited. Do not use it to protect production keys or real funds. Report suspected vulnerabilities privately through the [repository security policy](https://github.com/georgebuilds/lantern-wei/security/policy).
 
 ## Links
 
 - [Landing page](https://georgebuilds.github.io/lantern-wei/)
 - [George Builds](https://georgebuilds.com/)
 - [Source code](https://github.com/georgebuilds/lantern-wei)
+- [GitHub Releases](https://github.com/georgebuilds/lantern-wei/releases)
 - [README](https://github.com/georgebuilds/lantern-wei/blob/main/README.md)
 - [CHANGELOG](https://github.com/georgebuilds/lantern-wei/blob/main/CHANGELOG.md)
 - [Design notes](https://github.com/georgebuilds/lantern-wei/tree/main/docs/knowledge)
