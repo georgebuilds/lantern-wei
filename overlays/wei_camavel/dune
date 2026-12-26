@@ -1,6 +1,8 @@
 (library
  (name wei_camavel)
  (public_name wei_camavel)
+ (instrumentation
+  (backend bisect_ppx_ng))
  (libraries
   wei
   wei_eio

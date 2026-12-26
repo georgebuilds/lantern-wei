@@ -1,13 +1,15 @@
 # lantern-wei
 
+[![codecov](https://codecov.io/gh/georgebuilds/lantern-wei/graph/badge.svg?branch=main)](https://codecov.io/gh/georgebuilds/lantern-wei)
+
 `wei` is a standalone Ethereum client library for OCaml backends. It is the
 first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **0.1.0 is prepared for GitHub source distribution.** Build from source and
-> check GitHub Releases for the tagged archive. Opam submission is on hold.
-> The library is unaudited. [GitHub Releases](https://github.com/georgebuilds/lantern-wei/releases)
+> **0.1.0 is available as a GitHub source release.** Build from source or
+> download the tagged archive. Opam submission is on hold. The library is
+> unaudited. [GitHub Releases](https://github.com/georgebuilds/lantern-wei/releases)
 
 ## Packages
 

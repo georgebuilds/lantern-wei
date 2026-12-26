@@ -33,3 +33,6 @@ The name is `wei_camavel` rather than `camavel_wei` because the Camavel reposito
 
 - `(implicit_transitive_deps false)` means that a library can only use the dependencies that it lists.
 - `scripts/check-package-boundaries.sh` reads the installed `META` files and fails when a package requires a forbidden library.
+- The testable libraries declare optional `(instrumentation (backend bisect_ppx_ng))`. Uninstrumented builds keep the existing `META` files and `.opam` dependency closures.
+- The full CI workflow instruments the standalone test suite on Ubuntu with OCaml 5.5 and uploads its Cobertura `coverage.xml` to Codecov. Prose-only changes run knowledge validation and skip the build matrix. The Camavel overlay runs in its own job.
+- Codecov upload errors are nonblocking, and project and patch coverage statuses are informational. The upload uses the repository's `CODECOV_TOKEN` GitHub Actions secret when Codecov requires authentication for the branch.
