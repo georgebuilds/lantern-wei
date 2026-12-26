@@ -108,6 +108,7 @@ type error =
   | Empty_authorization_list
   | Priority_fee_above_max_fee
   | Authorization_nonce_too_large
+  | Authorization_chain_id_mismatch of { expected : U256.t; actual : U256.t }
 
 let pp_error ppf = function
   | Rlp error -> Rlp.pp_error ppf error
@@ -147,6 +148,10 @@ let pp_error ppf = function
       Format.pp_print_string ppf "max priority fee exceeds max fee"
   | Authorization_nonce_too_large ->
       Format.pp_print_string ppf "authorization nonce does not fit in 64 bits"
+  | Authorization_chain_id_mismatch { expected; actual } ->
+      Format.fprintf ppf
+        "authorization chain id %a does not match transaction chain id %a"
+        U256.pp actual U256.pp expected
 
 let ( let* ) = Result.bind
 let ( let+ ) result f = Result.map f result
@@ -300,13 +305,15 @@ let validate_fee_relation max_priority max_fee =
   if U256.compare max_priority max_fee > 0 then Error Priority_fee_above_max_fee
   else Ok ()
 
+let max_legacy_chain_id = Z.sub (Z.shift_left Z.one 255) (Z.of_int 19)
+
 let validate_legacy_chain_id = function
   | None -> Ok ()
   | Some chain_id ->
       let* () = validate_chain_id chain_id in
-      (* 2 * chain_id + 36 must fit in a uint256 v value. 2^255 leaves ample
-         room and is far above every assigned chain id. *)
-      if Z.compare (U256.to_z chain_id) (Z.shift_left Z.one 255) >= 0 then
+      (* 2 * chain_id + 36 must fit in a uint256 v value (<= 2^256 - 1), so
+         chain_id <= 2^255 - 19. *)
+      if Z.compare (U256.to_z chain_id) max_legacy_chain_id > 0 then
         Error Chain_id_too_large
       else Ok ()
 
@@ -370,8 +377,36 @@ let validate = function
 let unsigned signed = signed.unsigned
 let signature signed = signed.signature
 
-let sign_with unsigned signature =
+let validate_for_signing unsigned =
+  let* () = validate unsigned in
+  match unsigned with
+  | Legacy _ | Eip2930 _ | Eip1559 _ | Eip4844 _ -> Ok ()
+  | Eip7702 transaction ->
+      List.fold_left
+        (fun result (authorization : authorization) ->
+          let* () = result in
+          if
+            U256.equal authorization.chain_id zero
+            || U256.equal authorization.chain_id transaction.chain_id
+          then Ok ()
+          else
+            Error
+              (Authorization_chain_id_mismatch
+                 {
+                   expected = transaction.chain_id;
+                   actual = authorization.chain_id;
+                 }))
+        (Ok ()) transaction.authorization_list
+
+let attach_decoded unsigned signature =
   match validate unsigned with
+  | Error error -> Error error
+  | Ok () ->
+      if Signature.is_low_s signature then Ok { unsigned; signature }
+      else Error High_s
+
+let sign_with unsigned signature =
+  match validate_for_signing unsigned with
   | Error error -> Error error
   | Ok () ->
       if Signature.is_low_s signature then Ok { unsigned; signature }
@@ -648,7 +683,7 @@ let decode_legacy value =
       in
       let* signature = decode_signature parity r s in
       let transaction = { chain_id; nonce; gas_price; gas; to_; value; data } in
-      sign_with (Legacy transaction) signature
+      attach_decoded (Legacy transaction) signature
   | _ ->
       Error
         (Wrong_field_count
@@ -823,7 +858,7 @@ let decode_typed kind type_byte value =
             Error
               (Wrong_field_count { kind; expected; actual = List.length fields })
       in
-      sign_with transaction signature
+      attach_decoded transaction signature
   | _ ->
       Error (Wrong_field_count { kind; expected; actual = List.length fields })
 

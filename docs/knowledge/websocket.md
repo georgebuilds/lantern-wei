@@ -44,16 +44,18 @@ request headers are allowed for authentication but a newline is rejected.
   frames, and oversized control payloads are rejected.
 - Text messages are validated as UTF-8.
 - `max_frame_bytes` is checked before the payload is allocated.
-  `max_message_bytes` bounds a reassembled message. Both default to 16 MiB.
+  `max_message_bytes` bounds a reassembled message. Both default to 16 MiB, and
+  payloads larger than the 64 KiB handshake reader buffer are read in bounded
+  chunks so large frames succeed without expanding the handshake limit.
 
 ## TLS
 
 `wss://` uses the same TLS setup as `Transport.http`: the system trust anchors
 from `ca-certs`, the process CSPRNG installed only when no generator exists,
 and `tls-eio`. The shared helpers live in `ws_tls`, which `Transport` also uses.
-A `wss` URI whose host is an IP literal is rejected for the same reason as
-HTTPS: the current `tls-eio` interface cannot verify a certificate against an
-IP address, so accepting one would skip name validation.
+Both `https://` and `wss://` require a verifiable DNS hostname (`Domain_name.host`)
+and reject IP literals or invalid DNS hostnames rather than calling `tls-eio`
+without a host name.
 
 ## Subscriptions
 
@@ -62,7 +64,9 @@ subscription. The private `Ws_subscription` module owns the connection, sends
 `eth_subscribe`, matches the subscription id, and calls the watcher's wake
 function for each notification. It sends `eth_unsubscribe` and a close frame on
 a graceful stop. A dropped connection is retried with exponential backoff and
-jitter.
+jitter; the attempt counter persists across premature post-subscribe disconnects
+and resets once a subscribed connection has stayed healthy for at least
+`max_delay_s`.
 
 The subscription is only a low-latency signal. The polling watcher fetches the
 header and `eth_getLogs` range, keeps its parent-hash history, and decides which
@@ -89,6 +93,9 @@ chain. It covers a notification waking the poller, a connection kill with logs
 added during the outage, reconnect overlap deduplication, a reorg during the
 outage, a failed subscription transport that leaves polling intact, a
 `newHeads` wake-up, and `eth_unsubscribe` on a stop.
+The reconnect backoff test drives real WebSocket sessions with a controlled
+watcher clock. It checks doubling, the configured cap, and the reset after a
+healthy session without depending on socket or scheduler latency.
 
 ## Extraction decision
 

@@ -26,7 +26,8 @@ M1 signing code.
 Unsigned and signed values are different types. `signed` is abstract: the only
 constructors are `sign_with` and `decode`, and both reject a high `s`. A signed
 value therefore always carries a recoverable low-s signature. `sign_with`
-validates the envelope first.
+validates signing preflight rules with `validate_for_signing`, while `decode`
+validates consensus envelope rules with `validate`.
 
 ## Signing hashes
 
@@ -45,7 +46,8 @@ The following are rejected while decoding or during `validate`:
 
 - nonces at or above `2^64 - 1`, because EIP-2681 caps an account nonce and a
   transaction at the cap could not be executed; gas limits at or above `2^64`;
-- a zero chain id, and a legacy EIP-155 chain id of `2^255` or more;
+- a zero chain id, and a legacy EIP-155 chain id above `2^255 - 19` (so
+  `2 * chain_id + 36` always fits in a 256-bit `v`);
 - a max priority fee above the max fee;
 - a type-3 transaction without a destination, without blob versioned hashes, or
   with a hash whose first byte is not the KZG version `0x01`;
@@ -58,8 +60,15 @@ The following are rejected while decoding or during `validate`:
 
 The decoder does not enforce execution rules that need state, such as intrinsic
 gas, the gas-limit times price product, account balance, or whether a chain id
-matches the node's network. The conformance test skips those cases with a
-reason instead of pretending that decoding proves them.
+matches the node's network. Under EIP-7702, an authorization tuple whose
+`chain_id` is neither zero nor the executing chain id is skipped during
+execution without invalidating the envelope, so `decode`, `validate`,
+`signing_hash`, and `sender` preserve valid type-4 envelopes that contain one.
+Signing preflight in `validate_for_signing` and `sign_with` requires every
+authorization's `chain_id` to be zero or equal to `transaction.chain_id`,
+returning `Authorization_chain_id_mismatch` otherwise. The conformance test
+skips execution-layer cases with a reason instead of pretending that decoding
+proves them.
 
 ## EIP-4844 is envelope-only
 

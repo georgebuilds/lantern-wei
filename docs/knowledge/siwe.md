@@ -75,8 +75,9 @@ verification, wrong signers, and each malformed shape.
   `Wei_eio.Siwe` checks a message against an explicitly supplied expectation,
   and `Wei_camavel.Siwe` owns the session nonce, the required atomic
   `claim_nonce` callback, and the clock. The pure core has no nonce store.
-- Comparing the domain, URI, or chain ID with server configuration in the pure
-  core. `Wei_eio.Siwe` performs those checks.
+- Comparing the domain, scheme, URI, or chain ID with server configuration in
+  the pure core. `Wei_eio.Siwe` performs those checks, deriving the expected
+  scheme from the expected URI and defaulting an omitted scheme to `https`.
 - EIP-1271 smart-account verification. `Wei_eio.Eip1271` makes the provider
   call; `Wei_camavel.Siwe` uses it after recovery fails.
 - Session creation, CSRF protection, and rate limits: these belong to Camavel

@@ -158,8 +158,12 @@ let wait_for_receipt provider ~clock ?(confirmations = 1)
     ?(poll_interval_s = 1.0) ?timeout_s hash =
   if confirmations < 1 then
     invalid_arg "Provider.wait_for_receipt: confirmations must be positive";
-  if poll_interval_s <= 0. then
+  if (not (Float.is_finite poll_interval_s)) || poll_interval_s <= 0. then
     invalid_arg "Provider.wait_for_receipt: poll_interval_s must be positive";
+  (match timeout_s with
+  | Some seconds when (not (Float.is_finite seconds)) || seconds <= 0. ->
+      invalid_arg "Provider.wait_for_receipt: timeout_s must be positive"
+  | _ -> ());
   let deadline =
     Option.map (fun seconds -> Eio.Time.now clock +. seconds) timeout_s
   in

@@ -57,6 +57,10 @@ let generate_ocaml ~contract ~name ~out_dir path =
             | Error _ as error -> error
             | Ok () -> write_file ml_path ml))
 
+let is_decimal text =
+  String.length text > 0
+  && String.for_all (function '0' .. '9' -> true | _ -> false) text
+
 let parse_address text =
   match String.index_opt text ':' with
   | None -> Error (Printf.sprintf "%S is not <chain-id>:<address>" text)
@@ -65,19 +69,24 @@ let parse_address text =
       let address =
         String.sub text (index + 1) (String.length text - index - 1)
       in
-      match
-        try Some (Z.of_string chain_text) with Invalid_argument _ -> None
-      with
-      | None -> Error (Printf.sprintf "%S is not a chain id" chain_text)
-      | Some chain_id when Z.sign chain_id < 0 ->
-          Error (Printf.sprintf "%S is not a chain id" chain_text)
-      | Some chain_id -> (
-          match Address.of_string address with
-          | Ok address -> Ok (chain_id, address)
-          | Error error ->
-              Error
-                (Format.asprintf "invalid address %S: %a" address
-                   Address.pp_error error)))
+      if not (is_decimal chain_text) then
+        Error
+          (Printf.sprintf "%S is not a positive decimal chain id" chain_text)
+      else
+        match
+          try Some (Z.of_string chain_text) with Invalid_argument _ -> None
+        with
+        | None -> Error (Printf.sprintf "%S is not a chain id" chain_text)
+        | Some chain_id when Z.sign chain_id <= 0 ->
+            Error
+              (Printf.sprintf "%S is not a positive decimal chain id" chain_text)
+        | Some chain_id -> (
+            match Address.of_string address with
+            | Ok address -> Ok (chain_id, address)
+            | Error error ->
+                Error
+                  (Format.asprintf "invalid address %S: %a" address
+                     Address.pp_error error)))
 
 let generate_typescript ~contract ~name ~out ~check ~addresses path =
   match read_source ~contract path with
@@ -105,25 +114,30 @@ let generate_typescript ~contract ~name ~out ~check ~addresses path =
               let output_path = Option.value out ~default:(name ^ ".ts") in
               if check then
                 let current =
-                  if Sys.file_exists path then
+                  if Sys.file_exists output_path then
                     try
                       let channel = open_in_bin output_path in
                       Fun.protect
                         ~finally:(fun () -> close_in channel)
                         (fun () ->
-                          really_input_string channel
-                            (in_channel_length channel))
-                    with Sys_error _ -> ""
-                  else ""
+                          Ok
+                            (really_input_string channel
+                               (in_channel_length channel)))
+                    with Sys_error message ->
+                      Error (Printf.sprintf "%s: %s" output_path message)
+                  else Ok ""
                 in
-                if String.equal current contents then Ok `Current
-                else
-                  Ok
-                    (`Stale
-                       (Printf.sprintf
-                          "%s is stale; run wei-bindgen typescript %s --name \
-                           %s --out %s"
-                          output_path path name output_path))
+                match current with
+                | Error _ as error -> error
+                | Ok current ->
+                    if String.equal current contents then Ok `Current
+                    else
+                      Ok
+                        (`Stale
+                           (Printf.sprintf
+                              "%s is stale; run wei-bindgen typescript %s \
+                               --name %s --out %s"
+                              output_path path name output_path))
               else
                 match write_file output_path contents with
                 | Ok () -> Ok `Written

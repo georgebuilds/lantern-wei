@@ -99,9 +99,10 @@ field cannot be passed to `decode` when it is a tuple of arguments.
 ## Events and reverts
 
 - `event_signature` and `event_topic` produce the canonical signature and topic
-  zero. `indexed_topic` stores a value type directly as its 32-byte word and
-  hashes a reference type, matching the ABI specification for indexed
-  parameters.
+  zero. `indexed_topic` stores a value type directly as its 32-byte word,
+  hashes the raw bytes of `string` and `bytes`, and hashes the in-place padded
+  concatenation of elements or members for arrays and structs, matching the
+  Solidity ABI specification for indexed parameters.
 - `decode_revert` classifies `Error(string)`, `Panic(uint256)`, custom errors,
   and empty data. A standard error with a malformed payload becomes `Custom`
   rather than being discarded.

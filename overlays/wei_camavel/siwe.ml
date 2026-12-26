@@ -51,17 +51,19 @@ let pp_error formatter = function
 
 let error_to_string error = Format.asprintf "%a" pp_error error
 let rng_mutex = Mutex.create ()
-let rng_ready = Atomic.make false
 
 let ensure_rng () =
-  if not (Atomic.get rng_ready) then (
-    Mutex.lock rng_mutex;
-    Fun.protect
-      ~finally:(fun () -> Mutex.unlock rng_mutex)
-      (fun () ->
-        if not (Atomic.get rng_ready) then (
-          Mirage_crypto_rng_unix.use_default ();
-          Atomic.set rng_ready true)))
+  match Mirage_crypto_rng.default_generator () with
+  | _ -> ()
+  | exception Mirage_crypto_rng.No_default_generator ->
+      Mutex.lock rng_mutex;
+      Fun.protect
+        ~finally:(fun () -> Mutex.unlock rng_mutex)
+        (fun () ->
+          match Mirage_crypto_rng.default_generator () with
+          | _ -> ()
+          | exception Mirage_crypto_rng.No_default_generator ->
+              Mirage_crypto_rng_unix.use_default ())
 
 let random_nonce () =
   ensure_rng ();
@@ -121,17 +123,16 @@ type t = {
 let default_nonce_ttl_s = 600
 let default_session_key = "_wei_camavel.siwe.pending"
 
-let has_control text =
+let has_control_or_space text =
   String.exists
     (fun character ->
-      Char.equal character '\r' || Char.equal character '\n'
-      || Char.code character < 0x20
-      || Char.code character = 0x7f)
+      let code = Char.code character in
+      code <= 0x20 || code = 0x7f)
     text
 
 let validate_domain domain =
   let trimmed = String.trim domain in
-  if String.length trimmed = 0 || has_control trimmed then
+  if String.length trimmed = 0 || has_control_or_space trimmed then
     invalid_arg "Wei_camavel.Siwe.create: domain must be non-empty"
   else if
     String.contains trimmed '/'
@@ -153,7 +154,7 @@ let validate_domain domain =
 
 let validate_uri uri =
   let trimmed = String.trim uri in
-  if String.length trimmed = 0 || has_control trimmed then
+  if String.length trimmed = 0 || has_control_or_space trimmed then
     invalid_arg "Wei_camavel.Siwe.create: uri must be non-empty"
   else
     let parsed = Uri.of_string trimmed in
@@ -237,12 +238,15 @@ let pending_of_json json =
       | _ -> Error "expected nonce and createdAt fields")
   | _ -> Error "expected a JSON object"
 
-let nonce t ~session =
+let nonce_with_created_at t ~session =
   let nonce = random_nonce () in
-  let pending = { nonce; created_at_s = t.now () } in
+  let created_at_s = t.now () in
+  let pending = { nonce; created_at_s } in
   Session.put session ~key:t.session_key
     (Yojson.Safe.to_string (pending_to_json pending));
-  nonce
+  (nonce, created_at_s)
+
+let nonce t ~session = fst (nonce_with_created_at t ~session)
 
 let resolve_principal t session address =
   match Session.principal session with
@@ -359,8 +363,16 @@ let error_status = function
   | Verification _ | Unlinked_wallet _ ->
       Status.unauthorized
 
+let public_error_message = function
+  | Account_store_error _ -> "The account store is unavailable"
+  | Nonce_store_error _ -> "The SIWE nonce claim store is unavailable"
+  | Verification (Wei_eio.Siwe.Signature_check_failed _) ->
+      "Unable to verify contract signature"
+  | error -> error_to_string error
+
 let verify_error_response error =
-  json_error (error_status error) (error_code error) (error_to_string error)
+  json_error (error_status error) (error_code error)
+    (public_error_message error)
 
 let principal_json (principal : Session.Principal.t) =
   `Assoc
@@ -385,7 +397,7 @@ let nonce_handler t (env : Camavel.Env.t) _params request =
       match csrf_guard env session request with
       | Some response -> response
       | None ->
-          let value = nonce t ~session in
+          let value, created_at_s = nonce_with_created_at t ~session in
           no_store
             (Response.json Status.ok
                (`Assoc
@@ -397,21 +409,27 @@ let nonce_handler t (env : Camavel.Env.t) _params request =
                     ( "expiresAt",
                       `String
                         (rfc3339_of_float
-                           (t.now () +. float_of_int t.nonce_ttl_s)) );
+                           (created_at_s +. float_of_int t.nonce_ttl_s)) );
                   ])))
 
+let max_json_depth = 16
+
 let parse_credentials body =
-  match Yojson.Safe.from_string body with
-  | `Assoc fields -> (
-      match
-        (List.assoc_opt "message" fields, List.assoc_opt "signature" fields)
-      with
-      | Some (`String message), Some (`String signature) ->
-          Ok (message, signature)
-      | Some _, _ | _, Some _ -> Error "message and signature must be strings"
-      | None, None -> Error "message and signature are required")
-  | json -> Error ("expected a JSON object, got " ^ Yojson.Safe.to_string json)
-  | exception Yojson.Json_error reason -> Error reason
+  if Wei.Json_bounds.exceeds_depth ~max_depth:max_json_depth body then
+    Error "invalid JSON body"
+  else
+    match Yojson.Safe.from_string body with
+    | `Assoc fields -> (
+        match
+          (List.assoc_opt "message" fields, List.assoc_opt "signature" fields)
+        with
+        | Some (`String message), Some (`String signature) ->
+            Ok (message, signature)
+        | Some _, _ | _, Some _ -> Error "message and signature must be strings"
+        | None, None -> Error "message and signature are required")
+    | _ -> Error "expected a JSON object"
+    | exception (Yojson.Json_error _ | Yojson.End_of_input | Stack_overflow) ->
+        Error "invalid JSON body"
 
 let verify_handler t (env : Camavel.Env.t) _params request =
   match session_of_request request with

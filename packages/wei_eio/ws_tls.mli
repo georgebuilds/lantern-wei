@@ -13,13 +13,19 @@ val default_client : unit -> (Tls.Config.client, string) result
 (** [default_client ()] loads the system trust anchors and builds a TLS client
     configuration. It calls {!ensure_rng} on success. *)
 
+val tls_host : Uri.t -> ([ `host ] Domain_name.t, string) result
+(** [tls_host uri] validates that [uri] carries a DNS hostname suitable for TLS
+    certificate verification, rejecting IP literals and hosts that
+    [Domain_name.host] cannot verify. *)
+
 val client_of_flow :
   Tls.Config.client ->
   Uri.t ->
   [> Eio.Flow.two_way_ty | Eio.Resource.close_ty ] Eio.Resource.t ->
   Tls_eio.t
 (** [client_of_flow config uri flow] performs a client-side TLS handshake. The
-    host name for certificate validation comes from [uri]. *)
+    host name for certificate validation comes from {!tls_host}; raises
+    [Invalid_argument] if [uri] does not carry a verifiable DNS hostname. *)
 
 val is_ip_literal : string -> bool
 (** [is_ip_literal host] is [true] for an IPv4 literal or a string containing a

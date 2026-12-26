@@ -262,6 +262,57 @@ let test_dispose () =
     "printer is redacted" false
     (contains printed "4c0883a69102937d")
 
+let test_eip7702_preflight () =
+  let local = Local_signer.of_hex private_key |> Result.get_ok in
+  let key = secret private_key in
+  let delegate = address "0x000000000000000000000000000000000000beef" in
+  let wrong_auth =
+    Transaction.sign_authorization ~secret_key:key ~chain_id:(u256 "10")
+      ~address:delegate ~nonce:U256.zero
+    |> Result.get_ok
+  in
+  let zero_auth =
+    Transaction.sign_authorization ~secret_key:key ~chain_id:U256.zero
+      ~address:delegate ~nonce:U256.zero
+    |> Result.get_ok
+  in
+  let make_tx auth =
+    Transaction.Eip7702
+      {
+        chain_id = U256.one;
+        nonce = U256.zero;
+        max_priority_fee_per_gas = u256 "2";
+        max_fee_per_gas = u256 "30";
+        gas = u256 "45000";
+        to_ = delegate;
+        value = U256.zero;
+        data = "";
+        access_list = [];
+        authorization_list = [ auth ];
+      }
+  in
+  (match Local_signer.sign local (Signer.Transaction (make_tx wrong_auth)) with
+  | Error (Error.Signer reason) ->
+      Alcotest.(check bool)
+        "names authorization chain id mismatch" true
+        (contains reason "authorization chain id")
+  | _ ->
+      Alcotest.fail "local signer accepted a wrong-chain EIP-7702 authorization");
+  (match Local_signer.sign local (Signer.Transaction (make_tx zero_auth)) with
+  | Ok _ -> ()
+  | Error error ->
+      Alcotest.failf "chain-zero authorization rejected: %a" Error.pp error);
+  let kms_calls = ref 0 in
+  let kms =
+    Kms.signer ~address:(Local_signer.address local) ~sign_der:(fun ~digest:_ ->
+        incr kms_calls;
+        Error (Error.Signer "unexpected KMS call"))
+  in
+  match kms.Signer.sign (Signer.Transaction (make_tx wrong_auth)) with
+  | Error (Error.Signer _) ->
+      Alcotest.(check int) "KMS not called on preflight failure" 0 !kms_calls
+  | _ -> Alcotest.fail "KMS signer accepted wrong-chain authorization"
+
 let tests =
   [
     Alcotest.test_case "digest matches encoders" `Quick test_digest;
@@ -269,4 +320,5 @@ let tests =
     Alcotest.test_case "deterministic" `Quick test_deterministic;
     Alcotest.test_case "wrong key" `Quick test_wrong_key;
     Alcotest.test_case "dispose" `Quick test_dispose;
+    Alcotest.test_case "EIP-7702 preflight" `Quick test_eip7702_preflight;
   ]

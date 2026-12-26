@@ -24,3 +24,7 @@ val constructor_name : string -> string
 val is_keyword : string -> bool
 (** [is_keyword name] is [true] for an OCaml keyword or a predefined operator
     that cannot be used as a value name. *)
+
+val is_solidity_identifier : string -> bool
+(** [is_solidity_identifier name] is [true] when [name] matches the Solidity
+    identifier grammar [[A-Za-z_$][A-Za-z0-9_$]*]. *)

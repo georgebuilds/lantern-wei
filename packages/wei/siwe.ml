@@ -92,6 +92,112 @@ let valid_scheme scheme =
   && is_alpha scheme.[0]
   && String.for_all is_rest scheme
 
+let valid_ipv4_address text =
+  let valid_octet part =
+    let len = String.length part in
+    len >= 1 && len <= 3
+    && (len = 1 || part.[0] <> '0')
+    && String.for_all (function '0' .. '9' -> true | _ -> false) part
+    &&
+    match int_of_string_opt part with
+    | Some n -> n >= 0 && n <= 255
+    | None -> false
+  in
+  match String.split_on_char '.' text with
+  | [ a; b; c; d ] ->
+      valid_octet a && valid_octet b && valid_octet c && valid_octet d
+  | _ -> false
+
+let valid_ipv6_address host =
+  let is_hex = function
+    | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+    | _ -> false
+  in
+  let valid_h16 part =
+    let len = String.length part in
+    len >= 1 && len <= 4 && String.for_all is_hex part
+  in
+  let count_groups parts =
+    let rec loop count = function
+      | [] -> Some count
+      | [ last ] when String.contains last '.' ->
+          if valid_ipv4_address last then Some (count + 2) else None
+      | part :: rest -> if valid_h16 part then loop (count + 1) rest else None
+    in
+    loop 0 parts
+  in
+  let length = String.length host in
+  if length < 2 then false
+  else
+    let rec find_double index found =
+      if index + 1 >= length then Ok found
+      else if host.[index] = ':' && host.[index + 1] = ':' then
+        match found with
+        | Some _ -> Error ()
+        | None -> find_double (index + 2) (Some index)
+      else find_double (index + 1) found
+    in
+    match find_double 0 None with
+    | Error () -> false
+    | Ok None -> (
+        if host.[0] = ':' || host.[length - 1] = ':' then false
+        else
+          match count_groups (String.split_on_char ':' host) with
+          | Some 8 -> true
+          | _ -> false)
+    | Ok (Some double_idx) -> (
+        let left = String.sub host 0 double_idx in
+        let right =
+          String.sub host (double_idx + 2) (length - double_idx - 2)
+        in
+        if
+          (left <> "" && (left.[0] = ':' || left.[String.length left - 1] = ':'))
+          || right <> ""
+             && (right.[0] = ':' || right.[String.length right - 1] = ':')
+          || String.contains left '.'
+        then false
+        else
+          let left_count =
+            if left = "" then Some 0
+            else count_groups (String.split_on_char ':' left)
+          in
+          let right_count =
+            if right = "" then Some 0
+            else count_groups (String.split_on_char ':' right)
+          in
+          match (left_count, right_count) with
+          | Some l, Some r -> l + r <= 7
+          | _ -> false)
+
+let valid_ipvfuture host =
+  let is_hex = function
+    | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+    | _ -> false
+  in
+  let is_tail = function
+    | 'a' .. 'z'
+    | 'A' .. 'Z'
+    | '0' .. '9'
+    | '-' | '.' | '_' | '~' | '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+'
+    | ',' | ';' | '=' | ':' ->
+        true
+    | _ -> false
+  in
+  String.length host >= 4
+  && (host.[0] = 'v' || host.[0] = 'V')
+  &&
+  match String.index_from_opt host 1 '.' with
+  | None -> false
+  | Some dot ->
+      let ver = String.sub host 1 (dot - 1) in
+      let tail = String.sub host (dot + 1) (String.length host - dot - 1) in
+      String.length ver > 0
+      && String.for_all is_hex ver
+      && String.length tail > 0
+      && String.for_all is_tail tail
+
+let valid_ip_literal host = valid_ipv6_address host || valid_ipvfuture host
+
 let valid_domain domain =
   let valid_host host =
     String.length host > 0
@@ -131,7 +237,7 @@ let valid_domain domain =
         let rest =
           String.sub domain (close + 1) (String.length domain - close - 1)
         in
-        String.length host > 0
+        valid_ip_literal host
         && (rest = ""
            || String.length rest > 1
               && rest.[0] = ':'

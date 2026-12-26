@@ -2,22 +2,38 @@
 
 ## 0.1.0
 
-The first release of `wei`, `wei_eio`, and `wei_ppx`. It is prepared but not
-tagged: the tag, GitHub release, and opam submission wait for the seven release
-gates in `docs/knowledge/release-gates.md`.
+The first release of `wei`, `wei_eio`, and `wei_ppx` is prepared for GitHub
+source distribution under the annotated `0.1.0` tag. Opam submission is on hold.
 
 ### Release preparation
 
 - Set the shared version to `0.1.0` for `wei`, `wei_eio`, and `wei_ppx`; the
   generated opam files are committed.
-- Added `RELEASE_NOTES.md` and `RELEASE.md` with the annotated-tag,
-  `dune-release`, GitHub release, and opam submission commands.
-- Kept `wei_camavel` out of the 0.1.0 release until Camavel is in opam.
-- Verified the nightly fuzz and `ocaml-evm` crosscheck workflows by manual
-  dispatch; the fuzz run contributed 60 seconds to the gate 3 total.
-- Recorded the independent gate 6 review findings (F1 through F5) and marked
-  the release blocked. The security fixes are owned separately; no tag, GitHub
-  release, or opam submission was created.
+- Documented the release notes and the annotated tag and source archive
+  procedure. The optional `wei_camavel` overlay stays outside package
+  publication.
+- Recorded the public fuzz campaign crossing the approved 24-hour aggregate
+  threshold, with the historical and 65-entry budgets tracked separately.
+- Recorded the independent engineering review of `5231d303` and verified
+  that subsequent main changes before release preparation were landing-only.
+
+### Block-hash-pinned state reads
+
+- Added the typed `Rpc.state_read` API and `Provider.request_state` for
+  EIP-1898 selectors on calls and balance, nonce, code, and fixed-width
+  storage reads. Existing request types and call sites remain compatible.
+- Added Anvil comparisons at canonical blocks, an offline replay of retained
+  orphan responses captured from Geth, and installed-package compatibility
+  checks in CI.
+
+### Hardening
+
+- Tightened duplicate raw submission acknowledgement matching so a rejected
+  transaction cannot advance the cached wallet nonce as an accepted one.
+- Hardened ABI witness validation and indexed event topic encoding, bounded
+  WebSocket upgrade headers and subscription waits, and improved watcher
+  reorg and connection cleanup. Added a deterministic check of reconnect
+  delay growth, capping, and reset using real WebSocket sessions.
 
 ### Gate 6 security fixes
 
@@ -63,12 +79,11 @@ gates in `docs/knowledge/release-gates.md`.
   execution-layer, EC-recovery, and other-network chain-id reasons.
 - Added the `WEI_CONFORMANCE_REPORT` report mode to the transaction conformance
   runner so the checked-in skip list can be regenerated.
-- Expanded the decoder fuzz harness to 63 entries covering every public string,
+- Expanded the decoder fuzz harness to 65 entries covering every public string,
   byte, and JSON decoder, with a corpus of valid encodings, generated JSON, and
   a one-second smoke run in the normal test suite.
 - Changed the nightly fuzzing workflow to a one-hour budget and to accumulate
-  successful CPU time across runs in the Actions cache. Gate 3 is not met until
-  the total reaches 24 hours.
+  successful aggregate CPU time across runs in the Actions cache.
 - Added the nightly `ocaml-evm` crosscheck in a dedicated opam switch, with a
   pinned upstream commit and comparisons for hex, quantities, addresses, U256,
   hashes, Keccak, and ABI types, selectors, encoding, and decoding.

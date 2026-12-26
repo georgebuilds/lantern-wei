@@ -36,9 +36,14 @@ let endpoint_error reason =
   issue ~key:"WEI_RPC_URLS" ~code:"invalid_rpc_url"
     (Printf.sprintf "WEI_RPC_URLS: %s" reason)
 
-let parse_endpoint part =
-  if has_control_or_space part then
-    endpoint_error (Printf.sprintf "endpoint %S contains whitespace" part)
+let parse_endpoint ~index part =
+  let label = Printf.sprintf "rpc-%d" index in
+  if String.equal part "" then
+    endpoint_error (Printf.sprintf "endpoint %s is empty" label)
+  else if has_control_or_space part then
+    endpoint_error
+      (Printf.sprintf "endpoint %s contains whitespace or control characters"
+         label)
   else
     let uri = Uri.of_string part in
     let scheme =
@@ -48,15 +53,16 @@ let parse_endpoint part =
     in
     if (not (String.equal scheme "http")) && not (String.equal scheme "https")
     then
-      endpoint_error (Printf.sprintf "endpoint %S must use http or https" part)
+      endpoint_error (Printf.sprintf "endpoint %s must use http or https" label)
     else
       match Uri.host uri with
       | None | Some "" ->
-          endpoint_error (Printf.sprintf "endpoint %S has no host" part)
+          endpoint_error (Printf.sprintf "endpoint %s has no host" label)
       | Some _ -> (
           match Camavel_http.Secret.of_nonempty_token part with
           | Ok secret -> Ok secret
-          | Error `Empty -> endpoint_error "empty endpoint in the list")
+          | Error `Empty ->
+              endpoint_error (Printf.sprintf "endpoint %s is empty" label))
 
 let decode_rpc_urls source =
   match Source.require_nonempty source ~key:"WEI_RPC_URLS" with
@@ -65,14 +71,14 @@ let decode_rpc_urls source =
       match String.split_on_char ',' raw |> List.map String.trim with
       | [] -> endpoint_error "at least one endpoint is required"
       | parts ->
-          List.fold_left
-            (fun acc part ->
-              match (acc, parse_endpoint part) with
-              | (Error _ as error), _ -> error
-              | Ok _, (Error _ as error) -> error
-              | Ok acc, Ok endpoint -> Ok (endpoint :: acc))
-            (Ok []) parts
-          |> Result.map List.rev)
+          let rec loop index acc = function
+            | [] -> Ok (List.rev acc)
+            | part :: rest -> (
+                match parse_endpoint ~index part with
+                | Error _ as error -> error
+                | Ok endpoint -> loop (index + 1) (endpoint :: acc) rest)
+          in
+          loop 1 [] parts)
 
 let decode_chain_id source =
   match Source.require_nonempty source ~key:"WEI_CHAIN_ID" with

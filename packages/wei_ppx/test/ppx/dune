@@ -7,4 +7,5 @@
  (preprocess
   (pps wei_ppx.ppx))
  (preprocessor_deps
-  (file abi/erc20.json)))
+  (file abi/erc20.json)
+  (file abi/solidity_identifiers.json)))

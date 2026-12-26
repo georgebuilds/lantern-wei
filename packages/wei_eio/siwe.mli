@@ -30,6 +30,8 @@ type expectation = {
 type error =
   | Domain_mismatch of { expected : string; actual : string }
       (** The message domain is not the expected authority. *)
+  | Scheme_mismatch of { expected : string; actual : string }
+      (** The message scheme is not the expected URI scheme. *)
   | Uri_mismatch of { expected : string; actual : string }
       (** The message URI is not the expected URI. *)
   | Chain_mismatch of { expected : string; actual : string }
@@ -63,8 +65,12 @@ val verify :
   signature:string ->
   expectation ->
   (unit, error) result
-(** [verify ?eip1271 message ~signature expectation] checks the domain, URI,
-    chain id, nonce, and time window, then the signature.
+(** [verify ?eip1271 message ~signature expectation] checks the domain, scheme,
+    URI, chain id, nonce, and time window, then the signature.
+
+    The expected scheme is derived from [expectation.uri] (defaulting to
+    ["https"] when no scheme is present), and a message without an explicit
+    first-line scheme defaults to ["https"] as EIP-4361 specifies.
 
     [signature] is hexadecimal with an optional [0x] prefix. A 65-byte
     [r || s || v] signature or a 64-byte EIP-2098 compact signature is tried by

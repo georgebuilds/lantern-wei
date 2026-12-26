@@ -41,8 +41,10 @@ to a remote service, a keystore, or a test double is the same type.
 | `Authorization` | `Transaction.authorization_hash` |
 
 A transaction or authorization that has no signing hash raises
-`Invalid_argument`. The signature function catches that exception and returns
-`Error (Error.Signer _)`; the public `digest` keeps the plan's simple
+`Invalid_argument`. `Local_signer.sign` and `Kms.signer` also run
+`Transaction.validate_for_signing` before computing a transaction digest,
+returning `Error (Error.Signer _)` on signing preflight failures such as a
+wrong-chain EIP-7702 authorization; the public `digest` keeps the plan's simple
 `payload -> Hash.t` shape.
 
 ## Local signer

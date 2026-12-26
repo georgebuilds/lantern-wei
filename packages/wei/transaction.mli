@@ -150,6 +150,9 @@ type error =
   | Priority_fee_above_max_fee  (** The EIP-1559 fee relation is violated. *)
   | Authorization_nonce_too_large
       (** An authorization nonce does not fit in 64 bits. *)
+  | Authorization_chain_id_mismatch of { expected : U256.t; actual : U256.t }
+      (** An EIP-7702 authorization specifies a non-zero chain id different from
+          the transaction chain id. *)
 
 val pp_error : Format.formatter -> error -> unit
 (** [pp_error formatter error] prints a human-readable description. *)
@@ -162,9 +165,16 @@ val validate : unsigned -> (unit, error) result
     hash, and a type-4 transaction has a destination and a non-empty
     authorization list. *)
 
+val validate_for_signing : unsigned -> (unit, error) result
+(** [validate_for_signing transaction] runs {!validate} and additionally checks
+    signing preflight obligations: every EIP-7702 authorization must have a
+    chain id of zero or equal to the transaction chain id, because on-chain
+    execution skips wrong-chain authorizations without failing the envelope. *)
+
 val sign_with : unsigned -> Signature.t -> (signed, error) result
-(** [sign_with transaction signature] validates the transaction and attaches a
-    low-s signature. A high [s] is rejected. *)
+(** [sign_with transaction signature] validates the transaction with
+    {!validate_for_signing} and attaches a low-s signature. A high [s] or a
+    wrong-chain EIP-7702 authorization is rejected. *)
 
 val unsigned : signed -> unsigned
 (** [unsigned signed] is the envelope without its signature. *)
@@ -188,7 +198,9 @@ val decode : ?limits:Rlp.limits -> string -> (signed, error) result
 (** [decode ?limits bytes] parses a signed legacy or typed transaction. It
     accepts exactly one envelope and rejects trailing bytes through the RLP
     decoder. [limits] bounds the RLP decoder. A type-3 input is the bare
-    envelope, not a network wrapper with a sidecar. *)
+    envelope, not a network wrapper with a sidecar. A valid type-4 envelope
+    containing a wrong-chain authorization still decodes, matching consensus
+    rules where wrong-chain authorizations are skipped during execution. *)
 
 val sender : signed -> (Address.t, error) result
 (** [sender signed] recovers the signer from the signing hash. This is an EC

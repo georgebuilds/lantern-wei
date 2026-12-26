@@ -4,25 +4,26 @@
 messages, encodes and decodes ABI data and transactions, and handles secret
 keys in memory. Mistakes in this code can lose funds.
 
-## Status: unaudited, pre-release
+## Security status
 
-**This library is unaudited and has no published release. Do not use it to
-protect production keys or real funds.**
+**This library is unaudited. Do not use it to protect production keys or real
+funds.**
 
 Independent source reviews found issues in the original gate 6 review,
-verified the historical fixes, and later qualified the `f08c6c4` candidate
-over raw transaction acknowledgements. The acknowledgement fix has merged
-after two independent reviews of the change. Coordinator confirmation of
-review coverage for an exact release candidate is still pending.
+verified the historical fixes, and later identified a raw transaction
+acknowledgement issue that was fixed and independently reviewed. The final
+independent engineering review passed on `5231d303`. The next two merges
+changed only landing files.
 
-The [release ledger](docs/knowledge/release-gates.md) records the review
-history and the open fuzzing gate. Use local test fixtures and test keys for
-evaluation. The separate private read-only pilot remains paused.
+Use local test fixtures and test keys for evaluation. The separate private
+read-only pilot remains paused. The release ledger records the scoped
+reviews and aggregate fuzz evidence. [Release gate ledger](docs/knowledge/release-gates.md)
 
 ## Supported versions
 
-There are no published releases yet. Security fixes are applied to `main`.
-Once versions are published, this section will list the supported lines.
+Security fixes are applied to `main`. Check GitHub Releases for published
+source releases. Opam submission for 0.1.0 is on hold.
+[GitHub Releases](https://github.com/georgebuilds/lantern-wei/releases)
 
 ## Threat model
 

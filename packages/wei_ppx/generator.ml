@@ -169,7 +169,10 @@ let unique_type_name context base =
     let candidate =
       if index = 1 then base else Printf.sprintf "%s_%d" base index
     in
-    if List.mem candidate context.type_names then loop (index + 1)
+    if
+      List.mem candidate context.type_names
+      || List.mem (candidate ^ "_witness") context.value_names
+    then loop (index + 1)
     else candidate
   in
   loop 1
@@ -183,6 +186,7 @@ let make_record context path fields =
       in
       let record_name = unique_type_name context ("struct_" ^ joined) in
       context.type_names <- record_name :: context.type_names;
+      context.value_names <- (record_name ^ "_witness") :: context.value_names;
       let record = { record_name; record_fields = fields } in
       context.records <- context.records @ [ record ];
       Tuple record
@@ -362,11 +366,14 @@ let mutability_parameter = function
   | Abi_json.Payable -> "`Payable"
 
 let comment_text text =
-  let buffer = Buffer.create (String.length text) in
-  String.iter
-    (fun character ->
+  let length = String.length text in
+  let buffer = Buffer.create length in
+  String.iteri
+    (fun index character ->
       match character with
       | '\n' | '\r' -> Buffer.add_char buffer ' '
+      | '(' when index + 1 < length && text.[index + 1] = '*' ->
+          Buffer.add_string buffer "( "
       | '*' -> Buffer.add_string buffer "* "
       | character -> Buffer.add_char buffer character)
     text;
@@ -543,7 +550,7 @@ let build_functions context (contract : Abi_json.contract) =
               (Printf.sprintf
                  "generated function name %S collides with another binding" name);
           context.value_names <- name :: context.value_names;
-          let used = ref [] in
+          let used = ref [ "wei_contract" ] in
           let inputs =
             List.mapi
               (fun index (param : Abi_json.param) ->
@@ -1072,15 +1079,49 @@ let assemble_ml event_bindings function_bindings error_bindings =
 
 let valid_module_name name =
   name <> ""
-  && (match name.[0] with 'a' .. 'z' | 'A' .. 'Z' | '_' -> true | _ -> false)
+  && (match name.[0] with 'a' .. 'z' | 'A' .. 'Z' -> true | _ -> false)
   && not
        (String.exists
           (fun character ->
             not
               (match character with
-              | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\'' -> true
+              | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true
               | _ -> false))
           name)
+
+let check_identifier ~kind name =
+  if not (Naming.is_solidity_identifier name) then
+    invalid_arg (Printf.sprintf "invalid Solidity %s identifier %S" kind name)
+
+let rec check_param_identifiers ~context (param : Abi_json.param) =
+  if param.name <> "" && not (Naming.is_solidity_identifier param.name) then
+    invalid_arg
+      (Printf.sprintf "invalid Solidity parameter identifier %S in %s"
+         param.name context);
+  List.iter (check_param_identifiers ~context) param.components
+
+let validate_contract_identifiers (contract : Abi_json.contract) =
+  List.iter
+    (function
+      | Abi_json.Function function_ ->
+          check_identifier ~kind:"function" function_.name;
+          let context = Printf.sprintf "function %S" function_.name in
+          List.iter (check_param_identifiers ~context) function_.inputs;
+          List.iter (check_param_identifiers ~context) function_.outputs
+      | Abi_json.Event event ->
+          check_identifier ~kind:"event" event.name;
+          let context = Printf.sprintf "event %S" event.name in
+          List.iter (check_param_identifiers ~context) event.inputs
+      | Abi_json.Custom_error error ->
+          check_identifier ~kind:"error" error.name;
+          let context = Printf.sprintf "error %S" error.name in
+          List.iter (check_param_identifiers ~context) error.inputs
+      | Abi_json.Constructor constructor ->
+          List.iter
+            (check_param_identifiers ~context:"constructor")
+            constructor.inputs
+      | Abi_json.Fallback _ | Abi_json.Receive _ -> ())
+    contract.entries
 
 let generate options (source : Abi_source.t) =
   if not (valid_module_name options.module_name) then
@@ -1093,7 +1134,7 @@ let generate options (source : Abi_source.t) =
     let context =
       {
         records = [];
-        value_names = [ "at" ];
+        value_names = [ "at"; "decode_error" ];
         type_names = [ "t"; "error" ];
         module_names = [];
         constructor_names = [ "Unknown" ];
@@ -1101,6 +1142,7 @@ let generate options (source : Abi_source.t) =
     in
     match
       try
+        validate_contract_identifiers source.abi;
         let functions = build_functions context source.abi in
         let events = build_events context source.abi in
         let errors = build_errors context source.abi in

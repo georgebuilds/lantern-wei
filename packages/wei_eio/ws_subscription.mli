@@ -48,7 +48,8 @@ val run :
     the polling watcher can backfill from the last seen block and deduplicate
     the overlap.
 
-    A connection failure is retried with exponential backoff and jitter. The
-    fiber never stops on a transport error; cancelling [sw] stops it. On a
-    graceful stop it sends [eth_unsubscribe] and a close frame before closing
-    the socket. *)
+    A connection failure or premature disconnect is retried with exponential
+    backoff and jitter; the attempt counter resets once a subscribed connection
+    has stayed healthy for at least [max_delay_s]. The fiber never stops on a
+    transport error; cancelling [sw] stops it. On a graceful stop it sends
+    [eth_unsubscribe] and a close frame before closing the socket. *)

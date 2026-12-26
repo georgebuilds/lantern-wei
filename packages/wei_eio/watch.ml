@@ -27,13 +27,27 @@ let websocket ~net ~clock ?(https : Transport.https option) ?headers ?timeout_s
       }
     uri
 
+type wakeup = { pending : bool Atomic.t; ready : Eio.Condition.t }
+
+let notify_wakeup wakeup =
+  Atomic.set wakeup.pending true;
+  Eio.Condition.broadcast wakeup.ready
+
+let rec await_wakeup wakeup =
+  if Atomic.exchange wakeup.pending false then ()
+  else (
+    Eio.Condition.await_no_mutex wakeup.ready;
+    await_wakeup wakeup)
+
 let subscription_wakeup ~sw ~clock ?websocket ~kind ~reconnects () =
   match websocket with
   | None -> None
   | Some websocket ->
-      let wakeup = Eio.Stream.create 1 in
+      let wakeup =
+        { pending = Atomic.make false; ready = Eio.Condition.create () }
+      in
       Ws_subscription.run ~sw ~clock websocket kind
-        ~notify:(fun () -> Eio.Stream.add wakeup ())
+        ~notify:(fun () -> notify_wakeup wakeup)
         ~reconnects;
       Some wakeup
 
@@ -43,11 +57,12 @@ let wait ~clock ~poll_interval_s wakeup =
   | Some wakeup ->
       Eio.Fiber.first
         (fun () -> Eio.Time.sleep clock poll_interval_s)
-        (fun () -> Eio.Stream.take wakeup)
+        (fun () -> await_wakeup wakeup)
       |> ignore
 
 let check_positive_float name value =
-  if value <= 0. then invalid_arg ("Watch." ^ name ^ " must be positive")
+  if (not (Float.is_finite value)) || value <= 0. then
+    invalid_arg ("Watch." ^ name ^ " must be positive")
 
 let check_positive_int name value =
   if value <= 0 then invalid_arg ("Watch." ^ name ^ " must be positive")
@@ -121,20 +136,20 @@ let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
             | Error _ -> None
             | Ok parent -> ancestor parent (depth - 1))
   in
-  let rec loop (next : Z.t) (last : Block.header option) =
+  let rec loop ~start (next : Z.t) (last : Block.header option) =
     match Provider.request provider Rpc.Block_number with
     | Error _ ->
         wait ();
-        loop next last
+        loop ~start next last
     | Ok head -> (
         if Z.compare next head > 0 then (
           wait ();
-          loop next last)
+          loop ~start next last)
         else
           match fetch_by_number provider next with
           | Error _ ->
               wait ();
-              loop next last
+              loop ~start next last
           | Ok header -> (
               match last with
               | Some previous
@@ -142,29 +157,36 @@ let blocks ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                      && not (Hash.equal header.parent_hash previous.hash) -> (
                   match ancestor header reorg_depth with
                   | Some common ->
-                      loop (Z.add common.number Z.one) (Some common)
+                      loop ~start (Z.add common.number Z.one) (Some common)
                   | None ->
                       Hashtbl.clear history;
-                      let restart =
+                      let fallback =
                         if Z.compare header.number (Z.of_int reorg_depth) > 0
                         then Z.sub header.number (Z.of_int reorg_depth)
                         else Z.zero
                       in
-                      loop restart None)
+                      loop ~start (Z.max start fallback) None)
               | _ ->
                   on_block header;
                   remember header;
-                  loop (Z.add header.number Z.one) (Some header)))
+                  loop ~start (Z.add header.number Z.one) (Some header)))
   in
-  let start =
+  let resolve_start () =
     match from with
-    | Some number -> number
-    | None -> (
-        match Provider.request provider Rpc.Block_number with
-        | Error _ -> Z.zero
-        | Ok head -> Z.add head Z.one)
+    | Some number -> Ok number
+    | None ->
+        Result.map
+          (fun head -> Z.add head Z.one)
+          (Provider.request provider Rpc.Block_number)
   in
-  Eio.Fiber.fork ~sw (fun () -> loop start None)
+  let initial_start = resolve_start () in
+  let rec start_loop = function
+    | Ok start -> loop ~start start None
+    | Error _ ->
+        Eio.Time.sleep clock poll_interval_s;
+        start_loop (resolve_start ())
+  in
+  Eio.Fiber.fork ~sw (fun () -> start_loop initial_start)
 
 let resolve_number provider = function
   | Block.Number number -> Ok number
@@ -196,6 +218,14 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
       invalid_arg
         "Watch.logs: a block_hash filter is a single block, not a stream"
   | None -> ());
+  (match filter.Log.from_block with
+  | Some (Block.Number number) when Z.sign number < 0 ->
+      invalid_arg "Watch.logs: from_block must not be negative"
+  | _ -> ());
+  (match filter.Log.to_block with
+  | Some (Block.Number number) when Z.sign number < 0 ->
+      invalid_arg "Watch.logs: to_block must not be negative"
+  | _ -> ());
   let reconnects = Atomic.make 0 in
   let wakeup = ref None in
   let wait () = wait ~clock ~poll_interval_s !wakeup in
@@ -274,16 +304,22 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         Hashtbl.remove history header.number)
       entries
   in
-  let handle_reorg (current : Block.header) =
-    match ancestor current reorg_depth with
+  let handle_reorg ~start (current : Block.header) =
+    let common =
+      if Hashtbl.length history = 0 then None else ancestor current reorg_depth
+    in
+    match common with
     | Some common ->
         remove_after common.number;
         Z.succ common.number
     | None ->
         remove_after Z.minus_one;
-        if Z.compare current.number (Z.of_int reorg_depth) > 0 then
-          Z.sub current.number (Z.of_int reorg_depth)
-        else Z.zero
+        let fallback =
+          if Z.compare current.number (Z.of_int reorg_depth) > 0 then
+            Z.sub current.number (Z.of_int reorg_depth)
+          else Z.zero
+        in
+        Z.max start fallback
   in
   let resolve_limit () =
     match filter.Log.to_block with
@@ -294,12 +330,12 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         Result.map Option.some (resolve_number provider tag)
   in
   let limit = resolve_limit () in
-  let rec loop limit (next : Z.t) (last : Block.header option) =
+  let rec loop ~start limit (next : Z.t) (last : Block.header option) =
     let next = rewind next last in
     match Provider.request provider Rpc.Block_number with
     | Error _ ->
         wait ();
-        loop limit next last
+        loop ~start limit next last
     | Ok head -> (
         let reorg =
           match last with
@@ -319,13 +355,14 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
         match reorg with
         | `Unknown ->
             wait ();
-            loop limit next last
+            loop ~start limit next last
         | `Reorg current -> (
             match fetch_by_number provider current.number with
             | Error _ ->
                 wait ();
-                loop limit next last
-            | Ok current -> loop limit (handle_reorg current) None)
+                loop ~start limit next last
+            | Ok current -> loop ~start limit (handle_reorg ~start current) None
+            )
         | `Ok -> (
             let after_limit =
               match limit with
@@ -338,7 +375,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
             if after_limit then ()
             else if Z.compare next to_ > 0 then (
               wait ();
-              loop limit next last)
+              loop ~start limit next last)
             else
               let last_of_poll =
                 Z.add next (Z.of_int (max_blocks_per_poll - 1))
@@ -355,7 +392,7 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
               match Provider.request provider (Rpc.Logs request_filter) with
               | Error _ ->
                   wait ();
-                  loop limit next last
+                  loop ~start limit next last
               | Ok logs -> (
                   let logs_by_block = Hashtbl.create 16 in
                   List.iter
@@ -369,62 +406,88 @@ let logs ~sw ~clock ?(poll_interval_s = default_poll_interval_s)
                         (log :: existing))
                     logs;
                   let rec emit_block number last =
-                    if Z.compare number to_ > 0 then last
+                    if Z.compare number to_ > 0 then `Done last
                     else
                       match fetch_by_number provider number with
-                      | Error _ -> last
+                      | Error _ -> `Done last
                       | Ok header ->
+                          let parent_mismatch =
+                            match last with
+                            | Some (previous : Block.header)
+                              when Z.equal header.number
+                                     (Z.add previous.number Z.one) ->
+                                not
+                                  (Hash.equal header.parent_hash previous.hash)
+                            | _ -> false
+                          in
                           let block_logs =
                             Option.value
                               (Hashtbl.find_opt logs_by_block number)
                               ~default:[]
                             |> List.rev
                           in
-                          List.iter
-                            (fun log ->
-                              if log.Log.removed then emit (Log.Removed log)
-                              else emit (Log.Added log))
-                            block_logs;
-                          remember number header block_logs;
-                          emit_block (Z.add number Z.one) (Some header)
+                          let hash_mismatch =
+                            List.exists
+                              (fun (log : Log.t) ->
+                                not (Hash.equal log.block_hash header.hash))
+                              block_logs
+                          in
+                          if parent_mismatch || hash_mismatch then `Reorg header
+                          else (
+                            List.iter
+                              (fun log ->
+                                if log.Log.removed then emit (Log.Removed log)
+                                else emit (Log.Added log))
+                              block_logs;
+                            remember number header block_logs;
+                            emit_block (Z.add number Z.one) (Some header))
                   in
-                  let last = emit_block next last in
-                  match last with
-                  | Some header when Z.compare header.number next >= 0 ->
-                      loop limit (Z.add header.number Z.one) last
-                  | _ ->
+                  match emit_block next last with
+                  | `Reorg header ->
+                      loop ~start limit (handle_reorg ~start header) None
+                  | `Done (Some header) when Z.compare header.number next >= 0
+                    ->
+                      loop ~start limit
+                        (Z.add header.number Z.one)
+                        (Some header)
+                  | `Done _ ->
                       wait ();
-                      loop limit next last)))
+                      loop ~start limit next last)))
   in
-  let start =
+  let resolve_start () =
     match filter.Log.from_block with
-    | None | Some Block.Latest | Some Block.Pending -> (
-        match Provider.request provider Rpc.Block_number with
-        | Error _ -> Z.zero
-        | Ok head -> head)
-    | Some Block.Earliest -> Z.zero
-    | Some (Block.Number number) -> number
-    | Some ((Block.Safe | Block.Finalized) as tag) -> (
-        match resolve_number provider tag with
-        | Ok number -> number
-        | Error _ -> (
-            match Provider.request provider Rpc.Block_number with
-            | Ok head -> head
-            | Error _ -> Z.zero))
+    | None | Some Block.Latest | Some Block.Pending ->
+        Provider.request provider Rpc.Block_number
+    | Some Block.Earliest -> Ok Z.zero
+    | Some (Block.Number number) -> Ok number
+    | Some ((Block.Safe | Block.Finalized) as tag) ->
+        resolve_number provider tag
   in
-  if Z.sign start < 0 then
-    invalid_arg "Watch.logs: from_block must not be negative";
-  (match limit with
-  | Ok (Some number) when Z.sign number < 0 ->
-      invalid_arg "Watch.logs: to_block must not be negative"
-  | _ -> ());
-  wakeup :=
-    subscription_wakeup ~sw ~clock ?websocket ~kind:(Subscription.Logs filter)
-      ~reconnects ();
-  let rec start_with_limit = function
-    | Ok limit -> loop limit start None
-    | Error _ ->
+  let initial_start = resolve_start () in
+  let rec start_loop start_result limit_result =
+    match (start_result, limit_result) with
+    | Ok start, Ok limit -> loop ~start limit start None
+    | _ ->
         Eio.Time.sleep clock poll_interval_s;
-        start_with_limit (resolve_limit ())
+        let start_result =
+          match start_result with
+          | Ok _ as resolved -> resolved
+          | Error _ -> resolve_start ()
+        in
+        let limit_result =
+          match limit_result with
+          | Ok _ as resolved -> resolved
+          | Error _ -> resolve_limit ()
+        in
+        start_loop start_result limit_result
   in
-  Eio.Fiber.fork ~sw (fun () -> start_with_limit limit)
+  let exception Watcher_done in
+  Eio.Fiber.fork ~sw (fun () ->
+      try
+        Eio.Switch.run @@ fun watch_sw ->
+        wakeup :=
+          subscription_wakeup ~sw:watch_sw ~clock ?websocket
+            ~kind:(Subscription.Logs filter) ~reconnects ();
+        start_loop initial_start limit;
+        if Option.is_some !wakeup then Eio.Switch.fail watch_sw Watcher_done
+      with Watcher_done -> ())

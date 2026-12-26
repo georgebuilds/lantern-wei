@@ -151,7 +151,8 @@ let quantity text =
 
 let block_json block = Wei.Block.to_json (as_block block)
 
-let transport ?(block_available = fun _ -> true) t =
+let transport ?(block_available = fun _ -> true) ?(on_get_logs = fun () -> ()) t
+    =
   Wei_eio.Transport.of_fun ~name:"fake-chain" (fun body ->
       Ok
         (match request_method body with
@@ -195,6 +196,7 @@ let transport ?(block_available = fun _ -> true) t =
                     | None -> result body `Null))
             | _ -> result body `Null)
         | "eth_getLogs" -> (
+            on_get_logs ();
             match request_params body with
             | `Assoc fields :: _ ->
                 let from_block =

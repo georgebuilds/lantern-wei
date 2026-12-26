@@ -671,6 +671,300 @@ let test_csrf_and_rate_limit () =
           in
           Alcotest.(check int) "rate limit is 429" 429 second.status))
 
+let test_scheme_verification () =
+  Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
+      let store = make_store () in
+      Hashtbl.replace store.links
+        (Wei.Address.to_hex wallet)
+        (principal "alice");
+      let siwe =
+        create_siwe harness ~client:(failing_client ())
+          ~accounts:(accounts store) ()
+      in
+      let build_msg ?scheme ~domain ~uri ~nonce () =
+        match
+          Wei.Siwe.make ?scheme ~domain ~address:wallet ~uri ~chain_id ~nonce
+            ~issued_at ()
+        with
+        | Ok message -> message
+        | Error error ->
+            Alcotest.failf "invalid SIWE message: %a" Wei.Siwe.pp_error error
+      in
+      (* http:// scheme on first line against https:// configured URI fails. *)
+      let session = new_session harness in
+      let nonce = Siwe.nonce siwe ~session in
+      let http_msg =
+        build_msg ~scheme:"http" ~domain:"app.example.com"
+          ~uri:"https://app.example.com/siwe" ~nonce ()
+      in
+      (match
+         Siwe.verify siwe ~session
+           ~message:(Wei.Siwe.to_string http_msg)
+           ~signature:(sign_message wallet_key http_msg)
+       with
+      | Error
+          (Siwe.Verification
+             (Wei_eio.Siwe.Scheme_mismatch
+                { expected = "https"; actual = "http" })) ->
+          ()
+      | Error error -> Alcotest.failf "unexpected error: %a" Siwe.pp_error error
+      | Ok _ -> Alcotest.fail "http scheme against https URI must be rejected");
+      (* Explicit https:// scheme on first line against https:// URI succeeds. *)
+      let session = new_session harness in
+      let nonce = Siwe.nonce siwe ~session in
+      let https_msg =
+        build_msg ~scheme:"https" ~domain:"app.example.com"
+          ~uri:"https://app.example.com/siwe" ~nonce ()
+      in
+      (match
+         Siwe.verify siwe ~session
+           ~message:(Wei.Siwe.to_string https_msg)
+           ~signature:(sign_message wallet_key https_msg)
+       with
+      | Ok _ -> ()
+      | Error error ->
+          Alcotest.failf "matching https scheme rejected: %a" Siwe.pp_error
+            error);
+      (* Against an http:// configured URI, omitted scheme defaults to https
+         and fails, while explicit http:// succeeds. *)
+      let http_siwe =
+        Siwe.create
+          ~now:(fun () -> Env_mock.now harness)
+          ~rate_limiter:harness.Env_mock.env.rate_limiter
+          ~client:(failing_client ()) ~accounts:(accounts store)
+          ~claim_nonce:(memory_claim_store ()) ~domain:"localhost:3000"
+          ~uri:"http://localhost:3000/siwe" ~chain_id:Z.one ()
+      in
+      let session = new_session harness in
+      let nonce = Siwe.nonce http_siwe ~session in
+      let omitted_scheme_msg =
+        build_msg ~domain:"localhost:3000" ~uri:"http://localhost:3000/siwe"
+          ~nonce ()
+      in
+      (match
+         Siwe.verify http_siwe ~session
+           ~message:(Wei.Siwe.to_string omitted_scheme_msg)
+           ~signature:(sign_message wallet_key omitted_scheme_msg)
+       with
+      | Error
+          (Siwe.Verification
+             (Wei_eio.Siwe.Scheme_mismatch
+                { expected = "http"; actual = "https" })) ->
+          ()
+      | Error error -> Alcotest.failf "unexpected error: %a" Siwe.pp_error error
+      | Ok _ ->
+          Alcotest.fail
+            "absent scheme defaults to https and must fail against http URI");
+      let session = new_session harness in
+      let nonce = Siwe.nonce http_siwe ~session in
+      let matching_http_msg =
+        build_msg ~scheme:"http" ~domain:"localhost:3000"
+          ~uri:"http://localhost:3000/siwe" ~nonce ()
+      in
+      match
+        Siwe.verify http_siwe ~session
+          ~message:(Wei.Siwe.to_string matching_http_msg)
+          ~signature:(sign_message wallet_key matching_http_msg)
+      with
+      | Ok _ -> ()
+      | Error error ->
+          Alcotest.failf "matching http scheme rejected: %a" Siwe.pp_error error)
+
+let test_http_errors_redact_internals () =
+  let make_http_client harness siwe =
+    let seed_route =
+      Route.make ~name:"seed" ~group:Route.Group.Api ~meth:Route.Method.GET
+        ~access:Route.Auth.Public (Route.Path.s "seed")
+    in
+    let seed =
+      Router.public seed_route (fun (_ : Camavel.Env.t) () request ->
+          (match Session_store.Middleware.get_session request with
+          | Some session -> Session.put session ~key:"seed" "1"
+          | None -> ());
+          Response.text Camavel_http.Status.ok "ok")
+    in
+    let router =
+      Router.Api.dispatch ~env:harness.Env_mock.env
+        ~load_principal:(fun _ -> None)
+        (seed :: Siwe.routes siwe)
+    in
+    Session_store.Middleware.wrap ~store:harness.Env_mock.env.sessions
+      ~clock:(clock harness) ~secure_cookies:false router
+  in
+  let fetch_nonce client =
+    let nonce_response =
+      Test_client.post_json client ~with_csrf:true "/siwe/nonce" (`Assoc [])
+    in
+    Test_client.assert_status 200 nonce_response;
+    match Yojson.Safe.from_string nonce_response.body with
+    | `Assoc fields -> (
+        match List.assoc_opt "nonce" fields with
+        | Some (`String nonce) -> nonce
+        | _ -> Alcotest.fail "nonce missing from response")
+    | _ -> Alcotest.fail "nonce response is not a JSON object"
+  in
+  Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
+      let failing_accounts =
+        {
+          Siwe.find_principal =
+            (fun _ -> Error "postgres password=supersecret-db-token");
+          link_wallet =
+            (fun ~principal:_ ~address:_ ->
+              Error (`Store_error "postgres password=supersecret-db-token"));
+        }
+      in
+      let failing_rpc_client =
+        Siwe.Client.of_fun (fun ~address:_ ~digest:_ ~signature:_ ->
+            Error
+              (Wei.Error.Rpc
+                 {
+                   code = -32000;
+                   message = "internal-rpc-secret-endpoint";
+                   data = None;
+                 }))
+      in
+      let siwe =
+        create_siwe harness ~client:failing_rpc_client
+          ~accounts:failing_accounts ()
+      in
+      let handler = make_http_client harness siwe in
+      Eio.Switch.run (fun sw ->
+          let client = Test_client.make ~sw handler in
+          Test_client.assert_status 200 (Test_client.get client "/seed");
+          (* Non-object JSON must not echo the payload. *)
+          let bad_shape =
+            Test_client.post_json client ~with_csrf:true "/siwe/verify"
+              (`List [ `String "client-secret-payload" ])
+          in
+          Alcotest.(check int) "non-object body is 400" 400 bad_shape.status;
+          Alcotest.(check bool)
+            "non-object payload is not echoed" false
+            (contains bad_shape.body "client-secret-payload");
+          (* Account store failure must not leak internal error details. *)
+          let nonce = fetch_nonce client in
+          let msg = make_message ~nonce ~address:wallet () in
+          let sig_hex = sign_message wallet_key msg in
+          let account_err =
+            Test_client.post_json client ~with_csrf:true "/siwe/verify"
+              (`Assoc
+                 [
+                   ("message", `String (Wei.Siwe.to_string msg));
+                   ("signature", `String sig_hex);
+                 ])
+          in
+          Alcotest.(check int)
+            "account store error is 500" 500 account_err.status;
+          Alcotest.(check bool)
+            "account store secret is redacted" false
+            (contains account_err.body "supersecret-db-token");
+          (* EIP-1271 RPC failure must not leak internal RPC error details. *)
+          let nonce = fetch_nonce client in
+          let contract_msg = make_message ~nonce ~address:contract_wallet () in
+          let contract_sig = sign_message wallet_key contract_msg in
+          let rpc_err =
+            Test_client.post_json client ~with_csrf:true "/siwe/verify"
+              (`Assoc
+                 [
+                   ("message", `String (Wei.Siwe.to_string contract_msg));
+                   ("signature", `String contract_sig);
+                 ])
+          in
+          Alcotest.(check int) "EIP-1271 RPC error is 503" 503 rpc_err.status;
+          Alcotest.(check bool)
+            "EIP-1271 RPC detail is redacted" false
+            (contains rpc_err.body "internal-rpc-secret-endpoint")));
+  Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
+      let store = make_store () in
+      let siwe =
+        create_siwe harness ~client:(failing_client ())
+          ~accounts:(accounts store)
+          ~claim_nonce:(fun ~nonce:_ ~expires_at_s:_ ->
+            Error "redis://admin:redis-secret@10.0.0.5")
+          ()
+      in
+      let handler = make_http_client harness siwe in
+      Eio.Switch.run (fun sw ->
+          let client = Test_client.make ~sw handler in
+          Test_client.assert_status 200 (Test_client.get client "/seed");
+          let nonce = fetch_nonce client in
+          let msg = make_message ~nonce ~address:wallet () in
+          let sig_hex = sign_message wallet_key msg in
+          let claim_err =
+            Test_client.post_json client ~with_csrf:true "/siwe/verify"
+              (`Assoc
+                 [
+                   ("message", `String (Wei.Siwe.to_string msg));
+                   ("signature", `String sig_hex);
+                 ])
+          in
+          Alcotest.(check int) "nonce store error is 500" 500 claim_err.status;
+          Alcotest.(check bool)
+            "nonce store secret is redacted" false
+            (contains claim_err.body "redis-secret")))
+
+let test_deep_json_and_space_validation () =
+  Env_mock.with_mock_env ~initial_time:fixed_now (fun harness ->
+      let store = make_store () in
+      let claim_nonce = memory_claim_store () in
+      (match
+         Siwe.create
+           ~now:(fun () -> Env_mock.now harness)
+           ~rate_limiter:harness.Env_mock.env.rate_limiter
+           ~client:(failing_client ()) ~accounts:(accounts store) ~claim_nonce
+           ~domain:"app.example.com extra" ~uri:"https://app.example.com/siwe"
+           ~chain_id:Z.one ()
+       with
+      | exception Invalid_argument _ -> ()
+      | _ -> Alcotest.fail "domain with spaces must be rejected");
+      (match
+         Siwe.create
+           ~now:(fun () -> Env_mock.now harness)
+           ~rate_limiter:harness.Env_mock.env.rate_limiter
+           ~client:(failing_client ()) ~accounts:(accounts store) ~claim_nonce
+           ~domain:"app.example.com" ~uri:"https://app.example.com/a b"
+           ~chain_id:Z.one ()
+       with
+      | exception Invalid_argument _ -> ()
+      | _ -> Alcotest.fail "uri with spaces must be rejected");
+      let siwe =
+        create_siwe harness ~client:(failing_client ())
+          ~accounts:(accounts store) ()
+      in
+      let seed_route =
+        Route.make ~name:"seed" ~group:Route.Group.Api ~meth:Route.Method.GET
+          ~access:Route.Auth.Public (Route.Path.s "seed")
+      in
+      let seed =
+        Router.public seed_route (fun (_ : Camavel.Env.t) () request ->
+            (match Session_store.Middleware.get_session request with
+            | Some session -> Session.put session ~key:"seed" "1"
+            | None -> ());
+            Response.text Camavel_http.Status.ok "ok")
+      in
+      let router =
+        Router.Api.dispatch ~env:harness.Env_mock.env
+          ~load_principal:(fun _ -> None)
+          (seed :: Siwe.routes siwe)
+      in
+      let handler =
+        Session_store.Middleware.wrap ~store:harness.Env_mock.env.sessions
+          ~clock:(clock harness) ~secure_cookies:false router
+      in
+      Eio.Switch.run (fun sw ->
+          let client = Test_client.make ~sw handler in
+          Test_client.assert_status 200 (Test_client.get client "/seed");
+          let deep_body = String.make 50_000 '[' in
+          let response =
+            Test_client.request client ~with_csrf:true
+              ~headers:[ ("content-type", "application/json") ]
+              ~body:deep_body Route.Method.POST "/siwe/verify"
+          in
+          Alcotest.(check int)
+            "deeply nested JSON body returns 400" 400 response.status;
+          Alcotest.(check bool)
+            "deeply nested JSON body returns invalid_body" true
+            (contains response.body "invalid_body")))
+
 let () =
   Alcotest.run "wei_camavel_siwe"
     [
@@ -698,6 +992,12 @@ let () =
             test_replay_cookie_store;
           Alcotest.test_case "memory store replay" `Quick
             test_replay_memory_store;
+          Alcotest.test_case "scheme verification" `Quick
+            test_scheme_verification;
+          Alcotest.test_case "HTTP errors redact internals" `Quick
+            test_http_errors_redact_internals;
+          Alcotest.test_case "deep JSON and whitespace validation" `Quick
+            test_deep_json_and_space_validation;
         ]
         @ Db_harness.dual_dialect_cases ~migrations_dir:"fixtures/siwe_sessions"
             "database store replay" (fun _dialect pool ->

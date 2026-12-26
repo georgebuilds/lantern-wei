@@ -75,13 +75,21 @@ type policy = {
 val default_policy : policy
 (** The default retry policy. *)
 
-val retry : clock:_ Eio.Time.clock -> ?policy:policy -> t -> t
-(** [retry ~clock ?policy transport] retries a transport error when
-    {!Error.is_retryable} says it is transient. Delays grow exponentially and
-    add deterministic jitter derived from the endpoint name and attempt, so
-    tests are reproducible. An [Http_status] with a numeric [Retry-After] waits
-    at least that long. Raises [Invalid_argument] for a policy with fewer than
-    one attempt or a negative delay. *)
+val default_max_retry_after_s : float
+(** The default cap on a server-supplied numeric [Retry-After] wait ([60.0] s).
+*)
+
+val retry :
+  clock:_ Eio.Time.clock -> ?policy:policy -> ?max_retry_after_s:float -> t -> t
+(** [retry ~clock ?policy ?max_retry_after_s transport] retries a transport
+    error when {!Error.is_retryable} says it is transient. Delays grow
+    exponentially and add deterministic jitter derived from the endpoint name
+    and attempt, so tests are reproducible. An [Http_status] with a finite
+    non-negative numeric [Retry-After] waits at least that long, capped at
+    [max_retry_after_s] (which defaults to the larger of
+    {!default_max_retry_after_s} and [policy.max_delay_s]). Non-finite
+    [Retry-After] values are ignored. Raises [Invalid_argument] for a policy
+    with fewer than one attempt or a negative or non-finite delay. *)
 
 val fallback : ?rank:bool -> t list -> t
 (** [fallback transports] tries each transport in order and returns the first

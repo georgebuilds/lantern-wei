@@ -675,6 +675,31 @@ let test_legacy_request_at () =
       Check (Rpc.Block_number, [], []);
     ]
 
+let test_wait_for_receipt_invalid_floats () =
+  Eio_mock.Backend.run_full (fun env ->
+      let provider =
+        chain_transport (fun body -> result body `Null)
+        |> Wei_eio.Provider.create |> expect_ok
+      in
+      List.iter
+        (fun poll_interval_s ->
+          match
+            Wei_eio.Provider.wait_for_receipt provider ~clock:env#clock
+              ~poll_interval_s Hash.zero
+          with
+          | exception Invalid_argument _ -> ()
+          | _ -> Alcotest.fail "invalid poll_interval_s was accepted")
+        [ Float.nan; Float.infinity; 0.0; -1.0 ];
+      List.iter
+        (fun timeout_s ->
+          match
+            Wei_eio.Provider.wait_for_receipt provider ~clock:env#clock
+              ~timeout_s Hash.zero
+          with
+          | exception Invalid_argument _ -> ()
+          | _ -> Alcotest.fail "invalid timeout_s was accepted")
+        [ Float.nan; Float.infinity; Float.neg_infinity; 0.0; -1.0 ])
+
 let tests =
   [
     Alcotest.test_case "chain id" `Quick test_chain_id;
@@ -703,6 +728,8 @@ let tests =
       test_wait_for_receipt_slow_rpc;
     Alcotest.test_case "receipt timeout after synchronous RPC" `Quick
       test_wait_for_receipt_late_synchronous_rpc;
+    Alcotest.test_case "wait_for_receipt invalid float bounds" `Quick
+      test_wait_for_receipt_invalid_floats;
   ]
 
 let () = Alcotest.run "wei_eio_provider" [ ("provider", tests) ]

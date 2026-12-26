@@ -154,6 +154,69 @@ let test_retry_invalid_policy () =
       | _ -> Alcotest.fail "an invalid policy should raise"
       | exception Invalid_argument _ -> ())
 
+let test_retry_after_bounds () =
+  let run_once ?max_retry_after_s ~hint () =
+    let elapsed = ref 0. in
+    Eio_mock.Backend.run_full (fun env ->
+        let attempts = ref 0 in
+        let transport =
+          Wei_eio.Transport.of_fun ~name:"retry-bound" (fun _ ->
+              incr attempts;
+              if !attempts = 1 then
+                failure
+                  (Wei.Error.Http_status { status = 429; retry_after_s = hint })
+              else Ok "done")
+        in
+        let retried =
+          Wei_eio.Transport.retry ~clock:env#clock ?max_retry_after_s
+            ~policy:Wei_eio.Transport.default_policy transport
+        in
+        match Wei_eio.Transport.send retried body with
+        | Ok _ -> elapsed := Eio.Time.now env#clock
+        | Error error ->
+            Alcotest.failf "unexpected error: %a" Wei.Error.pp_transport error);
+    !elapsed
+  in
+  let inf_wait = run_once ~hint:(Some Float.infinity) () in
+  Alcotest.(check bool)
+    "infinite Retry-After falls back to normal backoff" true (inf_wait < 1.0);
+  let nan_wait = run_once ~hint:(Some Float.nan) () in
+  Alcotest.(check bool)
+    "NaN Retry-After falls back to normal backoff" true (nan_wait < 1.0);
+  let default_capped = run_once ~hint:(Some 1_000_000.0) () in
+  Alcotest.(check bool)
+    "huge Retry-After capped at default_max_retry_after_s" true
+    (default_capped >= Wei_eio.Transport.default_max_retry_after_s
+    && default_capped <= Wei_eio.Transport.default_max_retry_after_s +. 0.1);
+  let custom_capped =
+    run_once ~max_retry_after_s:3.5 ~hint:(Some 1_000_000.0) ()
+  in
+  Alcotest.(check bool)
+    "huge Retry-After capped at configured max_retry_after_s" true
+    (custom_capped >= 3.5 && custom_capped <= 3.6);
+  let finite_above_max_delay =
+    run_once ~max_retry_after_s:10.0 ~hint:(Some 4.5) ()
+  in
+  Alcotest.(check bool)
+    "finite Retry-After above max_delay_s honored within policy cap" true
+    (finite_above_max_delay >= 4.5 && finite_above_max_delay <= 4.6);
+  Eio_mock.Backend.run_full (fun env ->
+      let transport = Wei_eio.Transport.of_fun ~name:"retry" (fun _ -> Ok "") in
+      (match
+         Wei_eio.Transport.retry ~clock:env#clock ~max_retry_after_s:Float.nan
+           transport
+       with
+      | _ -> Alcotest.fail "NaN max_retry_after_s should raise"
+      | exception Invalid_argument _ -> ());
+      let nan_policy =
+        { Wei_eio.Transport.default_policy with max_delay_s = Float.infinity }
+      in
+      match
+        Wei_eio.Transport.retry ~clock:env#clock ~policy:nan_policy transport
+      with
+      | _ -> Alcotest.fail "non-finite policy delay should raise"
+      | exception Invalid_argument _ -> ())
+
 let test_error_retryable () =
   Alcotest.(check bool)
     "timeout" true
@@ -182,10 +245,39 @@ let test_error_retryable () =
     (Wei.Error.is_retryable
        (Wei.Error.Rpc { code = -32005; message = "limit"; data = None }))
 
+let test_fallback_multi_demote () =
+  let calls = ref [] in
+  let fail name =
+    Wei_eio.Transport.of_fun ~name (fun _ ->
+        calls := name :: !calls;
+        Error Wei.Error.Timeout)
+  in
+  let succeed name =
+    Wei_eio.Transport.of_fun ~name (fun _ ->
+        calls := name :: !calls;
+        Ok "ok")
+  in
+  let fallback =
+    Wei_eio.Transport.fallback [ fail "a"; fail "b"; succeed "c" ]
+  in
+  Alcotest.(check (result string string))
+    "first call reaches c" (Ok "ok")
+    (Wei_eio.Transport.send fallback "1" |> Result.map_error (fun _ -> "err"));
+  Alcotest.(check (list string))
+    "first call order" [ "a"; "b"; "c" ] (List.rev !calls);
+  calls := [];
+  Alcotest.(check (result string string))
+    "second call hits c first" (Ok "ok")
+    (Wei_eio.Transport.send fallback "2" |> Result.map_error (fun _ -> "err"));
+  Alcotest.(check (list string))
+    "both a and b remain demoted behind c" [ "c" ] (List.rev !calls)
+
 let tests =
   [
     Alcotest.test_case "of_fun" `Quick test_of_fun;
     Alcotest.test_case "fallback order" `Quick test_fallback_order;
+    Alcotest.test_case "fallback multi-failure demotion" `Quick
+      test_fallback_multi_demote;
     Alcotest.test_case "fallback empty" `Quick test_fallback_empty;
     Alcotest.test_case "fallback all fail" `Quick test_fallback_all_fail;
     Alcotest.test_case "retry success" `Quick test_retry_success;
@@ -193,6 +285,7 @@ let tests =
     Alcotest.test_case "retry after" `Quick test_retry_after;
     Alcotest.test_case "retry exhausted" `Quick test_retry_exhausted;
     Alcotest.test_case "retry invalid policy" `Quick test_retry_invalid_policy;
+    Alcotest.test_case "retry after bounds" `Quick test_retry_after_bounds;
     Alcotest.test_case "error retryable" `Quick test_error_retryable;
   ]
 
