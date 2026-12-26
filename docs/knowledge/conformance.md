@@ -98,7 +98,9 @@ release ledger record release evidence. Edits to those three concepts run
 the full suite. Pages still deploys landing changes on main.
 
 CI compares the entire PR and the prospective merge against its base, or
-the complete before/after range on a push. Other site edits, installed docs
+the complete before/after range on a push. A new run can replace a run for
+the same PR. Each main push has its own run group, so a later prose push
+lets an earlier full run finish. Other site edits, installed docs
 (including the root README and changelog), package files, workflow edits,
 manual runs and unavailable comparisons run the full suite. Release gate
 evidence requires a full run on the exact candidate.
