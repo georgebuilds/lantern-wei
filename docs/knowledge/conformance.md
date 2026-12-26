@@ -104,3 +104,5 @@ lets an earlier full run finish. Other site edits, installed docs
 (including the root README and changelog), package files, workflow edits,
 manual runs and unavailable comparisons run the full suite. Release gate
 evidence requires a full run on the exact candidate.
+
+The conformance suite also runs on the supported CI platforms.
