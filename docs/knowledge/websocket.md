@@ -93,6 +93,9 @@ chain. It covers a notification waking the poller, a connection kill with logs
 added during the outage, reconnect overlap deduplication, a reorg during the
 outage, a failed subscription transport that leaves polling intact, a
 `newHeads` wake-up, and `eth_unsubscribe` on a stop.
+The reconnect backoff test drives real WebSocket sessions with a controlled
+watcher clock. It checks doubling, the configured cap, and the reset after a
+healthy session without depending on socket or scheduler latency.
 
 ## Extraction decision
 

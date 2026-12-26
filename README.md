@@ -7,30 +7,9 @@ first package family under the `lantern` umbrella.
 
 Website: [georgebuilds.github.io/lantern-wei](https://georgebuilds.github.io/lantern-wei/)
 
-> **Status: 0.1.0 prepared, release blocked.** M1 through M6 and M3b are
-> complete. The `wei` package implements
-> Keccak-256, hex, hashes, EIP-55 addresses, U256 and I256, units, RLP,
-> secp256k1 signatures, a typed ABI codec, contract ABI JSON, transaction
-> envelopes through EIP-7702, EIP-191 and EIP-712 message hashing, EIP-4361
-> SIWE messages, typed JSON-RPC requests with pure codecs, Multicall3, the
-> payload-based signer interface with a local key signer, Ethereum keystore v3
-> in the `wei.keystore` sublibrary, the DER and parity helpers for KMS
-> adapters, and the subscription request and notification codecs. `wei_eio`
-> provides the Eio HTTP transport with retry, fallback, and system TLS, the
-> provider, the nonce manager, the write pipeline behind a caller-provided
-> signer, polling block and log watchers with reorg detection, and optional
-> reconnecting WebSocket subscriptions that backfill through the polling path.
-> `wei_ppx` provides the `wei-bindgen` generator for typed OCaml bindings and
-> viem-ready TypeScript, with an optional `%wei.contract` ppx. The optional
-> Camavel overlay has contract codecs, configuration, Sign-In with Ethereum,
-> and a reorg-aware event indexer. M7 adds the conformance and fuzzing suites,
-> the documentation and example application, and release preparation. The
-> library is unaudited and unpublished. The historical security fixes and the
-> independently reviewed raw submission acknowledgement fix have merged.
-> Exact-candidate confirmation for gate 6 is pending. Public-release fuzzing
-> has resumed, with 18,060 historical CPU-seconds verified on the older
-> 63-entry registry at resumption. Gate 3 remains open.
-> [Release gate ledger](docs/knowledge/release-gates.md)
+> **0.1.0 is available as a GitHub source release.** Build from source or
+> download the tagged archive. Opam submission is on hold. The library is
+> unaudited. [GitHub Releases](https://github.com/georgebuilds/lantern-wei/releases)
 
 ## Packages
 
@@ -172,9 +151,9 @@ hex, address, U256, hash, Keccak, and ABI layers.
 
 The public decoders share one mutational fuzz harness with 65 entries. A
 one-second slice runs in the ordinary test suite, and a nightly workflow runs a
-one-hour budget. Release gate 3 requires 24 accumulated hours without a
-failure. Credited time and decoder coverage are verified from successful run
-artifacts.
+one-hour budget. The public campaign passed the approved 24-hour aggregate
+threshold across successful runs on several commits. The release ledger
+records the registry sizes and run artifacts. [Release gate ledger](docs/knowledge/release-gates.md)
 
 ## Security and fuzzing
 
@@ -249,9 +228,8 @@ also exercises generated bindings end to end, so it needs the corpus build:
 PATH="$HOME/.foundry/bin:$PATH" dune exec packages/wei_eio/test/test_anvil.exe
 ```
 
-Release preparation is documented in [`RELEASE.md`](RELEASE.md), with the
-user-facing notes in [`RELEASE_NOTES.md`](RELEASE_NOTES.md). The tag, GitHub
-release, and opam submission require all seven gates and separate authorization.
+See the release notes and source distribution procedure.
+[`RELEASE_NOTES.md`](RELEASE_NOTES.md) · [`RELEASE.md`](RELEASE.md)
 
 The TypeScript check needs Node and the pinned viem dependency:
 

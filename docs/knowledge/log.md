@@ -1,5 +1,11 @@
 # Activity Log
 
+## 2026-12-26
+
+- Integrated [coverage reporting](package-boundaries.md) with the full CI
+  matrix and the prose-only validation path. The Codecov upload takes the
+  Cobertura report from the Ubuntu OCaml 5.5 test run.
+
 ## 2026-12-15
 
 - Wired optional `bisect_ppx_ng` Dune instrumentation across the testable

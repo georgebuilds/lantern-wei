@@ -798,7 +798,7 @@ h2 {
   overflow-x: auto;
 }
 
-/* Security & release gate callout */
+/* Security callout */
 .security-callout {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -825,34 +825,6 @@ h2 {
 
 .security-callout strong {
   color: var(--ink);
-}
-
-.gate-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 4px;
-}
-
-.gate-chip {
-  font: 500 11.5px/1.3 var(--mono);
-  padding: 4px 9px;
-  border-radius: 5px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--soft);
-}
-
-.gate-chip.met {
-  background: var(--sage);
-  border-color: #c9d1b8;
-  color: var(--green);
-}
-
-.gate-chip.open {
-  background: var(--pilot-fill);
-  border-color: #e1cfb0;
-  color: var(--pilot-ink);
 }
 
 /* Link cards */
