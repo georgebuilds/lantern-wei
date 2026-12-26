@@ -42,13 +42,13 @@ across successful runs on several commits, including 72,000 seconds on the
 65-entry registry. The campaign passed the approved aggregate release
 threshold with historical time carried forward. The engineering base
 `5231d303` passed independent source review. The next two merges changed
-only landing files. [Release gate ledger](docs/knowledge/release-gates.md)
+only landing files. [Release gate ledger](https://github.com/georgebuilds/lantern-wei/blob/0.1.0/docs/knowledge/release-gates.md)
 
 ## Security status
 
 **The library is unaudited.** Do not use it to protect production keys or
 real funds. See the threat model and reporting instructions
-in [`SECURITY.md`](SECURITY.md).
+in [`SECURITY.md`](https://github.com/georgebuilds/lantern-wei/security/policy).
 
 ## Installation
 
