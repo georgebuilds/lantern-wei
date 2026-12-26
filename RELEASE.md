@@ -3,22 +3,20 @@
 This procedure prepares the `wei`, `wei_eio`, and `wei_ppx` release. It is
 written for the `0.1.0` release but applies to later lockstep versions.
 
-**Current status: blocked.** The historical security fixes and the independently
-reviewed submission acknowledgement fix have merged. Gate 6 still awaits
-coordinator confirmation for the exact release candidate. Public-release
-fuzzing has resumed. At resumption, the verified baseline was 18,060 historical
-CPU-seconds on the 63-entry registry, with zero credited campaign seconds on
-the expanded 65-entry registry. Gate 3 requires 24 hours of verified fuzzing.
-The separate private read-only pilot remains paused.
+The maintainer authorized the release documentation, annotated `0.1.0` tag,
+and GitHub source release after verification. Opam submission is on hold.
+The public fuzz campaign reached the approved 86,400 aggregate CPU-second
+threshold. The independent engineering review passed on `5231d303` before
+the landing-only changes. The separate private read-only pilot remains paused.
 
 ## Preconditions
 
-All seven gates in [the release ledger](docs/knowledge/release-gates.md) must
-hold. The release coordinator explicitly confirms the independent review
-coverage for the exact release candidate (gate 6) and the verified fuzz
-budget and coverage (gate 3). After confirmation, obtain separate
-authorization before tagging, creating the GitHub release, or submitting to
-opam.
+The [release ledger](docs/knowledge/release-gates.md) records the seven gates,
+the verified fuzz budget, and the commits covered by independent review.
+Obtain targeted independent review of the release preparation changes and
+green PR CI for all jobs, including OCaml 5.4 on macOS. After merging, verify
+that the exact `main` tree matches the reviewed tree and that push CI is
+green. Keep PRs #45 and #55 out of the tagged tree.
 
 Start from a clean `main` whose CI is green:
 
@@ -39,46 +37,61 @@ knp --root docs/knowledge validate --strict --check-links-from AGENTS.md
 
 ## Annotated tag and archive
 
-`dune-release` requires an annotated tag. The tag is `0.1.0`, matching the
-version in `dune-project` and `CHANGELOG.md`.
+`dune-release tag` creates an annotated tag. The tag is `0.1.0`, matching the
+version in `dune-project` and `CHANGELOG.md`. Use a disposable standalone
+clone of the reviewed commit for rehearsal. Run `dune-release tag --dry-run
+0.1.0`, then create an annotated tag named `0.1.0-rehearsal` in that clone.
+Build the rehearsal archive with `--tag 0.1.0-rehearsal --pkg-version 0.1.0`.
+If the release tag already exists, inspect its target and publication state
+before proceeding.
 
 ```sh
 dune-release tag 0.1.0
-git tag -n99 0.1.0
+git cat-file -t refs/tags/0.1.0
+git rev-parse 'refs/tags/0.1.0^{commit}'
 ```
 
-If the tag already exists from an earlier attempt, inspect it before deleting
-anything. Do not move a published tag.
+The tag object type must be `tag`, and its peeled commit must match the
+verified `main` commit. Never move a published tag.
+
+`dune-release check` in version 2.3.0 expects a `lantern-wei.opam` file
+because `lantern-wei` is the Dune project name. The three distributable
+packages own the real opam metadata. Use the package build and tests
+in `distrib` and lint the three manifests directly inside the archive.
 
 ```sh
-dune-release check
-dune-release distrib
+dune-release distrib --tag 0.1.0 --pkg-version 0.1.0 \
+  --pkg-names wei,wei_eio,wei_ppx --skip-lint
+archive_dir=$(mktemp -d)
+tar -xjf _build/lantern-wei-0.1.0.tbz -C "$archive_dir"
+(cd "$archive_dir/lantern-wei-0.1.0" && opam lint wei.opam wei_eio.opam wei_ppx.opam)
+shasum -a 256 _build/lantern-wei-0.1.0.tbz
 ```
 
 ## GitHub release
 
+Push the verified annotated tag, then publish the checked archive with the
+release notes.
+
 ```sh
-dune-release publish
+git push origin refs/tags/0.1.0
+gh release create 0.1.0 _build/lantern-wei-0.1.0.tbz \
+  --verify-tag --title "Lantern Wei 0.1.0" --notes-file RELEASE_NOTES.md
 ```
 
-This publishes the distribution archive and creates the GitHub release for the
-annotated tag. It does not submit to opam.
+The source archive contains the repository, including the optional overlay
+sources. The package release covers `wei`, `wei_eio`, and `wei_ppx`.
 
 ## opam submission
 
-```sh
-dune-release opam pkg
-dune-release opam submit --pkg wei --pkg wei_eio --pkg wei_ppx
-```
-
-The three packages share the same version. `wei_camavel` is deliberately
-omitted until Camavel is in opam.
+Wait for separate approval before preparing and submitting registry
+metadata. A future submission must use the verified GitHub archive for the
+three standalone packages. The `wei_camavel` overlay uses a separate Dune
+project and is outside this release.
 
 ## After the release
 
-- Confirm the opam pull request links to the tagged archive and passes the
-  opam-repository checks.
-- Leave `wei_camavel` unreleased and keep its separate Dune project.
-- Record the release commit and tag in `docs/knowledge/log.md`.
-- Update the publication status in `README.md` and `landing/llms.txt` after
-  verifying the published artifacts.
+- Verify the remote tag, download the GitHub release asset, and compare its
+  checksum to the local archive. Verify installation from the release source.
+- Record the release commit and tag in `docs/knowledge/log.md` and update
+  the public documentation with the verified release link.
