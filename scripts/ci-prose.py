@@ -12,17 +12,17 @@ def git(*args):
 
 
 def headline(page):
-    # All bytes outside the unique heading must match. Inside, accept text
-    # and the two inline presentation tags used by the original headline.
-    opening = '<h1 class="headline" id="hero-title">'
+    # Only the text before the decorative period may change.
+    opening = '<h1 id="wei-title">'
+    period = '<span class="period">.</span>'
     if page.count(opening) != 1:
         return None
     prefix, _, rest = page.partition(opening)
     title, closing, suffix = rest.partition("</h1>")
-    inline_text = r"[^<>&]*(?:<br />[^<>&]*)?(?:<em>[^<>&]+</em>[^<>&]*)?"
-    if not closing or not re.fullmatch(inline_text, title):
+    if not closing or not title.endswith(period):
         return None
-    if not re.sub("<[^>]*>", "", title).strip():
+    text = title.removesuffix(period)
+    if not text.strip() or not re.fullmatch(r"[^<>&]+", text):
         return None
     return prefix, suffix
 
@@ -37,7 +37,13 @@ def prose_diff(base, head):
         if (old_mode, new_mode, status) != (b":100644", b"100644", b"M"):
             return False
         knowledge = re.fullmatch(rb"docs/knowledge/[a-z0-9-]+\.md", path)
-        if path == b"docs/knowledge/index.md" or (not knowledge and path != b"landing/index.html"):
+        if path in (
+            b"docs/knowledge/index.md",
+            b"docs/knowledge/fuzzing.md",
+            b"docs/knowledge/release-gates.md",
+        ):
+            return False
+        if not knowledge and path != b"landing/index.html":
             return False
         contents = [git("cat-file", "blob", blob).decode("utf-8") for blob in (old, new)]
         if any(not body.strip() or "\0" in body for body in contents):

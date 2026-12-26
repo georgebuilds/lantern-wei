@@ -91,9 +91,11 @@ version in the CI matrix for `wei`.
 
 PRs and main pushes can skip the OCaml matrix and its companion jobs for
 edits to existing Markdown concepts directly under `docs/knowledge/` or
-the visible headline in `landing/index.html`. The Knowledge bundle job
-still runs strict validation. The index also configures that validator, so
-an index edit runs the full suite. Pages still deploys landing changes on main.
+the plain-text headline in `landing/index.html`. The headline markup and
+decorative period must match. The Knowledge bundle job still runs strict
+validation. The index configures that validator, and the fuzzing notes and
+release ledger record release evidence. Edits to those three concepts run
+the full suite. Pages still deploys landing changes on main.
 
 CI compares the entire PR and the prospective merge against its base, or
 the complete before/after range on a push. Other site edits, installed docs
