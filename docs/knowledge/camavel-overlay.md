@@ -140,12 +140,28 @@ indexer table still pass schema checks.
 
 Camavel is pinned to commit `65a58d7b90b96c7f2791a5d08667b85ac281cc79` for the
 overlay work. CI clones that commit, pins the packages with opam, builds them,
-and then builds the overlay against the installed `wei` packages. Locally:
+and then builds the overlay against the installed `wei` packages with OCaml 5.5.
+The standalone packages retain their OCaml 5.2 floor and 5.2–5.5 CI matrix.
+
+The overlay suite runs on SQLite and disposable PostgreSQL 16 and 19 services
+in CI. It applies the shipped cursor migration, tests that a failed indexer
+handler rolls back database writes and preserves the prior cursor, and proves a
+retry can advance that cursor. The PostgreSQL 19 job also loads the migration
+on PostgreSQL 16, dumps and restores a cursor above the 32-bit range, verifies
+that a conflicting restore leaves the row intact, and advances the restored
+cursor. The rehearsal uses fresh containers and volumes.
+
+To run the overlay locally:
 
 ```sh
 dune build @install
 (cd "$CAMAVEL_ROOT" && dune build @install)
 CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh
 ```
+
+Set `CAMAVEL_TEST_PG_URL` to a disposable PostgreSQL instance to require the
+PostgreSQL cases. `check-overlay.sh` reruns the tests on each invocation so it
+can verify a fresh server at the same URL. Run
+`./scripts/check-overlay-postgres-upgrade.sh` to rehearse the restore with Docker.
 
 `wei_camavel` is not published to opam until Camavel is.
