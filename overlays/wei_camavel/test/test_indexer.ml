@@ -75,6 +75,63 @@ let test_exactly_once_and_restart pool =
       (Ledger.total_applications ledger))
     ()
 
+let test_storage_rollback_and_retry pool =
+  let module Query = Camavel_db.Query in
+  let open Caqti_request.Infix in
+  let open Caqti_type in
+  Query.On_pool.exec pool
+    ((unit ->. unit)
+   @@ "CREATE TABLE test_transfers (block_number BIGINT PRIMARY KEY)")
+    ();
+  let insert_transfer =
+    (int64 ->. unit) @@ "INSERT INTO test_transfers (block_number) VALUES (?)"
+  in
+  let cursor =
+    (unit ->! t2 int64 string)
+    @@ "SELECT block_number, block_hash FROM wei_indexer_cursors"
+  in
+  let transfers =
+    (unit ->* int64)
+    @@ "SELECT block_number FROM test_transfers ORDER BY block_number"
+  in
+  let chain = Fake_chain.create () in
+  let make ?fail_at () =
+    Indexer.make ~name:"storage-test" ~provider:(make_provider chain)
+      ~contract:token
+      ~event:(module Transfer)
+      ~on_event:(fun tx (log : Wei.Log.t) _event ->
+        let block = Z.to_int64 log.block_number in
+        Query.exec tx insert_transfer block;
+        if fail_at = Some block then failwith "fixture handler failed")
+      ~on_revert:(fun _tx _reverted -> ())
+      ~finality:`Latest ~range:10 ~start_block:1L ()
+  in
+  let check_storage label number hash_seed applied =
+    Alcotest.(check (pair int64 string))
+      (label ^ ": cursor")
+      (number, Printf.sprintf "0x%064x" hash_seed)
+      (Query.On_pool.find pool cursor ());
+    Alcotest.(check (list int64))
+      (label ^ ": stored events")
+      applied
+      (Query.On_pool.collect_list pool transfers ())
+  in
+  Fake_chain.set_chain chain ~finalized:1L
+    (List.filter (fun (n, _, _) -> n = 1L) initial_entries);
+  run (make ()) pool;
+  check_storage "first commit" 1L 101 [ 1L ];
+  Fake_chain.set_chain chain ~finalized:3L initial_entries;
+  (match Indexer.run (make ~fail_at:3L ()) pool with
+  | Error message ->
+      Alcotest.(check string)
+        "handler error" "Failure(\"fixture handler failed\")" message
+  | Ok () -> Alcotest.fail "failed handler committed the indexer batch");
+  check_storage "after rollback" 1L 101 [ 1L ];
+  run (make ()) pool;
+  check_storage "after retry" 3L 103 [ 1L; 2L; 3L ];
+  run (make ()) pool;
+  check_storage "after restart" 3L 103 [ 1L; 2L; 3L ]
+
 let test_reorganization pool =
   let chain = Fake_chain.create () in
   Fake_chain.set_chain chain ~finalized:4L four_block_entries;
@@ -363,6 +420,9 @@ let () =
       ( "indexer",
         Db_harness.dual_dialect_cases ~migrations_dir "exactly once and restart"
           (fun _dialect pool -> test_exactly_once_and_restart pool)
+        @ Db_harness.dual_dialect_cases ~migrations_dir
+            "storage rollback and retry" (fun _dialect pool ->
+              test_storage_rollback_and_retry pool)
         @ Db_harness.dual_dialect_cases ~migrations_dir "reorganization"
             (fun _dialect pool -> test_reorganization pool)
         @ Db_harness.dual_dialect_cases ~migrations_dir "finalized default"

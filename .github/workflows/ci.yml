@@ -89,12 +89,16 @@ jobs:
   overlay:
     needs: knowledge
     if: ${{ !cancelled() && needs.knowledge.outputs.prose != 'true' }}
-    name: Camavel overlay
+    name: Camavel overlay (PostgreSQL ${{ matrix.postgres }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['16', '19']
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -108,6 +112,16 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v7
+
+      - name: Verify PostgreSQL service version
+        env:
+          POSTGRES_MAJOR: ${{ matrix.postgres }}
+          PGURL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          actual=$(psql -XAt "$PGURL" -v ON_ERROR_STOP=1 \
+            -c "SELECT current_setting('server_version_num')::integer / 10000")
+          echo "PostgreSQL $actual, expected $POSTGRES_MAJOR"
+          test "$actual" = "$POSTGRES_MAJOR"
 
       - uses: ocaml/setup-ocaml@v3
         with:
@@ -131,12 +145,17 @@ jobs:
 
       - name: Build and test the overlay
         env:
+          CAMAVEL_REQUIRE_PG: '1'
           CAMAVEL_TEST_PG_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
         run: |
           OCAMLPATH="$PWD/_build/install/default/lib" \
             opam exec -- dune build --root overlays/wei_camavel @all @install
           OCAMLPATH="$PWD/_build/install/default/lib" \
             opam exec -- dune runtest --root overlays/wei_camavel
+
+      - name: Rehearse restoring the cursor from PostgreSQL 16 to 19
+        if: matrix.postgres == '19'
+        run: ./scripts/check-overlay-postgres-upgrade.sh
 
   libsecp256k1-reference:
     needs: knowledge

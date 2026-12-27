@@ -17,4 +17,4 @@ fi
 
 export OCAMLPATH="$PWD/_build/install/default/lib:$CAMAVEL_ROOT/_build/install/default/lib"
 dune build --root overlays/wei_camavel @all @install
-dune runtest --root overlays/wei_camavel
+dune runtest --root overlays/wei_camavel --force

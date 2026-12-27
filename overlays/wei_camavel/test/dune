@@ -45,6 +45,8 @@
   yojson
   zarith)
  (deps
+  (env_var CAMAVEL_TEST_PG_URL)
+  (env_var CAMAVEL_REQUIRE_PG)
   (source_tree fixtures)))
 
 (test
@@ -57,10 +59,15 @@
   camavel
   camavel_test
   camavel_db
+  caqti
+  caqti.classic
   alcotest
   eio
-  yojson)
+  yojson
+  zarith)
  (deps
+  (env_var CAMAVEL_TEST_PG_URL)
+  (env_var CAMAVEL_REQUIRE_PG)
   (source_tree ../migrations)))
 
 (test
