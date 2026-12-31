@@ -130,7 +130,7 @@ jobs:
 
       - name: Pin Camavel at the reviewed commit
         env:
-          CAMAVEL_COMMIT: 65a58d7b90b96c7f2791a5d08667b85ac281cc79
+          CAMAVEL_COMMIT: 60238f82e2f1b92a930649ac086fa3ac8e8d0e91
         run: |
           git clone https://github.com/georgebuilds/camavel.git "$RUNNER_TEMP/camavel"
           git -C "$RUNNER_TEMP/camavel" checkout "$CAMAVEL_COMMIT"

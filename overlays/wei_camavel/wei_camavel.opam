@@ -14,10 +14,10 @@ depends: [
   "dune" {>= "3.17"}
   "wei" {= version}
   "wei_eio" {= version}
-  "camavel" {>= "0.1.1"}
-  "camavel_shared" {>= "0.1.1"}
-  "camavel_http" {>= "0.1.1"}
-  "camavel_db" {>= "0.1.1"}
+  "camavel" {>= "0.2.0" & < "0.4.0"}
+  "camavel_shared" {>= "0.2.0" & < "0.4.0"}
+  "camavel_http" {>= "0.2.0" & < "0.4.0"}
+  "camavel_db" {>= "0.2.0" & < "0.4.0"}
   "eio" {>= "1.6"}
   "caqti" {>= "3.1.0"}
   "eqaf" {>= "0.9"}
@@ -27,7 +27,7 @@ depends: [
   "yojson" {>= "2.2.0"}
   "zarith" {>= "1.14"}
   "alcotest" {with-test & >= "1.8.0"}
-  "camavel_test" {with-test & >= "0.1.1"}
+  "camavel_test" {with-test & >= "0.2.0" & < "0.4.0"}
   "eio_main" {with-test}
   "odoc" {with-doc}
 ]

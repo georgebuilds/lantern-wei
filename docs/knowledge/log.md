@@ -1,5 +1,11 @@
 # Activity Log
 
+## 2026-12-31
+
+- Moved the [Camavel overlay](camavel-overlay.md) test pin to Camavel 0.3.2 and
+  set its Camavel range to `>= 0.2.0` and `< 0.4.0`. The previous lower bound,
+  0.1.1, did not build.
+
 ## 2026-12-26
 
 - Integrated [coverage reporting](package-boundaries.md) with the full CI

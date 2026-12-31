@@ -252,8 +252,9 @@ dune build @install
 CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh
 ```
 
-CI pins Camavel at commit `65a58d7b90b96c7f2791a5d08667b85ac281cc79` in a
-dedicated overlay job. The overlay is not published to opam until Camavel is.
+CI pins Camavel 0.3.2 at commit `60238f82e2f1b92a930649ac086fa3ac8e8d0e91` in
+a dedicated overlay job. The overlay supports Camavel `>= 0.2.0` and `< 0.4.0`.
+It is not published to opam until Camavel is.
 
 ## License
 
