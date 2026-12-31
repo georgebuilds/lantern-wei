@@ -140,7 +140,8 @@ val create :
     checked. [nonce_ttl_s] must be in [30..3600] and [time_skew_s] in [0..300].
     The default rate limits are 30 nonce requests and 20 verification attempts
     per minute per client IP; [?proxies] configures the trusted proxy list used
-    to resolve that IP. Time comes from [?now], then [?clock], then
+    to resolve that IP. From Camavel 0.3.2, IPv6 clients in one [/64] network
+    share a limit. Time comes from [?now], then [?clock], then
     [Unix.gettimeofday]. *)
 
 (** {1 Operations} *)

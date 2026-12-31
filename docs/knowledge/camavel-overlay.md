@@ -83,7 +83,7 @@ accepts only a 32-byte return value that is the magic value followed by 28 zero
 bytes. Both routes use `Camavel_http.Csrf.Enforce`; the handler checks the
 session token against `Config.allowed_origins`, and Camavel rate limits run as
 route middleware (30 nonces and 20 verifications per minute per client IP by
-default).
+default). From Camavel 0.3.2, IPv6 clients in one `/64` network share a limit.
 
 On success the session ID and CSRF secret rotate and the principal is set. An
 authenticated session links the wallet to its existing account. An
@@ -138,9 +138,17 @@ indexer table still pass schema checks.
 
 ## Build
 
-Camavel is pinned to commit `65a58d7b90b96c7f2791a5d08667b85ac281cc79` for the
-overlay work. CI clones that commit, pins the packages with opam, builds them,
-and then builds the overlay against the installed `wei` packages with OCaml 5.5.
+The overlay supports Camavel `>= 0.2.0` and `< 0.4.0`. The full suite passes on
+0.2.0, 0.3.0, 0.3.1, and 0.3.2 with SQLite and PostgreSQL 16 and 19. The lower
+bound is 0.2.0 because 0.1.1 does not have `Camavel_http.Secret`. The upper bound
+excludes the next minor line, which can change public interfaces before 1.0.
+Camavel releases its packages in lockstep, so all five dependencies use the same
+range.
+
+CI tests only the newest supported release. It pins Camavel 0.3.2 at commit
+`60238f82e2f1b92a930649ac086fa3ac8e8d0e91`. CI clones that commit, pins the
+packages with opam, builds them, and then builds the overlay against the
+installed `wei` packages with OCaml 5.5.
 The standalone packages retain their OCaml 5.2 floor and 5.2–5.5 CI matrix.
 
 The overlay suite runs on SQLite and disposable PostgreSQL 16 and 19 services

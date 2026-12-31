@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Tested the optional `wei_camavel` overlay with Camavel 0.3.2 and set its
+  Camavel range to `>= 0.2.0` and `< 0.4.0`. The previous lower bound, 0.1.1,
+  did not build because that release does not have `Camavel_http.Secret`.
+
 ## 0.1.0
 
 The first release of `wei`, `wei_eio`, and `wei_ppx` is prepared for GitHub

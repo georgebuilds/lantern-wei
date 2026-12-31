@@ -55,4 +55,13 @@ dune build @install
 CAMAVEL_ROOT="$CAMAVEL_ROOT" ./scripts/check-overlay.sh
 ```
 
-CI pins Camavel at commit `65a58d7b90b96c7f2791a5d08667b85ac281cc79`.
+CI pins Camavel 0.3.2 at commit `60238f82e2f1b92a930649ac086fa3ac8e8d0e91`.
+
+The package supports Camavel `>= 0.2.0` and `< 0.4.0`. Camavel 0.1.1 does not
+have `Camavel_http.Secret`, so the package does not build with it. Use 0.3.2 for
+new applications.
+
+An application that upgrades to Camavel 0.3.2 must also follow the
+[Camavel upgrade guide](https://georgebuilds.github.io/camavel/guide/upgrading.html).
+In particular, its production processes refuse to start without a mail
+transport. `wei_camavel` does not send mail or configure a transport.

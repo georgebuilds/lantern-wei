@@ -34,13 +34,21 @@
   (wei_eio
    (= :version))
   (camavel
-   (>= 0.1.1))
+   (and
+    (>= 0.2.0)
+    (< 0.4.0)))
   (camavel_shared
-   (>= 0.1.1))
+   (and
+    (>= 0.2.0)
+    (< 0.4.0)))
   (camavel_http
-   (>= 0.1.1))
+   (and
+    (>= 0.2.0)
+    (< 0.4.0)))
   (camavel_db
-   (>= 0.1.1))
+   (and
+    (>= 0.2.0)
+    (< 0.4.0)))
   (eio
    (>= 1.6))
   (caqti
@@ -64,6 +72,7 @@
   (camavel_test
    (and
     :with-test
-    (>= 0.1.1)))
+    (>= 0.2.0)
+    (< 0.4.0)))
   (eio_main
    :with-test)))
